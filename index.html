@@ -539,7 +539,7 @@ const handleize = s => String(s).toLowerCase().replace(/['’]/g,'-').normalize(
 const ls = { get(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } }, set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
 
 let shelf = { series:{} };
-const rmOn = () => !!(ls.get('mme-rm') || ls.get('mme-nocount')); let rmBase = null;   // removed-books notes: see rmTrack (preview on the shop's own devices)
+const RM_ON = true; const rmOn = () => RM_ON; let rmBase = null;   // removed-books notes: see rmTrack (on for everyone Nov 28 2026; set RM_ON to false to switch it off)
 let BADGES = [];   // {key:{n, v:[numbers], h?, t?}}
 let docRef = null, mcp = null, mode = 'loading', dbRef = null, myId = null;
 let holds = (() => { try { return JSON.parse(localStorage.getItem('mme-holds')); } catch(e){ return null; } })();
@@ -3042,7 +3042,7 @@ function applyStoreWish(){ if (!storeWish || !Array.isArray(storeWish.items)) re
     const k = shelf.series[k0] ? k0 : Object.keys(shelf.series).find(x => normName(shelf.series[x].n) === normName(it.s) && /-ln$/.test(x) === ln); seen.delete(id); if (!k) return; const s = shelf.series[k];
     if ((s.want || []).includes(v)){ s.want = s.want.filter(x => x !== v); if (!s.want.length){ delete s.want; if (!(s.v || []).length && !(s.sell || []).length && !s.ed) delete shelf.series[k]; } r++; } });
   ls.set('mme-swseen', [...seen]); if (n || r){ save(); toast([n ? `Added ${n} ${n === 1 ? 'book' : 'books'} from your website wishlist` : '', r ? `removed ${r} you took off it there` : ''].filter(Boolean).join(', ') + ' (♥ Wishlist)'); } }
-function shelfBody(){ return { app: 'my-manga-emporium', v: 1, at: Date.now(), series: shelf.series, log: shelf.log || {}, rl: shelf.rl || {}, other: shelf.other || {}, goal: shelf.goal || {}, ach: shelf.ach || {}, share: !!shelf.share, orders: shelf.orders || null, card: shelf.card || null, xpm: shelf.xpm || null, rec: shelf.rec || null, recBuy: shelf.recBuy || null, visit: shelf.visit || null, friends: shelf.friends || null, wst: shelf.wst || null, feed: shelf.feed || null, gone: shelf.gone || null, fb: shelf.fb || null, msgSeen: shelf.msgSeen || null, boxIn: shelf.boxIn || null, eo: shelf.eo || null, dnf: shelf.dnf && shelf.dnf.length ? shelf.dnf : null, cm: shelf.cm ? 1 : null, rmv: shelf.rmv && Object.keys(shelf.rmv).length ? shelf.rmv : null }; }
+function shelfBody(){ return { app: 'my-manga-emporium', v: 1, at: Date.now(), series: shelf.series, log: shelf.log || {}, rl: shelf.rl || {}, other: shelf.other || {}, goal: shelf.goal || {}, ach: shelf.ach || {}, share: !!shelf.share, orders: shelf.orders || null, card: shelf.card || null, xpm: shelf.xpm || null, rec: shelf.rec || null, recBuy: shelf.recBuy || null, visit: shelf.visit || null, friends: shelf.friends || null, wst: shelf.wst || null, feed: shelf.feed || null, gone: shelf.gone || null, fb: shelf.fb || null, msgSeen: shelf.msgSeen || null, boxIn: shelf.boxIn || null, eo: shelf.eo || null, dnf: shelf.dnf && shelf.dnf.length ? shelf.dnf : null, cm: shelf.cm ? 1 : null, rmv: shelf.rmv && Object.keys(shelf.rmv).length && acct && acct.cid && shelf.rmo === acct.cid ? shelf.rmv : null }; }
 // copy of the shelf in the website's format (custom.collection / collection_2) so the store's collection bar and "In your collection" badges match the app
 function siteMirror(){ const owned = {}; let tb = 0;
   Object.entries(shelf.series).forEach(([k, s]) => { const hit = SNAP ? snapEntry(k) : null; const key = hit ? hit[0] : k; const vs = ints(s);
@@ -3091,13 +3091,15 @@ async function acctSave(){ if (acctBusy){ acctQueue(); return; } acctBusy = true
   try { await acctPush(); $('#sync').textContent = 'Saved to your account'; } catch(e){ $('#sync').textContent = 'Saved on this device · account sync paused'; acctMsg = 'Couldn’t save to your account: ' + e.message; }
   acctBusy = false; renderAcct(); }
 function shelfCount(o){ return o && o.series ? Object.keys(o.series).length : 0; }
-function applyBody(o){ shelf = { series: o.series || {} }; if (o.cm) shelf.cm = 1; if (o.xpm) shelf.xpm = o.xpm; if (o.rec) shelf.rec = o.rec; if (o.visit) shelf.visit = o.visit; if (o.recBuy) shelf.recBuy = o.recBuy; if (o.orders) shelf.orders = o.orders; if (o.card) shelf.card = o.card; if (o.friends) shelf.friends = o.friends; if (o.wst) shelf.wst = o.wst; if (o.feed) shelf.feed = o.feed; if (o.gone) shelf.gone = o.gone; if (o.fb) shelf.fb = o.fb; if (o.msgSeen) shelf.msgSeen = o.msgSeen; if (o.boxIn) shelf.boxIn = o.boxIn; if (o.eo) shelf.eo = o.eo; if (o.dnf && o.dnf.length) shelf.dnf = o.dnf; if (o.rmv && Object.keys(o.rmv).length) shelf.rmv = o.rmv; ['log','rl','other','goal','ach'].forEach(f => { if (o[f] && Object.keys(o[f]).length) shelf[f] = o[f]; }); if (o.share) shelf.share = true; try { rmBase = rmSnap(); } catch(e){} ls.set('mme-shelf', shelf); setTimeout(() => { try { langMigrate(); } catch(e){} }, 0); if (SNAP) setTimeout(() => { try { edMigrate(); } catch(e){} }, 0); }
-/* Removed books stay removed (Nov 28 2026; preview on the shop's own devices until Megan says go: rmOn).
+function applyBody(o){ shelf = { series: o.series || {} }; if (o.cm) shelf.cm = 1; if (o.xpm) shelf.xpm = o.xpm; if (o.rec) shelf.rec = o.rec; if (o.visit) shelf.visit = o.visit; if (o.recBuy) shelf.recBuy = o.recBuy; if (o.orders) shelf.orders = o.orders; if (o.card) shelf.card = o.card; if (o.friends) shelf.friends = o.friends; if (o.wst) shelf.wst = o.wst; if (o.feed) shelf.feed = o.feed; if (o.gone) shelf.gone = o.gone; if (o.fb) shelf.fb = o.fb; if (o.msgSeen) shelf.msgSeen = o.msgSeen; if (o.boxIn) shelf.boxIn = o.boxIn; if (o.eo) shelf.eo = o.eo; if (o.dnf && o.dnf.length) shelf.dnf = o.dnf; if (o.rmv && Object.keys(o.rmv).length){ shelf.rmv = o.rmv; if (acct && acct.cid) shelf.rmo = acct.cid; } ['log','rl','other','goal','ach'].forEach(f => { if (o[f] && Object.keys(o[f]).length) shelf[f] = o[f]; }); if (o.share) shelf.share = true; try { rmBase = rmSnap(); } catch(e){} ls.set('mme-shelf', shelf); setTimeout(() => { try { langMigrate(); } catch(e){} }, 0); if (SNAP) setTimeout(() => { try { edMigrate(); } catch(e){} }, 0); }
+/* Removed books stay removed (Nov 28 2026; on for everyone the same day, Megan's go; RM_ON switches it off).
    shelf.rmv = { seriesKey: { v: {vol: when}, w: {vol: when}, a: {vol: when}, wa: {vol: when} } }, times in seconds:
    v / w = an owned / wishlisted volume was taken off; a / wa = one was (re)added. rmTrack() runs on every save and notes what changed since the last one.
-   When two copies of a shelf are combined, a volume that one copy removed is left out unless the other copy added it after that. Notes expire after 90 days. */
+   When two copies of a shelf are combined, a volume that one copy removed is left out unless the other copy added it after that. Notes expire after 90 days.
+   Notes are only written while logged in, and shelf.rmo remembers whose account they belong to (kept on this device only): notes made by someone else,
+   or before logging in, are dropped at login, so tidying up a logged-out shelf can never take books off the account's shelf. */
 function rmSnap(){ const m = new Map(); Object.entries(shelf.series || {}).forEach(([k, s]) => { if (s) m.set(k, [new Set((s.v || []).map(Number)), new Set((s.want || []).map(Number))]); }); return m; }
-function rmTrack(){ if (!rmOn()){ rmBase = null; return; } const now = rmSnap(); if (!rmBase){ rmBase = now; return; }
+function rmTrack(){ const now = rmSnap(); if (!rmOn() || !acct || !acct.cid || !rmBase){ rmBase = now; return; }
   const ts = Math.floor(Date.now() / 1000), R = shelf.rmv || {}, none = [new Set(), new Set()]; let n = 0;
   const note = (k, f, vol) => { const o = R[k] || (R[k] = {}); (o[f] || (o[f] = {}))[vol] = ts; n++; }, drop = (k, f, vol) => { if (R[k] && R[k][f]) delete R[k][f][vol]; };
   let adds = 0; now.forEach((N, k) => { const B = rmBase.get(k) || none; N[0].forEach(v => { if (!B[0].has(v)) adds++; }); N[1].forEach(v => { if (!B[1].has(v)) adds++; }); });
@@ -3105,7 +3107,7 @@ function rmTrack(){ if (!rmOn()){ rmBase = null; return; } const now = rmSnap();
   now.forEach((N, k) => { const B = rmBase.get(k) || none; N[0].forEach(v => { if (!B[0].has(v)){ const had = R[k] && R[k].v && R[k].v[v]; drop(k, 'v', v); if (had || adds <= 400) note(k, 'a', v); } }); N[1].forEach(v => { if (!B[1].has(v)){ const had = R[k] && R[k].w && R[k].w[v]; drop(k, 'w', v); if (had || adds <= 400) note(k, 'wa', v); } }); });
   rmBase = now; if (!n && !shelf.rmv) return; const cut = ts - 90 * 86400;
   Object.keys(R).forEach(k => { Object.keys(R[k]).forEach(f => { Object.keys(R[k][f]).forEach(v => { if (R[k][f][v] < cut) delete R[k][f][v]; }); if (!Object.keys(R[k][f]).length) delete R[k][f]; }); if (!Object.keys(R[k]).length) delete R[k]; });
-  if (Object.keys(R).length) shelf.rmv = R; else delete shelf.rmv; }
+  if (Object.keys(R).length){ shelf.rmv = R; shelf.rmo = acct.cid; } else { delete shelf.rmv; delete shelf.rmo; } }
 function rmMerge(x, y){ const R = {}; new Set([...Object.keys(x || {}), ...Object.keys(y || {})]).forEach(k => { const m = {}; ['v','w','a','wa'].forEach(f => { const o = Object.assign({}, ((y || {})[k] || {})[f] || {}); Object.entries(((x || {})[k] || {})[f] || {}).forEach(([vol, t]) => { o[vol] = Math.max(t, o[vol] || 0); }); if (Object.keys(o).length) m[f] = o; }); if (Object.keys(m).length) R[k] = m; }); return R; }
 function rmApply(out, R){ Object.keys(R).forEach(k => { const T = out.series[k], m = R[k]; [['v','v','a'],['want','w','wa']].forEach(([list, tf, af]) => { const tomb = m[tf] || {}, add = m[af] || {};
       Object.keys(tomb).forEach(vol => { if ((add[vol] || 0) >= tomb[vol]) delete tomb[vol]; }); if (T && T[list]) T[list] = T[list].filter(v => !tomb[v]); if (!Object.keys(tomb).length) delete m[tf]; });
@@ -3263,7 +3265,7 @@ function inboxData(){ const S = shelf.series || {};
     Object.entries(shelf.other || {}).filter(([k, o]) => k.startsWith('x_') && o && o.n).forEach(([k, o]) => un.length < 100 && un.push([o.n, 0, 0, 'read'])); }
   return { at: Date.now(), n: Object.keys(S).length, fb: (shelf.fb || []).slice(-20), seen: shelf.msgSeen || null, notes, un }; }
 async function acctSync(){ if (!acct || !acct.at || acctBusy) return; acctBusy = true; $('#sync').textContent = 'Syncing with your account…';
-  try { const cloud = await acctPull(); const local = shelfBody(); const nl = shelfCount(local), nc = shelfCount(cloud); const dirty = ls.get('mme-dirty');
+  try { const cloud = await acctPull(); try { if (shelf.rmv && shelf.rmo !== acct.cid){ delete shelf.rmv; delete shelf.rmo; } } catch(e){} const local = shelfBody(); const nl = shelfCount(local), nc = shelfCount(cloud); const dirty = ls.get('mme-dirty');
     if (!nc){ acctBusy = false; if (nl) await acctPush(); }
     else if (!nl || (!dirty && !acct.fresh)){ applyBody(cloud); acctBusy = false; }
     else if (acct.fresh){ acctBusy = false; delete acct.fresh; ls.set('mme-acct', acct); askMerge(local, cloud); return; }
