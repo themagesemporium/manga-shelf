@@ -68,4 +68,7 @@ catch (e){ out('Wishlist index failed:', String(e).slice(0, 300)); }
 // Never fails the run: the app does not depend on it.
 try { load('shelf-backup.js'); const B = await window._sbRun(); out(`Shelf backups: ${B.shelves} shelves, ${B.copied} copied today (${B.parts} parts), ${B.skipped} already current, ${B.purged} removed after a data delete.${B.err.length ? ' Errors: ' + B.err.join(' | ') : ''}`); }
 catch (e){ out('Shelf backups failed:', String(e).slice(0, 300)); }
+// 6) app error report: adds up the errors noted on readers' devices into shop metafield mme_app.app_errors (Packing Desk > Stats). Never fails the run.
+try { load('app-errors.js'); const E = await window._aeRun(); out(`App errors (last 14 days): ${E.distinct} different, ${E.readers} readers affected.${E.top.length ? ' Top: ' + E.top.join(' | ') : ''}${E.err.length ? ' Errors: ' + E.err.join(' | ') : ''}`); }
+catch (e){ out('App error report failed:', String(e).slice(0, 300)); }
 process.exit(failed ? 1 : 0);

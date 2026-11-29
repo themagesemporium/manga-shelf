@@ -537,6 +537,23 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const handleize = s => String(s).toLowerCase().replace(/['’]/g,'-').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
 const ls = { get(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } }, set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
+/* ---------- error reports (Nov 28 2026): when something breaks, the shop should hear about it without the reader having to write in ----------
+   Uncaught errors (and a few important caught ones, like a save that fails) are noted on this device in mme-errs: what went wrong, where in the app's code,
+   which app version and what kind of browser. Nothing from the shelf is included. For logged-in readers the last few ride along in the small mme.inbox record that
+   is saved next to the shelf; the 2-hour job (tools/app-errors.js) adds them up across readers for the Packing Desk. Plain connection trouble is left out. */
+const ERRS = (() => { const a = ls.get('mme-errs'); const cut = Date.now() - 14 * 864e5; return Array.isArray(a) ? a.filter(e => e && e.m && e.at > cut).slice(-8) : []; })();
+const ERR_SKIP = /ResizeObserver loop|^Script error\.?$|Load failed|Failed to fetch|NetworkError|network connection|AbortError|operation was aborted|cancell?ed|signed out|timed? ?out|offline|Importing a module script failed/i;
+function uaShort(){ try { const u = navigator.userAgent; const os = (u.match(/iPhone|iPad|Android|Windows|Macintosh|CrOS|Linux/) || ['?'])[0].replace('Macintosh', 'Mac'); const br = (u.match(/(CriOS|FxiOS|EdgiOS|Edg|Firefox|SamsungBrowser|Chrome|Version)\/(\d+)/) || []); const name = { CriOS: 'Chrome', FxiOS: 'Firefox', EdgiOS: 'Edge', Edg: 'Edge', SamsungBrowser: 'Samsung', Version: 'Safari' }[br[1]] || br[1] || '?';
+    return os + ' ' + name + ' ' + (br[2] || '') + ((window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone ? ' app' : ''); } catch(e){ return '?'; } }
+function errNote(msg, stack){ let fresh = false;
+  try { msg = String(msg == null ? '' : msg).replace(/\s+/g, ' ').slice(0, 200); if (!msg || ERR_SKIP.test(msg)) return;
+    const st = String(stack || '').split('\n').map(x => x.trim()).filter(x => x && !x.startsWith(msg.slice(0, 30)) && !/^(Type|Reference|Range|Syntax)?Error:/.test(x)).slice(0, 4).map(x => x.replace(/https?:\/\/[^/\s)]+\//g, '').replace(/\?[^:)\s]*/g, '')).join(' < ').slice(0, 300);
+    const k = msg + '|' + st.slice(0, 80), now = Date.now(), hit = ERRS.find(e => e.k === k);
+    if (hit){ hit.n = (hit.n || 1) + 1; hit.at = now; } else { let v = ''; try { v = String(verFp || '').slice(0, 20); } catch(e){} ERRS.push({ k, m: msg, s: st, at: now, n: 1, v, ua: uaShort() }); while (ERRS.length > 8) ERRS.shift(); fresh = true; }
+    ls.set('mme-errs', ERRS); } catch(e){ return; }
+  if (fresh){ try { if (acct && acct.at) acctQueue(); } catch(e){} } }
+window.addEventListener('error', e => { if (e && e.target && e.target !== window && e.target.tagName) return; /* an image or script that failed to load, not a bug */ errNote(e.message, (e.error && e.error.stack) || (e.filename ? e.filename + ':' + e.lineno + ':' + e.colno : '')); });
+window.addEventListener('unhandledrejection', e => { const r = e && e.reason; errNote(r && r.message != null ? r.message : r, r && r.stack); });
 
 let shelf = { series:{} };
 const RM_ON = true; const rmOn = () => RM_ON; let rmBase = null;   // removed-books notes: see rmTrack (on for everyone Nov 28 2026; set RM_ON to false to switch it off)
@@ -3100,7 +3117,7 @@ async function acctPush(tries, plain){ if (!acct || !acct.cid) return; const chg
 let acctChg = 0; /* bumped on every change; a push only clears mme-dirty if nothing changed while it was uploading (Nov 20 2026) */
 function acctQueue(){ if (!acct || !acct.at) return; acctChg++; ls.set('mme-dirty', 1); clearTimeout(acctT); acctT = setTimeout(acctSave, 2500); }
 async function acctSave(){ if (acctBusy){ acctQueue(); return; } acctBusy = true;
-  try { await acctPush(); $('#sync').textContent = 'Saved to your account'; } catch(e){ $('#sync').textContent = 'Saved on this device · account sync paused'; acctMsg = 'Couldn’t save to your account: ' + e.message; }
+  try { await acctPush(); $('#sync').textContent = 'Saved to your account'; } catch(e){ $('#sync').textContent = 'Saved on this device · account sync paused'; acctMsg = 'Couldn’t save to your account: ' + e.message; errNote('Account save failed: ' + (e && e.message || e), e && e.stack); }
   acctBusy = false; renderAcct(); }
 function shelfCount(o){ return o && o.series ? Object.keys(o.series).length : 0; }
 function applyBody(o){ shelf = { series: o.series || {} }; if (o.cm) shelf.cm = 1; if (o.xpm) shelf.xpm = o.xpm; if (o.rec) shelf.rec = o.rec; if (o.visit) shelf.visit = o.visit; if (o.recBuy) shelf.recBuy = o.recBuy; if (o.orders) shelf.orders = o.orders; if (o.card) shelf.card = o.card; if (o.friends) shelf.friends = o.friends; if (o.wst) shelf.wst = o.wst; if (o.feed) shelf.feed = o.feed; if (o.gone) shelf.gone = o.gone; if (o.fb) shelf.fb = o.fb; if (o.msgSeen) shelf.msgSeen = o.msgSeen; if (o.boxIn) shelf.boxIn = o.boxIn; if (o.eo) shelf.eo = o.eo; if (o.dnf && o.dnf.length) shelf.dnf = o.dnf; if (o.rmv && Object.keys(o.rmv).length){ shelf.rmv = o.rmv; if (acct && acct.cid) shelf.rmo = acct.cid; } ['log','rl','other','goal','ach'].forEach(f => { if (o[f] && Object.keys(o[f]).length) shelf[f] = o[f]; }); if (o.share) shelf.share = true; try { rmBase = rmSnap(); } catch(e){} ls.set('mme-shelf', shelf); setTimeout(() => { try { langMigrate(); } catch(e){} }, 0); if (SNAP) setTimeout(() => { try { edMigrate(); } catch(e){} }, 0); }
@@ -3275,7 +3292,7 @@ function inboxData(){ const S = shelf.series || {};
   const notes = Object.values(S).filter(s => s.fxNote && s.fxNote.t).map(s => [s.n, String(s.fxNote.t).slice(0, 300), s.fxNote.at || '']).slice(-30);
   let un = null; if (SNAP){ un = Object.keys(S).filter(k => !langOf(k) && !snapEntry(k)).map(k => [S[k].n, (S[k].v || []).length, (S[k].want || []).length]).slice(0, 80);
     Object.entries(shelf.other || {}).filter(([k, o]) => k.startsWith('x_') && o && o.n).forEach(([k, o]) => un.length < 100 && un.push([o.n, 0, 0, 'read'])); }
-  return { at: Date.now(), n: Object.keys(S).length, fb: (shelf.fb || []).slice(-20), seen: shelf.msgSeen || null, notes, un }; }
+  return { at: Date.now(), n: Object.keys(S).length, fb: (shelf.fb || []).slice(-20), seen: shelf.msgSeen || null, notes, un, er: ERRS.length ? ERRS.map(e => ({ m: e.m, s: e.s, at: e.at, n: e.n, v: e.v, ua: e.ua })) : null }; }
 async function acctSync(){ if (!acct || !acct.at || acctBusy) return; acctBusy = true; $('#sync').textContent = 'Syncing with your account…';
   try { const cloud = await acctPull(); try { if (shelf.rmv && shelf.rmo !== acct.cid){ delete shelf.rmv; delete shelf.rmo; } } catch(e){} const local = shelfBody(); const nl = shelfCount(local), nc = shelfCount(cloud); const dirty = ls.get('mme-dirty');
     if (!nc){ acctBusy = false; if (nl) await acctPush(); }

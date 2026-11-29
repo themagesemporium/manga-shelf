@@ -135,4 +135,11 @@ const backupTests=async()=>{ const B=await _sbRun();
  const real=window._api; window._api=async(q,v)=>{ if(/metafieldsSet/.test(q)) throw new Error('Shopify refused: access denied'); return real(q,v); }; C['gid://shopify/Customer/1'].bak={}; const B3=await _sbRun(); assert(B3.err.length===1&&B3.fin); return 3;
 };
 
-savingTests.then(async n=>{ const m=await backupTests(); console.log('All tests passed ('+(n+m+1)+' checks).'); }).catch(e=>{ console.error('TEST FAILED:',e&&e.stack||e); process.exit(1); });
+// ---- 5. app error report
+const aeNow=Date.now(); let aeSaved=null;
+const aeIb=er=>({value:JSON.stringify({at:1,n:3,er})});
+const AEC=[{id:'1',ib:aeIb([{m:'Boom',s:'at a < at b',at:aeNow-1000,n:3,v:'v:abc',ua:'iPhone Safari 18'}])},{id:'2',ib:aeIb([{m:'Boom',s:'at a < at b',at:aeNow-5000,n:1,v:'v:abc',ua:'Android Chrome 130'},{m:'Old one',s:'',at:aeNow-20*864e5,n:9}])},{id:'3',ib:{value:'{"at":1,"n":2}'}},{id:'4',ib:null},{id:'5',ib:{value:'not json'}},{id:'6',ib:aeIb([{m:'Other',s:'x',at:aeNow-10,n:1}])}];
+const aeApi=async(q,v)=>{ if(/customers\(first/.test(q)) return {data:{customers:{pageInfo:{hasNextPage:false},nodes:AEC}}}; if(/shop\{id\}/.test(q)) return {data:{shop:{id:'gid://shopify/Shop/1'}}}; if(/metafieldsSet/.test(q)){aeSaved=v.m[0];return {data:{metafieldsSet:{userErrors:[]}}};} throw new Error('unexpected'); };
+const errorReportTests=async()=>{ window._api=aeApi; (0,eval)(fs.readFileSync(ROOT+'tools/app-errors.js','utf8')); const E=await _aeRun(); const val=JSON.parse(aeSaved.value); assert(aeSaved.namespace==='mme_app'&&aeSaved.key==='app_errors'); assert(E.distinct===2&&E.readers===3&&val.list[0].m==='Boom'&&val.list[0].users===2&&val.list[0].n===4&&val.list[0].ua.length===2&&val.list.length===2,'error report adds up wrong'); return 2; };
+
+savingTests.then(async n=>{ const m=await backupTests(); const e=await errorReportTests(); console.log('All tests passed ('+(n+m+e+1)+' checks).'); }).catch(e=>{ console.error('TEST FAILED:',e&&e.stack||e); process.exit(1); });
