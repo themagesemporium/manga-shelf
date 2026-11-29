@@ -2051,6 +2051,9 @@ function ui2Header(){ if (!UI2) return;
   /* Colors and Calendar live under More */
   const rk = $('#rank'), aw = $('#achWrap'); if (rk && aw && !$('#rkExtra')){ const d = document.createElement('div'); d.id = 'rkExtra'; d.innerHTML = '<button type="button" data-x="theme">🎨 Colors</button><button type="button" data-x="calBtn">📅 Calendar</button>'; rk.insertBefore(d, aw);
     d.querySelectorAll('button').forEach(b => b.onclick = () => { const t = $('#' + b.dataset.x); if (t) t.click(); }); } }
+/* preview: Colors and Calendar are also at the top of the account menu (tap your avatar), since that is where people look for settings */
+function ui2Acct(){ if (!UI2) return; const slot = $('#acctSlot'); if (!slot || $('#acctUi2')) return; slot.insertAdjacentHTML('beforebegin', '<div class="row2" id="acctUi2" style="margin:0 0 12px"><button type="button" class="btn ghost" data-x="theme">🎨 Colors</button><button type="button" class="btn ghost" data-x="calBtn">📅 Calendar</button></div>');
+  document.querySelectorAll('#acctUi2 button').forEach(b => b.onclick = () => { const t = $('#' + b.dataset.x); if (t){ track('ui2-acct-' + b.dataset.x); t.click(); } }); }
 try { ui2Init(); ui2Header(); } catch(e){}
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { if (b.dataset.tab === 'finds') startFinds();
   { const fb = $('#fab'); if (fb) fb.classList.toggle('hidden', b.dataset.tab !== 'shelf'); /* Nov 29 2026: Add books sat on top of the Finds buttons */ if (UI2) window.scrollTo(0, 0); }
@@ -3437,7 +3440,7 @@ document.addEventListener('click', e => { if (e.target.closest('[data-feedback]'
 function photoMailto(){ const em = acct && acct.email || ''; const subj = 'Collection photos for My Manga Emporium' + (em ? ' (' + em + ')' : '');
   const body = 'Hi! Here are photos of my manga collection for the app.\n\nMy store account email: ' + (em || '(please add the email you log in with)') + '\n\nAttach your photos to this email. Spines should be readable. Anything else we should know (other-language editions, box sets, books that are not on the shelf in the photo)?\n\n';
   return 'mailto:themagesemporium@gmail.com?' + 'subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(body); }
-function openAcct(focus){ current = null; openSheet(`<h2>${ACCT.client && !window.claude ? 'Account & backup' : 'Backup'}</h2><div id="acctSlot">
+function openAcct(focus){ setTimeout(() => { try { ui2Acct(); } catch(e){} }, 0); current = null; openSheet(`<h2>${ACCT.client && !window.claude ? 'Account & backup' : 'Backup'}</h2><div id="acctSlot">
     <details class="mnu" id="mnuAcct"><summary id="mnuAcctT">🔑 Log in</summary></details>
     <details class="mnu"><summary>⚙️ App settings</summary><label style="display:flex;gap:10px;align-items:flex-start;margin:10px 0 6px;cursor:pointer"><input type="checkbox" id="cmOpt" style="margin-top:4px"${cmOn() ? ' checked' : ''}><span>📚 <b>Collector-only mode</b><small class="sub" style="display:block">Hides levels, XP, achievements, your character, monthly challenges and Bingo. Your shelf, gaps, wishlist, reading log and friends all stay the same, and nothing you’ve earned is lost if you turn the fun stuff back on.</small></span></label></details>
     <details class="mnu"><summary>✨ Profile, updates & feedback</summary><p style="margin:8px 0 4px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-newsall>📰 What's new</button><button class="btn sm" data-avpick>🖼️ Change avatar</button><button class="btn sm" data-feedback>💬 Send feedback or report a bug</button></p></details>
