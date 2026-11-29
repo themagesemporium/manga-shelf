@@ -2016,14 +2016,26 @@ async function loadSnap(){
   if (SNAP || snapLoading || Date.now() - snapTried < 60e3) return SNAP; snapLoading = true; snapTried = Date.now();
   let url = null;
   try { if (dbRef){ const m = await dbRef.doc('snap/meta').get(); if (m.exists){ const d = m.data(); url = d.id ? '/_blob/' + d.id : d.url; } } } catch(e){}
-  if (!url && !window.claude){ try { const c = await fetch('config.json', { cache: 'no-store' }); if (c.ok){ const j = await c.json(); if (j && j.snap) url = j.snap; } } catch(e){} }
+  if (!url && !window.claude){ const had = await snapCached(); if (had){ try { useSnap(had[1]); } catch(e){ SNAP = null; } if (SNAP){ snapLoading = false; setTimeout(() => snapRefresh(had[0]), 300); return SNAP; } }
+    url = await snapNewest(); }
   if (!url && SNAP_URL) url = SNAP_URL;
-  if (url){ try { const r = await fetch(url); if (r.ok){ SNAP = await r.json(); } } catch(e){} }
-  if (SNAP){ snapBar = new Map(); snapNorm = new Map(); snapPid = new Map(); Object.entries(SNAP.s).forEach(([k, e]) => { const nn = normName(e.n) + (e.ln ? '|ln' : ''); if (!snapNorm.has(nn)) snapNorm.set(nn, k); (e.i||[]).forEach(x => { if (x[5]) snapBar.set(String(x[5]), [k, x[0]]); if (x[6]) snapPid.set(String(x[6]), [k, x[0]]); }); Object.entries(e.x || {}).forEach(([t, L]) => L.forEach(x => { if (x[5]) snapBar.set(String(x[5]), [k, x[0], t]); if (x[6]) snapPid.set(String(x[6]), [k, x[0], t]); })); });
-    try { edMigrate(); } catch(e){} try { langMigrate(); } catch(e){}
-    if (!crownsData && SNAP.cr) crownsData = SNAP.cr; if (!preorders && SNAP.pre) preorders = SNAP.pre.map(x => ({ handle: x[0], title: x[1], ser: x[2], vol: x[3], rd: x[4], ln: !!x[5], price: x[6], img: snapImg(x[7]) }));
-    if (!mcp) applySnap(); }
+  if (url){ try { const r = await fetch(url); if (r.ok){ const S = await r.json(); if (S && S.s){ useSnap(S); if (!window.claude) ls.set('mme-snapurl', url); } } } catch(e){} }
   snapLoading = false; return SNAP; }
+/* Faster opens (Nov 28 2026): the store snapshot is about 5 MB (1.1 MB on the wire) and gets a new address every time stock or prices change, so most opens
+   used to wait for a fresh download before covers, finished-series counts and Finds could show. Now the app first uses the last snapshot this device already
+   has (kept by the offline cache under its address, remembered in mme-snapurl), which is instant, then fetches the newest one in the background and swaps it in.
+   Stock and prices can be a few hours old for those few seconds; adding to the cart always checks the store live. SNAP_FAST switches it off. */
+const SNAP_FAST = true; let snapFromSnap = { cr: false, pre: false };
+async function snapCached(){ try { if (!SNAP_FAST || window.claude || !window.caches) return null; const last = ls.get('mme-snapurl'); if (!last || typeof last !== 'string') return null;
+    const hit = await caches.match(last); if (!hit) return null; const S = await hit.json(); return S && S.s ? [last, S] : null; } catch(e){ return null; } }
+async function snapNewest(){ try { const c = await fetch('config.json', { cache: 'no-store' }); if (c.ok){ const j = await c.json(); if (j && j.snap) return j.snap; } } catch(e){} return null; }
+async function snapRefresh(used){ try { const url = await snapNewest(); if (!url || url === used) return; const r = await fetch(url); if (!r.ok) return; const S = await r.json(); if (!S || !S.s) return;
+    useSnap(S); ls.set('mme-snapurl', url); try { renderAll(); renderFinds(); if (current) renderSeries(current); } catch(e){} } catch(e){} }
+function useSnap(S){ SNAP = S;
+  { snapBar = new Map(); snapNorm = new Map(); snapPid = new Map(); Object.entries(SNAP.s).forEach(([k, e]) => { const nn = normName(e.n) + (e.ln ? '|ln' : ''); if (!snapNorm.has(nn)) snapNorm.set(nn, k); (e.i||[]).forEach(x => { if (x[5]) snapBar.set(String(x[5]), [k, x[0]]); if (x[6]) snapPid.set(String(x[6]), [k, x[0]]); }); Object.entries(e.x || {}).forEach(([t, L]) => L.forEach(x => { if (x[5]) snapBar.set(String(x[5]), [k, x[0], t]); if (x[6]) snapPid.set(String(x[6]), [k, x[0], t]); })); });
+    try { edMigrate(); } catch(e){} try { langMigrate(); } catch(e){}
+    if ((!crownsData || snapFromSnap.cr) && SNAP.cr){ crownsData = SNAP.cr; snapFromSnap.cr = true; } if ((!preorders || snapFromSnap.pre) && SNAP.pre){ preorders = SNAP.pre.map(x => ({ handle: x[0], title: x[1], ser: x[2], vol: x[3], rd: x[4], ln: !!x[5], price: x[6], img: snapImg(x[7]) })); snapFromSnap.pre = true; }
+    if (!mcp) applySnap(); } }
 /* reads logged for books not on the shelf (keys x_...) get linked to the shop's series once the name matches, so they show a cover and count for genre Bingo squares */
 function linkOtherReads(){ const O = shelf.other || {}; let ch = 0;
   Object.keys(O).filter(k => k.startsWith('x_')).forEach(k => { const sk = fixFind(O[k].n, /light novel/i.test(O[k].n)) || spellFind(O[k].n, /light novel/i.test(O[k].n)); if (!sk) return;
@@ -3571,10 +3583,13 @@ if (!window.claude && 'serviceWorker' in navigator && location.protocol === 'htt
    pre-fix version). On start, remember a fingerprint of index.html; when the app comes back to the screen (checked at most
    every 10 min), fetch it again. If it changed, reload right away when nothing is half-typed or unsaved, otherwise offer a button. */
 let verFp = null, verAt = 0, verNew = false;
-async function verGet(){ const r = await fetch('index.html', { cache: 'no-store' }); if (!r.ok) throw 0; const t = await r.text(); let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return t.length + ':' + h; }
+async function verGet(){ /* Nov 28 2026: version.json (written by .github/workflows/version.yml whenever index.html changes) holds a short fingerprint of the page,
+     so the check costs a few bytes instead of downloading the whole app again. Downloading the page is only the fallback when that file can't be read. */
+  try { const v = await fetch('version.json', { cache: 'no-store' }); if (v.ok){ const j = await v.json(); if (j && j.v) return 'v:' + j.v; } } catch(e){}
+  const r = await fetch('index.html', { cache: 'no-store' }); if (!r.ok) throw 0; const t = await r.text(); let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return t.length + ':' + h; }
 function verBusy(){ if (dirty || ls.get('mme-dirty')) return true; return [...document.querySelectorAll('textarea, input[type=text], input[type=search], input:not([type])')].some(x => x.value && x.value.trim() && x.offsetParent !== null); }
 async function verCheck(){ if (window.claude || location.protocol !== 'https:' || !navigator.onLine) return; if (Date.now() - verAt < 6e5 && !verNew) return; verAt = Date.now();
-  try { const fp = await verGet(); if (!verFp){ verFp = fp; return; } if (fp !== verFp) verNew = true; } catch(e){ return; }
+  try { const fp = await verGet(); if (!verFp){ verFp = fp; return; } if (fp.slice(0, 2) !== verFp.slice(0, 2)) return; /* answered a different way than at start (version.json vs the page itself): can't compare, try again later */ if (fp !== verFp) verNew = true; } catch(e){ return; }
   if (!verNew) return; if (!verBusy()) return location.reload();
   toast('A new version of the app is ready', () => location.reload(), 'Update'); }
 setTimeout(verCheck, 4000);

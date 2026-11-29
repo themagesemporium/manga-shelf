@@ -1,0 +1,30 @@
+name: App version stamp
+# Whenever index.html changes, write a short fingerprint of it to version.json. Open copies of the app read that
+# tiny file to learn that a new version is out (instead of downloading the whole page again to compare).
+on:
+  push:
+    branches: [main]
+    paths: ['index.html', '.github/workflows/version.yml']
+  workflow_dispatch: {}
+permissions:
+  contents: write
+concurrency: version-stamp
+jobs:
+  stamp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write version.json
+        run: |
+          v=$(sha256sum index.html | cut -c1-16)
+          printf '{"v":"%s"}\n' "$v" > version.json
+          git config user.name "mage-nightly"
+          git config user.email "mage-nightly@users.noreply.github.com"
+          if git ls-files --error-unmatch version.json >/dev/null 2>&1 && git diff --quiet version.json; then
+            echo "version.json already current ($v)"; exit 0
+          fi
+          git add version.json
+          git commit -m "App version stamp $v"
+          for i in 1 2 3; do git pull --rebase origin main && git push && exit 0; sleep 5; done
+          exit 1
