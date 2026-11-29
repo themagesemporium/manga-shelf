@@ -401,7 +401,10 @@ textarea.rv{width:100%;min-height:80px;border:1px solid var(--line);background:v
 .ui2 #shelfSeg{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;margin-right:-16px;padding-right:16px}
 .ui2 #shelfSeg::-webkit-scrollbar{display:none}.ui2 #shelfSeg button{flex:none;white-space:nowrap}
 .ui2 section[id^="tab-"]{margin-top:14px}
-@media (max-width:560px){.ui2 .top{flex-wrap:wrap;row-gap:8px}.ui2 .brand{flex:1 1 100%}.ui2 .brand h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ui2 #acctHdr{margin-left:0!important}.ui2 .hicons{display:flex;margin-left:auto}}
+.ui2 #theme,.ui2 #calBtn{display:none}
+.ui2 .hicons{display:flex;gap:5px}
+.ui2 #rkExtra{display:flex;gap:6px;margin:8px 0 2px}.ui2 #rkExtra button{flex:1;border:0;border-radius:999px;background:rgba(255,255,255,.18);color:inherit;font:inherit;font-size:13.5px;font-weight:600;padding:8px 10px;min-height:36px}
+@media (max-width:560px){.ui2 .top{flex-wrap:nowrap;gap:6px}.ui2 .brand{flex:1 1 auto;min-width:0}.ui2 .brand > div{min-width:0}.ui2 .brand{gap:8px}.ui2 .brand svg{width:26px;height:26px;flex:none}.ui2 .brand h1{font-size:clamp(15px,4.4vw,19px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ui2 #acctHdr{padding:7px 10px}.ui2.ui2-out .brand svg{display:none}.ui2 .brand small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ui2 #acctHdr{margin-left:0!important}.ui2 #acctHdr:has(.av){font-size:0;padding:3px;border-radius:999px;position:relative}.ui2 #acctHdr:has(.av) .av{width:28px;height:28px;font-size:17px}.ui2 #acctHdr:has(.av) .newsdot{position:absolute;right:-2px;top:-2px}}
 /* first visit: welcome sheet + start list (Nov 29 2026) */
 .rank.start-hide{display:none}
 .startc{background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:16px;margin:0 0 14px;display:flex;flex-direction:column;gap:10px}
@@ -522,7 +525,7 @@ html:has(#sheet.on),html:has(#sheet.on) body,html:has(.vpop) body{overflow:hidde
       <select id="sfilt" aria-label="Show only"><option value="">Show: Everything</option></select>
       <select id="view" aria-label="Change the view"><option value="shelf">View: Bookshelf</option><option value="full">View: Full cards</option><option value="compact">View: Compact list</option><option value="spine">View: Spine bookcase</option></select>
     </div>
-    <div class="seg2" id="shelfSeg" role="group" aria-label="Show"><button data-sf="all" aria-pressed="true">All</button><button data-sf="done" aria-pressed="false">Complete</button><button data-sf="open" aria-pressed="false">Incomplete</button><button data-sf="recs" aria-pressed="false">✨ For you</button><button data-sf="hl" aria-pressed="false">📦 Holds &amp; loans</button></div>
+    <div class="seg2" id="shelfSeg" role="group" aria-label="Show"><button data-sf="all" aria-pressed="true">All</button><button data-sf="done" aria-pressed="false">Complete</button><button data-sf="open" aria-pressed="false">Incomplete</button><button data-sf="recs" aria-pressed="false">For you</button><button data-sf="hl" aria-pressed="false">Holds &amp; loans</button></div>
     <div class="count" id="count"></div>
     <div class="list" id="list"></div>
     <div id="dupBox" style="margin-top:14px"></div>
@@ -2040,7 +2043,15 @@ function ui2Init(){ if (!UI2) return;
   const tl = document.querySelector('#tab-shelf .tools'), q = $('#q'); if (tl && q && !$('#toolsTog')){ const t = document.createElement('button'); t.type = 'button'; t.id = 'toolsTog'; t.className = 'btn ghost';
     const lab = () => { const open = tl.classList.contains('open'), on = !!(($('#sfilt') || {}).value); t.textContent = (open ? 'Hide sort & filter' : 'Sort & filter') + (on && !open ? ' •' : ''); t.setAttribute('aria-expanded', String(open)); };
     t.onclick = () => { tl.classList.toggle('open'); lab(); }; q.after(t); tl.addEventListener('change', lab); lab(); } }
-try { ui2Init(); } catch(e){}
+function ui2Header(){ if (!UI2) return;
+  /* the status line: the series total is already in the panel, so keep just the saved / syncing part and it fits beside the buttons */
+  const sy = $('#sync'); if (sy && !sy._ui2){ sy._ui2 = 1; const fix = () => { const m = sy.textContent.match(/^[\d,]+ series · (.+)$/); if (m) sy.textContent = m[1].charAt(0).toUpperCase() + m[1].slice(1); }; new MutationObserver(fix).observe(sy, { childList: true, characterData: true, subtree: true }); fix(); }
+  /* logged out, the Log in button needs the room the little logo takes on a phone */
+  const hb = $('#acctHdr'); if (hb && !hb._ui2){ hb._ui2 = 1; const out = () => document.documentElement.classList.toggle('ui2-out', !hb.classList.contains('hidden') && !hb.querySelector('.av')); new MutationObserver(out).observe(hb, { childList: true, attributes: true, attributeFilter: ['class'] }); out(); }
+  /* Colors and Calendar live under More */
+  const rk = $('#rank'), aw = $('#achWrap'); if (rk && aw && !$('#rkExtra')){ const d = document.createElement('div'); d.id = 'rkExtra'; d.innerHTML = '<button type="button" data-x="theme">🎨 Colors</button><button type="button" data-x="calBtn">📅 Calendar</button>'; rk.insertBefore(d, aw);
+    d.querySelectorAll('button').forEach(b => b.onclick = () => { const t = $('#' + b.dataset.x); if (t) t.click(); }); } }
+try { ui2Init(); ui2Header(); } catch(e){}
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { if (b.dataset.tab === 'finds') startFinds();
   { const fb = $('#fab'); if (fb) fb.classList.toggle('hidden', b.dataset.tab !== 'shelf'); /* Nov 29 2026: Add books sat on top of the Finds buttons */ if (UI2) window.scrollTo(0, 0); }
   document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x===b));
