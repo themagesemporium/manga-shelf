@@ -4,6 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>My Manga Emporium</title>
+<meta name="description" content="Scan your books, see the volumes you’re missing, and find your next read. Free from The Mage’s Emporium.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="The Mage’s Emporium">
+<meta property="og:title" content="My Manga Emporium: your manga shelf tracker">
+<meta property="og:description" content="Scan your books, see the volumes you’re missing, and find your next read. Free from The Mage’s Emporium.">
+<meta property="og:url" content="https://app.themagesemporium.com/">
+<meta property="og:image" content="https://app.themagesemporium.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="My Manga Emporium: track your manga shelf, see which volumes you’re missing, find your next read.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -365,6 +376,22 @@ textarea.rv{width:100%;min-height:80px;border:1px solid var(--line);background:v
 .prod .t small{display:block;color:var(--muted)}
 .btn{border:0;border-radius:11px;padding:10px 14px;font-weight:700;background:var(--accent);color:var(--accent-ink);text-decoration:none;display:inline-block;text-align:center}
 .btn.ghost{background:var(--surface-2);color:var(--ink)}
+/* first visit: welcome sheet + start list (Nov 29 2026) */
+.rank.start-hide{display:none}
+.startc{background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:16px;margin:0 0 14px;display:flex;flex-direction:column;gap:10px}
+.startc .sc-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px}.startc h2{margin:0;font:700 22px var(--display)}.startc .sc-h span{font-size:14px;font-weight:600;color:var(--muted)}
+.startc .sc-bar{height:8px;background:var(--line);border-radius:999px;overflow:hidden}.startc .sc-bar i{display:block;height:100%;background:var(--accent);border-radius:999px}
+.sc-row{font:inherit;color:var(--ink);text-align:left;width:100%;border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:12px;min-height:64px;display:flex;gap:12px;align-items:center;cursor:pointer}
+.sc-row.next{border:2px solid var(--accent);background:var(--accent-soft)}.sc-row.done{opacity:.7}
+.sc-row .sc-dot{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid var(--muted);background:var(--surface);display:grid;place-items:center;color:#fff;font-weight:700}
+.sc-row.next .sc-dot{border-color:var(--ink)}.sc-row.done .sc-dot{background:var(--good);border-color:var(--good)}
+.sc-row b{display:block;font:700 17px var(--display)}.sc-row small{display:block;font-size:14px;color:var(--muted)}.sc-row.next small{color:var(--ink)}
+.startc .sc-f{margin:0;font-size:14px;color:var(--muted)}.st-link{font:inherit;font-weight:600;color:var(--ink);background:none;border:0;padding:10px 6px;text-decoration:underline;cursor:pointer}
+.welc{display:flex;flex-direction:column;gap:12px}.welc h2{margin:0}.welc ol{list-style:none;margin:0;padding:2px 14px;background:var(--surface);border:1px solid var(--line);border-radius:16px}
+.welc li{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}.welc li:last-child{border-bottom:0}
+.welc li i{flex:none;width:32px;height:32px;border-radius:50%;background:var(--ink);color:var(--surface);font:700 17px var(--display);font-style:normal;display:grid;place-items:center}
+.welc li b{display:block;font:700 17px var(--display)}.welc li span{display:block;font-size:14.5px;line-height:1.4;color:var(--muted)}
+.welc .btn{width:100%;min-height:52px;border-radius:999px;font:700 18px var(--display)}.welc .btn.ghost{border:2px solid var(--ink);background:var(--surface)}.welc .st-link{align-self:center}.welc .welc-f{text-align:center;margin:0;font-size:13.5px;color:var(--muted)}
 .btn.gold{background:var(--gold);color:#fff}
 .btn.sm{padding:7px 11px;font-size:13px}
 .btn:disabled{opacity:.5}
@@ -426,6 +453,7 @@ html:has(#sheet.on),html:has(#sheet.on) body,html:has(.vpop) body{overflow:hidde
   <div id="msgBar"></div>
   <div id="a2hs" hidden style="margin:6px 0 0"><div class="st-sec" style="display:flex;align-items:center;gap:10px;padding:10px 12px;margin:0"><span style="font-size:22px">📲</span><div style="flex:1;min-width:0"><b style="font-size:14px">Get the app on your home screen</b><small class="sub" style="display:block">No App Store needed. Takes 10 seconds.</small></div><button class="btn gold sm" data-a2hs>How</button><button class="iconbtn" data-a2hsx aria-label="Dismiss" style="width:30px;height:30px;font-size:14px">✕</button></div></div>
 
+  <div id="startCard" class="hidden"></div>
   <section class="rank" id="rank" aria-live="polite">
     <div class="lbl">Your character</div>
     <h2 id="rankName">&nbsp;</h2>
@@ -1809,7 +1837,7 @@ function openMsgs(){ current = null; FIXC = null; const L = [...fixMap().values(
 document.addEventListener('click', e => { if (e.target.closest('#calBtn')){ const t = document.querySelector('[data-tab="reading"]'); if (t) t.click(); setTimeout(() => { const c = document.querySelector('#readBody .cal'); if (c) c.closest('.st-sec').scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 150); return; } if (e.target.closest('#msgBtn,[data-openmsg]')) return openMsgs();
   { const fa = e.target.closest('[data-fbabout]'); if (fa){ const k = fa.dataset.fbabout; const nm = (shelf.series[k] || (shelf.other || {})[k] || {}).n || k; openMsgs(); setTimeout(() => { const t = $('#fbTxt'); if (t){ t.value = `About ${nm}: `; t.focus(); t.scrollIntoView({ block: 'center' }); } }, 50); return; } }
   if (e.target.closest('[data-fbsend]')){ const t = ($('#fbTxt') || {}).value; if (!t || !t.trim()) return toast('Type a message first'); const parts = []; let rest = t.trim(); while (rest.length > 1000){ let cut = rest.lastIndexOf(' ', 990); if (cut < 600) cut = 990; parts.push(rest.slice(0, cut).trim() + ' …'); rest = '… ' + rest.slice(cut).trim(); } parts.push(rest); const now = Date.now(); shelf.fb = (shelf.fb || []).concat(parts.map((x, i) => ({ t: x, at: now + i }))); save(); notifyShop(t.trim()); toast(acct && acct.at ? 'Sent. We’ll reply here.' : 'Saved. Log in so the shop can see it and reply.'); openMsgs(); } });
-function renderAll(){ FIXC = null; setTimeout(() => { try { msgUI(); } catch(e){} }, 0); renderStats(); renderList(); try { const db = $('#dupBox'); if (db) db.innerHTML = findDups().length ? dupHTML() : ''; } catch(e){} try { renderLists(); } catch(e){} if (!$('#tab-stats').classList.contains('hidden')) renderStatsTab(); if (!$('#tab-reading').classList.contains('hidden')) renderReadTab(); }
+function renderAll(){ FIXC = null; setTimeout(() => { try { msgUI(); } catch(e){} }, 0); try { renderStart(); } catch(e){} renderStats(); renderList(); try { const db = $('#dupBox'); if (db) db.innerHTML = findDups().length ? dupHTML() : ''; } catch(e){} try { renderLists(); } catch(e){} if (!$('#tab-stats').classList.contains('hidden')) renderStatsTab(); if (!$('#tab-reading').classList.contains('hidden')) renderReadTab(); }
 $('#badges').onclick = e => { const t = e.target.closest('[data-b]'); if (!t) return; if (t.dataset.b === 'secret'){ openSheet(`<h2>🔒 Secret achievements</h2><p>${BADGES.filter(b => b[4] && b[2] < b[3]).length} achievements are hidden until you earn them. Keep collecting, reading, reviewing and lending to discover them.</p><div class="row2"><button class="btn ghost" data-close>Close</button></div>`); return; } const [name, how, have, need] = BADGES[+t.dataset.b];
   current = null;
   openSheet(`<h2>${name}</h2><p class="sub">${have >= need ? 'Earned!' : 'Not earned yet'}</p><p>${how}</p><div class="bprog"><i style="width:${Math.min(100, Math.round(have/need*100))}%"></i></div><p class="sub">${Math.min(have,need)} of ${need}${have>=need ? ' ✓' : ` · ${need-have} to go`}</p><div class="row2"><button class="btn ghost" data-close>Close</button></div>`); };
@@ -1934,8 +1962,46 @@ $('#view').onchange = () => { renderList(); ls.set('mme-view', $('#view').value)
 { const sv = ls.get('mme-view'); $('#view').value = sv || 'shelf'; }
 $('#list').onclick = e => { const c = e.target.closest('.card, .crow, .sh, .sp, .gp'); if (c) openSeries(c.dataset.k); };
 
+/* ---------- first visit: welcome sheet + start list (Nov 29 2026; Megan approved the mockups) ----------
+   A brand-new visitor (empty shelf, not logged in, hosted app) sees a one-time welcome sheet, and a "Get started" card in place of the all-zeros
+   character panel. Three steps, log in first: past customers' orders load onto the shelf by themselves at login, so their first minute isn't an empty screen.
+   mme-start (this device only) = { x: finished or hidden, w: welcome shown, f: opened Finds with a series on the shelf }.
+   Anyone who already had books or was logged in the first time this code ran gets { x: 1 } and never sees any of it. */
+const startOn = () => !window.claude && !!ACCT.client;
+function startState(){ let st = ls.get('mme-start'); if (!st || typeof st !== 'object'){ st = (Object.keys(shelf.series).length || (acct && acct.at)) ? { x: 1 } : {}; ls.set('mme-start', st); } return st; }
+const startHas = () => Object.keys(shelf.series).some(k => shelf.series[k] && !shelf.series[k].tmp);
+function renderStart(){ const el = $('#startCard'), rk = $('#rank'); if (!el) return; let st = null; try { if (startOn() && mode !== 'loading') st = startState(); } catch(e){}
+  const steps = st ? [!!(acct && acct.at), startHas(), !!st.f] : [], n = steps.filter(Boolean).length;
+  if (st && !st.x && n === 3){ st.x = 1; ls.set('mme-start', st); track('start-done'); }
+  if (!st || st.x){ el.innerHTML = ''; el.classList.add('hidden'); if (rk) rk.classList.remove('start-hide'); return; }
+  if (rk) rk.classList.toggle('start-hide', !steps[1]);   // no books yet: the level panel would be all zeros
+  const next = steps.indexOf(false), T = [['Log in with your email', 'Bought from us before? Your books load themselves.', 'You’re logged in. Your shelf saves to your account.'], ['Add your books', 'Scan a barcode or type a series name.', 'Your first books are on your shelf.'], ['See what you’re missing', steps[1] ? 'See which of your missing volumes the shop has.' : 'Opens once you have a series on your shelf.', 'You’ve seen your Finds.']];
+  el.classList.remove('hidden');
+  el.innerHTML = `<div class="startc"><div class="sc-h"><h2>Get started</h2><span>${n} of 3 done</span></div><div class="sc-bar" aria-hidden="true"><i style="width:${Math.max(4, Math.round(n / 3 * 100))}%"></i></div>` +
+    T.map((t, i) => `<button type="button" class="sc-row${steps[i] ? ' done' : i === next ? ' next' : ''}" data-st="${i}"><span class="sc-dot" aria-hidden="true">${steps[i] ? '✓' : ''}</span><span><b>${t[0]}</b><small>${steps[i] ? t[2] : t[1]}</small></span></button>`).join('') +
+    `<p class="sc-f">This card goes away once all three are done. <button type="button" class="st-link" id="startHide">Hide it now</button></p></div>`;
+  el.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { const i = +b.dataset.st; track('start-step-' + (i + 1));
+    if (i === 0){ if (acct && acct.at) toast('You’re already logged in.'); else acctLogin(); }
+    else if (i === 1) openAdd(addTab);
+    else if (!startHas()) toast('Add a book first, then Finds can show what you’re missing.'); else { const f = document.querySelector('.tabs [data-tab="finds"]'); if (f) f.click(); } });
+  const h = $('#startHide'); if (h) h.onclick = () => { st.x = 1; ls.set('mme-start', st); track('start-hidden'); renderStart(); }; }
+function startFinds(){ try { if (!startOn()) return; const st = startState(); if (st.x || st.f || !startHas()) return; st.f = 1; ls.set('mme-start', st); renderStart(); } catch(e){} }
+function startWelcome(){ try { if (!startOn() || mode === 'loading') return; const st = startState(); if (st.x || st.w || (acct && acct.at) || Object.keys(shelf.series).length) return;
+    if ($('#sheet').classList.contains('on') || location.hash || /[?&](code|state|display)\b/.test(location.search)) return;   // something else is on screen, or they arrived by a special link: try next visit
+    st.w = 1; ls.set('mme-start', st); track('welcome-shown');
+    openSheet(`<div class="welc"><h2>Welcome to My Manga Emporium</h2><p class="sub" style="margin:0">Your manga shelf in your pocket. Three quick steps and you’re set.</p>
+      <ol><li><i>1</i><div><b>Log in with your email</b><span>Bought from The Mage’s Emporium before? Those books load onto your shelf by themselves.</span></div></li>
+      <li><i>2</i><div><b>Add the rest of your books</b><span>Scan the barcode on the back, or type the series name.</span></div></li>
+      <li><i>3</i><div><b>See what you’re missing</b><span>We spot the gaps in your series and tell you which volumes the shop has in stock.</span></div></li></ol>
+      <button type="button" class="btn" id="welLogin">Log in and load my books</button><button type="button" class="btn ghost" id="welAdd">I’m new here, add my first book</button>
+      <button type="button" class="st-link" id="welSkip">I’ll look around first</button><p class="welc-f">Free. No account yet? Logging in with your email makes one. Ages 13+.</p></div>`);
+    $('#welLogin').onclick = () => { track('welcome-login'); acctLogin(); };
+    $('#welAdd').onclick = () => { track('welcome-add'); closeSheet(); openAdd(addTab); };
+    $('#welSkip').onclick = () => { track('welcome-skip'); closeSheet(); };
+  } catch(e){} }
+
 /* ---------- tabs ---------- */
-document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { if (b.dataset.tab === 'finds') startFinds();
   document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x===b));
   $('#tab-shelf').classList.toggle('hidden', b.dataset.tab!=='shelf');
   $('#tab-finds').classList.toggle('hidden', b.dataset.tab!=='finds');
@@ -3361,7 +3427,7 @@ function renderAcct(){ const el = $('#acctBox'); if (!el) return; const hb = $('
   const o = $('#acctOutBtn'); if (o) o.onclick = async () => { if (ls.get('mme-dirty')) { try { await acctPush(); } catch(e){} } const idt = acct && acct.idt; acctOut(false); if (idt) location.href = ACCT.logout + '?' + new URLSearchParams({ id_token_hint: idt, post_logout_redirect_uri: redirectUri() }); }; }
 let acctBooted = false;
 async function acctBoot(){ if (window.claude || acctBooted) return; acctBooted = true; try { const c = await fetch('config.json', { cache: 'no-store' }); if (c.ok){ const j = await c.json(); if (j && j.acct) ACCT.client = j.acct; if (j && j.friends) FRIENDS_API = j.friends; if (j && j.wl1) WL1 = true; } } catch(e){}
-  if (!ACCT.client){ renderAcct(); return; } await acctCallback(); renderAcct(); if (acct && acct.at) acctSync(); else liveFromHash();
+  if (!ACCT.client){ renderAcct(); return; } await acctCallback(); renderAcct(); try { renderStart(); setTimeout(startWelcome, 500); } catch(e){} if (acct && acct.at) acctSync(); else liveFromHash();
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && acct && acct.at && !ls.get('mme-dirty')) acctSync(); else if (document.visibilityState === 'hidden' && acct && ls.get('mme-dirty')){ clearTimeout(acctT); acctSave(); } }); }
 /* ---------- share card (Instagram story size): same look as the old My Collection card; colors follow the top genre ---------- */
 function cardData(){ const C = collectorNumbers(); let r = 0; while (r+1 < RANKS.length && C.books >= RANKS[r+1][0]) r++;
