@@ -539,6 +539,7 @@ const handleize = s => String(s).toLowerCase().replace(/['’]/g,'-').normalize(
 const ls = { get(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } }, set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
 
 let shelf = { series:{} };
+const rmOn = () => !!(ls.get('mme-rm') || ls.get('mme-nocount')); let rmBase = null;   // removed-books notes: see rmTrack (preview on the shop's own devices)
 let BADGES = [];   // {key:{n, v:[numbers], h?, t?}}
 let docRef = null, mcp = null, mode = 'loading', dbRef = null, myId = null;
 let holds = (() => { try { return JSON.parse(localStorage.getItem('mme-holds')); } catch(e){ return null; } })();
@@ -1964,7 +1965,7 @@ function xpPing(){ clearTimeout(xpT); xpT = setTimeout(() => { if (!SNAP) return
 const stubEmpty = s => !(s.v || []).length && !(s.want || []).length && !(s.r || []).length && !Object.keys(s.vr || {}).length && !s.st && !s.rv && !s.ed && !Object.keys(s.cn || {}).length && !Object.keys(s.ln || {}).length && !(s.sell || []).length;
 function dropStubs(keep){ Object.keys(shelf.series).forEach(k => { const s = shelf.series[k]; if (!s || !s.tmp || k === keep) return; if (stubEmpty(s)) delete shelf.series[k]; else delete s.tmp; }); }
 function openVolPage(key, name, vol){ try { stopCam(); } catch(e){} if (!shelf.series[key]) shelf.series[key] = { n: name, v: [], t: Date.now(), tmp: 1 }; openSeries(key); detV = vol; renderSeries(key); }
-function save(){ xpPing(); dropStubs(current);
+function save(){ xpPing(); dropStubs(current); try { rmTrack(); } catch(e){}
   try { renderAll(); if (current) renderSeries(current); } catch(e){ console.error(e); }
   if (mode === 'local'){ ls.set('mme-shelf', shelf); acctQueue(); return; }
   if (!docRef) return;
@@ -3013,8 +3014,15 @@ async function gzB64(str){ const cs = new Blob([str]).stream().pipeThrough(new C
   let out = ''; for (let i = 0; i < buf.length; i += 0x8000) out += String.fromCharCode(...buf.subarray(i, i + 0x8000)); return btoa(out); }
 async function unGzB64(b){ const bin = atob(b); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
   return await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text(); }
-const MF = Array.from({ length: PARTS }, (_, i) => `m${i}:metafield(namespace:"mme",key:"shelf${i}"){value}`).join(' ');
-async function acctPull(){ const d = await acctGql(`{customer{id firstName emailAddress{emailAddress marketingState} hd:metafield(namespace:"custom",key:"app_holds"){value} sw:metafield(namespace:"custom",key:"store_wishlist"){value} mb:metafield(namespace:"custom",key:"app_member_until"){value} ed:metafield(namespace:"custom",key:"app_editor"){value} ms:metafield(namespace:"custom",key:"app_msgs"){value} bx:metafield(namespace:"custom",key:"app_boxes"){value} ${MF}}}`); const c = d.customer;
+/* Safe saves (Nov 28 2026): Shopify gives each saved value a fingerprint (compareDigest). The app remembers shelf0's fingerprint from its last pull or save
+   and sends it back with the next save; if another device (or the shop) changed the shelf in between, Shopify refuses the save, and the app pulls the newer
+   shelf, combines it with this device's changes, and saves again. DG turns itself off (back to plain saves) if the store ever rejects the field. */
+let DG = true;
+const mfq = () => Array.from({ length: PARTS }, (_, i) => `m${i}:metafield(namespace:"mme",key:"shelf${i}"){value${i === 0 && DG ? ' compareDigest' : ''}}`).join(' ');
+const dgErr = e => /compareDigest/i.test(String(e && e.message || e));
+async function acctPull(){ const pq = () => acctGql(`{customer{id firstName emailAddress{emailAddress marketingState} hd:metafield(namespace:"custom",key:"app_holds"){value} sw:metafield(namespace:"custom",key:"store_wishlist"){value} mb:metafield(namespace:"custom",key:"app_member_until"){value} ed:metafield(namespace:"custom",key:"app_editor"){value} ms:metafield(namespace:"custom",key:"app_msgs"){value} bx:metafield(namespace:"custom",key:"app_boxes"){value} ${mfq()}}}`);
+  let d; try { d = await pq(); } catch(e){ if (DG && dgErr(e)){ DG = false; d = await pq(); } else throw e; } const c = d.customer;
+  if (DG){ acct.dg = (c.m0 && c.m0.compareDigest) || null; acct.dgk = 1; } else { delete acct.dg; delete acct.dgk; }
   try { shopMsgs = c.ms && c.ms.value ? JSON.parse(c.ms.value) : []; if (!Array.isArray(shopMsgs)) shopMsgs = []; ls.set('mme-msgs', shopMsgs); setTimeout(msgUI, 0); } catch(e){}
   try { boxes = c.bx && c.bx.value ? JSON.parse(c.bx.value) : []; if (!Array.isArray(boxes)) boxes = []; ls.set('mme-boxes', boxes); } catch(e){}
   acct.paid = c.mb && c.mb.value ? c.mb.value : ''; acct.editor = !!(c.ed && String(c.ed.value) === 'true');
@@ -3034,7 +3042,7 @@ function applyStoreWish(){ if (!storeWish || !Array.isArray(storeWish.items)) re
     const k = shelf.series[k0] ? k0 : Object.keys(shelf.series).find(x => normName(shelf.series[x].n) === normName(it.s) && /-ln$/.test(x) === ln); seen.delete(id); if (!k) return; const s = shelf.series[k];
     if ((s.want || []).includes(v)){ s.want = s.want.filter(x => x !== v); if (!s.want.length){ delete s.want; if (!(s.v || []).length && !(s.sell || []).length && !s.ed) delete shelf.series[k]; } r++; } });
   ls.set('mme-swseen', [...seen]); if (n || r){ save(); toast([n ? `Added ${n} ${n === 1 ? 'book' : 'books'} from your website wishlist` : '', r ? `removed ${r} you took off it there` : ''].filter(Boolean).join(', ') + ' (♥ Wishlist)'); } }
-function shelfBody(){ return { app: 'my-manga-emporium', v: 1, at: Date.now(), series: shelf.series, log: shelf.log || {}, rl: shelf.rl || {}, other: shelf.other || {}, goal: shelf.goal || {}, ach: shelf.ach || {}, share: !!shelf.share, orders: shelf.orders || null, card: shelf.card || null, xpm: shelf.xpm || null, rec: shelf.rec || null, recBuy: shelf.recBuy || null, visit: shelf.visit || null, friends: shelf.friends || null, wst: shelf.wst || null, feed: shelf.feed || null, gone: shelf.gone || null, fb: shelf.fb || null, msgSeen: shelf.msgSeen || null, boxIn: shelf.boxIn || null, eo: shelf.eo || null, dnf: shelf.dnf && shelf.dnf.length ? shelf.dnf : null, cm: shelf.cm ? 1 : null }; }
+function shelfBody(){ return { app: 'my-manga-emporium', v: 1, at: Date.now(), series: shelf.series, log: shelf.log || {}, rl: shelf.rl || {}, other: shelf.other || {}, goal: shelf.goal || {}, ach: shelf.ach || {}, share: !!shelf.share, orders: shelf.orders || null, card: shelf.card || null, xpm: shelf.xpm || null, rec: shelf.rec || null, recBuy: shelf.recBuy || null, visit: shelf.visit || null, friends: shelf.friends || null, wst: shelf.wst || null, feed: shelf.feed || null, gone: shelf.gone || null, fb: shelf.fb || null, msgSeen: shelf.msgSeen || null, boxIn: shelf.boxIn || null, eo: shelf.eo || null, dnf: shelf.dnf && shelf.dnf.length ? shelf.dnf : null, cm: shelf.cm ? 1 : null, rmv: shelf.rmv && Object.keys(shelf.rmv).length ? shelf.rmv : null }; }
 // copy of the shelf in the website's format (custom.collection / collection_2) so the store's collection bar and "In your collection" badges match the app
 function siteMirror(){ const owned = {}; let tb = 0;
   Object.entries(shelf.series).forEach(([k, s]) => { const hit = SNAP ? snapEntry(k) : null; const key = hit ? hit[0] : k; const vs = ints(s);
@@ -3060,13 +3068,22 @@ async function wishPush(){ if (!WL1 || !acct || !acct.cid) return; let now = wis
   if (r.metafieldsSet.userErrors && r.metafieldsSet.userErrors.length) return; storeWish = val; ls.set('mme-wlsig', wishSig(now));
   const seen = new Set(ls.get('mme-swseen') || []); now.forEach(it => seen.add(handleize(it.s) + (it.ln ? '-ln' : '') + '|' + it.v)); ls.set('mme-swseen', [...seen]);
   try { if (FRIENDS_API) await fapi('/wl/touch', {}); } catch(e){} }
-async function acctPush(){ if (!acct || !acct.cid) return; const chg0 = acctChg; const b = await gzB64(JSON.stringify(shelfBody()));
+async function acctPush(tries, plain){ if (!acct || !acct.cid) return; const chg0 = acctChg; const b = await gzB64(JSON.stringify(shelfBody()));
   if (b.length > PARTS * CHUNK) throw new Error('shelf too big to save to your account');
   const mfs = []; for (let i = 0; i < PARTS; i++) mfs.push({ ownerId: acct.cid, namespace: 'mme', key: 'shelf' + i, type: 'json', value: JSON.stringify(b.slice(i * CHUNK, (i + 1) * CHUNK)) });
   try { mfs.push({ ownerId: acct.cid, namespace: 'mme', key: 'inbox', type: 'json', value: JSON.stringify(inboxData()) }); } catch(e){}
   try { mfs.push(...siteMirror()); } catch(e){}
-  const d = await acctGql(`mutation($m:[MetafieldsSetInput!]!){metafieldsSet(metafields:$m){userErrors{field message}}}`, { m: mfs });
-  const er = d.metafieldsSet.userErrors; if (er && er.length) throw new Error(er[0].message);
+  const cas = DG && !plain && !!acct.dgk && !!acct.dg; if (cas) mfs[0].compareDigest = acct.dg;
+  let d; try { d = await acctGql(`mutation($m:[MetafieldsSetInput!]!){metafieldsSet(metafields:$m){${DG ? 'metafields{key compareDigest} ' : ''}userErrors{field message${DG ? ' code' : ''}}}}`, { m: mfs }); }
+  catch(e){ if (DG && dgErr(e)){ DG = false; delete acct.dg; delete acct.dgk; return acctPush(tries, true); } throw e; }
+  const er = d.metafieldsSet.userErrors;
+  if (er && er.length){
+    if (cas){ let moved = er.some(x => /stale|digest|compare/i.test((x.code || '') + ' ' + (x.message || '') + ' ' + [].concat(x.field || []).join(' ')));
+      if (!moved){ try { const q = await acctGql(`{customer{m0:metafield(namespace:"mme",key:"shelf0"){compareDigest}}}`); moved = ((q.customer.m0 && q.customer.m0.compareDigest) || null) !== (acct.dg || null); } catch(e){} }
+      if (moved && (tries || 0) < 3){ const cloud = await acctPull(); if (cloud && shelfCount(cloud)){ applyBody(combine(shelfBody(), cloud)); try { renderAll(); renderFinds(); if (current) renderSeries(current); } catch(e){} } track('save-merged'); return acctPush((tries || 0) + 1); }
+      return acctPush(tries, true); /* anything else: save the plain way, as before */ }
+    throw new Error(er[0].message); }
+  if (DG){ const m0 = (d.metafieldsSet.metafields || []).find(m => m && m.key === 'shelf0'); if (m0 && m0.compareDigest){ acct.dg = m0.compareDigest; acct.dgk = 1; } else { delete acct.dg; delete acct.dgk; } }
   acct.saved = Date.now(); ls.set('mme-acct', acct); if (acctChg === chg0) ls.set('mme-dirty', 0); else { clearTimeout(acctT); acctT = setTimeout(acctSave, 1500); } livePush(); try { await wishPush(); } catch(e){} }
 let acctChg = 0; /* bumped on every change; a push only clears mme-dirty if nothing changed while it was uploading (Nov 20 2026) */
 function acctQueue(){ if (!acct || !acct.at) return; acctChg++; ls.set('mme-dirty', 1); clearTimeout(acctT); acctT = setTimeout(acctSave, 2500); }
@@ -3074,8 +3091,37 @@ async function acctSave(){ if (acctBusy){ acctQueue(); return; } acctBusy = true
   try { await acctPush(); $('#sync').textContent = 'Saved to your account'; } catch(e){ $('#sync').textContent = 'Saved on this device · account sync paused'; acctMsg = 'Couldn’t save to your account: ' + e.message; }
   acctBusy = false; renderAcct(); }
 function shelfCount(o){ return o && o.series ? Object.keys(o.series).length : 0; }
-function applyBody(o){ shelf = { series: o.series || {} }; if (o.cm) shelf.cm = 1; if (o.xpm) shelf.xpm = o.xpm; if (o.rec) shelf.rec = o.rec; if (o.visit) shelf.visit = o.visit; if (o.recBuy) shelf.recBuy = o.recBuy; if (o.orders) shelf.orders = o.orders; if (o.card) shelf.card = o.card; if (o.friends) shelf.friends = o.friends; if (o.wst) shelf.wst = o.wst; if (o.feed) shelf.feed = o.feed; if (o.gone) shelf.gone = o.gone; if (o.fb) shelf.fb = o.fb; if (o.msgSeen) shelf.msgSeen = o.msgSeen; if (o.boxIn) shelf.boxIn = o.boxIn; if (o.eo) shelf.eo = o.eo; if (o.dnf && o.dnf.length) shelf.dnf = o.dnf; ['log','rl','other','goal','ach'].forEach(f => { if (o[f] && Object.keys(o[f]).length) shelf[f] = o[f]; }); if (o.share) shelf.share = true; ls.set('mme-shelf', shelf); setTimeout(() => { try { langMigrate(); } catch(e){} }, 0); if (SNAP) setTimeout(() => { try { edMigrate(); } catch(e){} }, 0); }
+function applyBody(o){ shelf = { series: o.series || {} }; if (o.cm) shelf.cm = 1; if (o.xpm) shelf.xpm = o.xpm; if (o.rec) shelf.rec = o.rec; if (o.visit) shelf.visit = o.visit; if (o.recBuy) shelf.recBuy = o.recBuy; if (o.orders) shelf.orders = o.orders; if (o.card) shelf.card = o.card; if (o.friends) shelf.friends = o.friends; if (o.wst) shelf.wst = o.wst; if (o.feed) shelf.feed = o.feed; if (o.gone) shelf.gone = o.gone; if (o.fb) shelf.fb = o.fb; if (o.msgSeen) shelf.msgSeen = o.msgSeen; if (o.boxIn) shelf.boxIn = o.boxIn; if (o.eo) shelf.eo = o.eo; if (o.dnf && o.dnf.length) shelf.dnf = o.dnf; if (o.rmv && Object.keys(o.rmv).length) shelf.rmv = o.rmv; ['log','rl','other','goal','ach'].forEach(f => { if (o[f] && Object.keys(o[f]).length) shelf[f] = o[f]; }); if (o.share) shelf.share = true; try { rmBase = rmSnap(); } catch(e){} ls.set('mme-shelf', shelf); setTimeout(() => { try { langMigrate(); } catch(e){} }, 0); if (SNAP) setTimeout(() => { try { edMigrate(); } catch(e){} }, 0); }
+/* Removed books stay removed (Nov 28 2026; preview on the shop's own devices until Megan says go: rmOn).
+   shelf.rmv = { seriesKey: { v: {vol: when}, w: {vol: when}, a: {vol: when}, wa: {vol: when} } }, times in seconds:
+   v / w = an owned / wishlisted volume was taken off; a / wa = one was (re)added. rmTrack() runs on every save and notes what changed since the last one.
+   When two copies of a shelf are combined, a volume that one copy removed is left out unless the other copy added it after that. Notes expire after 90 days. */
+function rmSnap(){ const m = new Map(); Object.entries(shelf.series || {}).forEach(([k, s]) => { if (s) m.set(k, [new Set((s.v || []).map(Number)), new Set((s.want || []).map(Number))]); }); return m; }
+function rmTrack(){ if (!rmOn()){ rmBase = null; return; } const now = rmSnap(); if (!rmBase){ rmBase = now; return; }
+  const ts = Math.floor(Date.now() / 1000), R = shelf.rmv || {}, none = [new Set(), new Set()]; let n = 0;
+  const note = (k, f, vol) => { const o = R[k] || (R[k] = {}); (o[f] || (o[f] = {}))[vol] = ts; n++; }, drop = (k, f, vol) => { if (R[k] && R[k][f]) delete R[k][f][vol]; };
+  let adds = 0; now.forEach((N, k) => { const B = rmBase.get(k) || none; N[0].forEach(v => { if (!B[0].has(v)) adds++; }); N[1].forEach(v => { if (!B[1].has(v)) adds++; }); });
+  rmBase.forEach((B, k) => { const N = now.get(k) || none; B[0].forEach(v => { if (!N[0].has(v)){ note(k, 'v', v); drop(k, 'a', v); } }); B[1].forEach(v => { if (!N[1].has(v) && !N[0].has(v)){ note(k, 'w', v); drop(k, 'wa', v); } }); });
+  now.forEach((N, k) => { const B = rmBase.get(k) || none; N[0].forEach(v => { if (!B[0].has(v)){ const had = R[k] && R[k].v && R[k].v[v]; drop(k, 'v', v); if (had || adds <= 400) note(k, 'a', v); } }); N[1].forEach(v => { if (!B[1].has(v)){ const had = R[k] && R[k].w && R[k].w[v]; drop(k, 'w', v); if (had || adds <= 400) note(k, 'wa', v); } }); });
+  rmBase = now; if (!n && !shelf.rmv) return; const cut = ts - 90 * 86400;
+  Object.keys(R).forEach(k => { Object.keys(R[k]).forEach(f => { Object.keys(R[k][f]).forEach(v => { if (R[k][f][v] < cut) delete R[k][f][v]; }); if (!Object.keys(R[k][f]).length) delete R[k][f]; }); if (!Object.keys(R[k]).length) delete R[k]; });
+  if (Object.keys(R).length) shelf.rmv = R; else delete shelf.rmv; }
+function rmMerge(x, y){ const R = {}; new Set([...Object.keys(x || {}), ...Object.keys(y || {})]).forEach(k => { const m = {}; ['v','w','a','wa'].forEach(f => { const o = Object.assign({}, ((y || {})[k] || {})[f] || {}); Object.entries(((x || {})[k] || {})[f] || {}).forEach(([vol, t]) => { o[vol] = Math.max(t, o[vol] || 0); }); if (Object.keys(o).length) m[f] = o; }); if (Object.keys(m).length) R[k] = m; }); return R; }
+function rmApply(out, R){ Object.keys(R).forEach(k => { const T = out.series[k], m = R[k]; [['v','v','a'],['want','w','wa']].forEach(([list, tf, af]) => { const tomb = m[tf] || {}, add = m[af] || {};
+      Object.keys(tomb).forEach(vol => { if ((add[vol] || 0) >= tomb[vol]) delete tomb[vol]; }); if (T && T[list]) T[list] = T[list].filter(v => !tomb[v]); if (!Object.keys(tomb).length) delete m[tf]; });
+    if (T && T.want && !T.want.length) delete T.want;
+    if (T && !(T.v || []).length && !(T.want || []).length && !(T.r || []).length && !Object.keys(T.vr || {}).length && !T.st && !T.rv && !T.ed && !Object.keys(T.cn || {}).length && !Object.keys(T.ln || {}).length && !(T.sell || []).length) delete out.series[k];
+    if (!Object.keys(m).length) delete R[k]; }); return R; }
+/* deep "keep everything" merge for the achievements record: lists are joined, the first copy wins on single values */
+function keepBoth(x, y){ if (x == null) return y; if (y == null) return x; if (Array.isArray(x) && Array.isArray(y)){ const seen = new Set(x.map(z => JSON.stringify(z))); return x.concat(y.filter(z => !seen.has(JSON.stringify(z)))); }
+  if (typeof x === 'object' && typeof y === 'object' && !Array.isArray(x) && !Array.isArray(y)){ const o = Object.assign({}, y); Object.keys(x).forEach(k => { o[k] = keepBoth(x[k], y[k]); }); return o; }
+  if (typeof x === 'number' && typeof y === 'number') return Math.max(x, y);
+  if (typeof x === 'string' && typeof y === 'string' && x.length === y.length && /^[01]+$/.test(x) && /^[01]+$/.test(y)) return [...x].map((c, i) => c === '1' || y[i] === '1' ? '1' : '0').join('');
+  return x; }
 function combine(a, b){ const out = JSON.parse(JSON.stringify(a)); const uni = (x, y) => [...new Set((x||[]).concat(y||[]))].sort((p,q)=>p-q);
+  /* things only the other copy has must survive a combine (Nov 28 2026: unlocked skins, challenge history, card frame, Collector-only mode, order totals and the friend feed were dropped) */
+  try { out.ach = keepBoth(a.ach || {}, JSON.parse(JSON.stringify(b.ach || {}))); ['card','xpm','orders','feed','cm'].forEach(f => { if (out[f] == null && b[f] != null) out[f] = JSON.parse(JSON.stringify(b[f])); });
+    if (a.xpm && b.xpm && (b.xpm.mk > a.xpm.mk || (a.xpm.mk === b.xpm.mk && b.xpm.base < a.xpm.base))) out.xpm = JSON.parse(JSON.stringify(b.xpm)); } catch(e){}
   const gone = Object.assign({}, b.gone || {}, a.gone || {}); out.gone = Object.keys(gone).length ? gone : null;
   { const fb = [...(a.fb || []), ...(b.fb || [])].filter((x, i, A) => A.findIndex(y => y.at === x.at && y.t === x.t) === i).sort((x, y) => x.at - y.at); out.fb = fb.length ? fb : null; out.msgSeen = Math.max(a.msgSeen || 0, b.msgSeen || 0) || null; const bi = Object.assign({}, b.boxIn || {}, a.boxIn || {}); out.boxIn = Object.keys(bi).length ? bi : null;
     { const eo = Object.assign({}, b.eo || {}); Object.entries(a.eo || {}).forEach(([k, v]) => { eo[k] = uni(eo[k], v); }); out.eo = Object.keys(eo).length ? eo : null; }
@@ -3088,7 +3134,9 @@ function combine(a, b){ const out = JSON.parse(JSON.stringify(a)); const uni = (
     ['ln','cn','vr'].forEach(f => { if (S[f]) T[f] = Object.assign({}, S[f], T[f] || {}); }); Object.keys(S).forEach(f => { if (T[f] == null) T[f] = S[f]; }); });
   ['log'].forEach(f => { out[f] = Object.assign({}, b[f] || {}); Object.entries(a[f] || {}).forEach(([d, n]) => { out[f][d] = Math.max(n, out[f][d] || 0); }); });
   out.rl = Object.assign({}, b.rl || {}); Object.entries(a.rl || {}).forEach(([d, l]) => { out.rl[d] = [...new Set((out.rl[d] || []).concat(l))]; });
-  out.other = Object.assign({}, b.other || {}, a.other || {}); out.goal = Object.assign({}, b.goal || {}, a.goal || {}); out.friends = Object.assign({}, b.friends || {}, a.friends || {}); out.wst = Object.assign({}, b.wst || {}, a.wst || {}); out.rec = Object.assign({}, b.rec || {}, a.rec || {}); { const va = a.visit || {}, vb = b.visit || {}; out.visit = (va.n || 0) >= (vb.n || 0) ? (a.visit || null) : b.visit; } out.recBuy = Object.assign({}, b.recBuy || {}, a.recBuy || {}); return out; }
+  out.other = Object.assign({}, b.other || {}, a.other || {}); out.goal = Object.assign({}, b.goal || {}, a.goal || {}); out.friends = Object.assign({}, b.friends || {}, a.friends || {}); out.wst = Object.assign({}, b.wst || {}, a.wst || {}); out.rec = Object.assign({}, b.rec || {}, a.rec || {}); { const va = a.visit || {}, vb = b.visit || {}; out.visit = (va.n || 0) >= (vb.n || 0) ? (a.visit || null) : b.visit; } out.recBuy = Object.assign({}, b.recBuy || {}, a.recBuy || {});
+  try { const R = rmMerge(a.rmv, b.rmv); if (Object.keys(R).length){ if (rmOn()) rmApply(out, R); out.rmv = Object.keys(R).length ? R : null; } } catch(e){}
+  return out; }
 async function acctOrders(force){
   if (!acct || !acct.at) return; const o = shelf.orders || {}; if (!force && o.checked && Date.now() - o.checked < 6*3600e3) return;
   if (!SNAP) await loadSnap(); if (!SNAP) return;
@@ -3732,7 +3780,7 @@ document.addEventListener('click', async e => { const t = e.target.closest('[dat
     liveLoad(); } catch(err){ toast(err.message); } });
 document.addEventListener('input', e => { if (e.target.id !== 'fq') return; const q = normName(e.target.value); document.querySelectorAll('#lists .frow').forEach(r => { r.style.display = !q || r.dataset.fn.includes(q) ? '' : 'none'; }); if (q) document.querySelectorAll('#lists details').forEach(d => { d.open = true; }); });
 document.addEventListener('change', async e => { if (e.target.id !== 'fFile' || !e.target.files[0]) return; try { friendAdd(JSON.parse(await e.target.files[0].text())); } catch(err){ toast('Couldn’t read that file'); } });
-function startLocal(msg){ if (!window.claude) setTimeout(acctBoot, 0); mode = 'local'; docRef = null; const s = ls.get('mme-shelf'); if (s && s.series) shelf = s; $('#sync').textContent = msg; renderAll(); renderFinds(); maybeSync(); }
+function startLocal(msg){ if (!window.claude) setTimeout(acctBoot, 0); mode = 'local'; docRef = null; const s = ls.get('mme-shelf'); if (s && s.series) shelf = s; try { rmBase = rmOn() ? rmSnap() : null; } catch(e){} $('#sync').textContent = msg; renderAll(); renderFinds(); maybeSync(); }
 if (window.claude){ document.querySelectorAll('.helpLink').forEach(a => a.href = 'https://themagesemporium.com/pages/how-to-use-my-manga-emporium'); document.querySelectorAll('.privLink').forEach(a => a.href = 'https://app.themagesemporium.com/privacy.html'); }
 /* ---------- 📺 Display mode (Megan, Nov 24 2026): app.themagesemporium.com/?display turns the app into a full-screen board for a spare tablet,
    TV browser or wall screen: the character card and the shelfie combined. The background is the character card's class theme and rarity tier
