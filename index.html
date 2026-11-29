@@ -392,6 +392,7 @@ textarea.rv{width:100%;min-height:80px;border:1px solid var(--line);background:v
 .ui2 .rank.rk-min .stats{margin-top:10px}
 .ui2 .rank.rk-min .stat{padding:6px 4px}.ui2 .rank.rk-min .stat b{font-size:17px}
 .ui2 .rank:not(.rk-min) .lbl{padding-right:84px}
+.ui2 #lvlPanel{scroll-margin-top:16px}
 .ui2 #toolsTog{display:inline-block;flex:none}
 .ui2 #tab-shelf > .tools:not(.open) select{display:none}
 .ui2 #tab-shelf > .tools #q{flex:1 1 0!important;min-width:0;order:1}
@@ -1180,7 +1181,7 @@ function renderLevel(){ const el = $('#lvlBox'); if (!el) return; applyCM(); if 
     [$('#rankBar') && $('#rankBar').parentElement, $('#rankNext'), $('#rankName')].forEach(n => { if (n){ n.setAttribute('data-lvtog', ''); n.style.cursor = 'pointer'; } }); }
   el.innerHTML = `<div data-lvtog role="button" tabindex="0" aria-expanded="${lvOpen}" style="cursor:pointer;margin-top:8px"><div class="bar"><i style="width:${Math.round((X.xp - a) / (b - a) * 100)}%"></i></div>
     <div class="next">⭐ ${X.xp.toLocaleString()} XP${mo ? ` (+${mo.toLocaleString()} this month)` : ''} · ${(b - X.xp).toLocaleString()} to Lv ${X.lv + 1} <span aria-hidden="true">${lvOpen ? '▴' : '▾'}</span></div></div>
-    <div id="lvlPanel"${lvOpen ? '' : ' hidden'} style="margin-top:10px">${UI2 ? '<button class="btn sm" data-sharechar style="width:100%;margin:0 0 12px">📸 See and share my character card</button>' : ''}
+    <div id="lvlPanel"${lvOpen ? '' : ' hidden'} style="margin-top:10px">${UI2 ? '<div style="display:flex;gap:8px;margin:0 0 12px"><button class="btn sm" data-sharechar style="flex:1;margin:0">📸 See and share my card</button><button class="btn ghost sm" data-ui2close style="flex:none;width:auto;margin:0">✕ Close</button></div>' : ''}
     <div style="display:flex;align-items:center;gap:10px;margin:0 0 8px">${avHTML(myAv(), (shelf.card && shelf.card.name) || (acct && acct.name) || 'You', true, myFrameLv(X.lv))}<span style="flex:1">${fr ? `Frame: <b>${esc((frameOf(myFrameLv(X.lv)) || ['', 'None'])[1])}</b>` : 'Your first frame unlocks at Level 5'}${nf ? `<br><small style="opacity:.85">${esc(nf[1])} frame at Lv ${nf[0]}</small>` : ''}</span><button class="btn ghost sm" data-avpick style="width:auto;margin:0">Change avatar</button></div>
     <h4 style="margin:6px 0 4px">🎲 Character stats</h4>${sheetHTML(S.sc, cls)}
     <label style="display:flex;gap:8px;align-items:center;margin:8px 0 0;font-size:13.5px">Class <select data-clspick style="flex:1;color:#1b2b4b;background:#fff;border:0;border-radius:8px;padding:6px 8px;font:inherit"><option value="">Auto: ${esc(S.cls)} (your top stat)</option>${CLASSES().map(c => `<option${shelf.card && shelf.card.cls === c ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
@@ -1189,7 +1190,7 @@ function renderLevel(){ const el = $('#lvlBox'); if (!el) return; applyCM(); if 
     <label style="display:flex;gap:8px;align-items:center;font-size:13.5px;margin:2px 0"><input type="checkbox" data-xpshow="lv"${shelf.card && shelf.card.hideLv ? '' : ' checked'}> Friends can see my level</label>
     <label style="display:flex;gap:8px;align-items:center;font-size:13.5px;margin:2px 0 10px"><input type="checkbox" data-xpshow="sheet"${shelf.card && shelf.card.hideSheet ? '' : ' checked'}> Friends can see my character stats</label>
     <details><summary style="cursor:pointer;font-weight:700">Where your XP comes from</summary><table style="width:100%;font-size:14px;border-collapse:collapse;margin-top:6px">${X.parts.map(p => `<tr><td>${esc(p[1])}</td><td style="text-align:right">${p[2].toLocaleString()}</td><td style="text-align:right;font-weight:700">+${p[3].toLocaleString()}</td></tr>`).join('')}</table>
-    <p style="margin:8px 0 0;opacity:.85;font-size:13px">Earn XP for books, reading, stars, reviews, finished series, streaks, achievements, friends, and helping fix the catalog.</p></details></div>`; lvCacheSave(); }
+    <p style="margin:8px 0 0;opacity:.85;font-size:13px">Earn XP for books, reading, stars, reviews, finished series, streaks, achievements, friends, and helping fix the catalog.</p></details>${UI2 ? '<button class="btn ghost sm" data-ui2close style="width:100%;margin:12px 0 0">▴ Close character stats</button>' : ''}</div>`; lvCacheSave(); }
 /* Daily login bonus (Megan, Nov 8): +5 XP the first time you open the app each day, +25 for every 7 days in a row.
    shelf.visit = {last: day, n: days opened, cur: current run, best, wk: completed 7-day runs} */
 function dailyVisit(){ if (!SNAP) return; const d = dayKey(); const V = shelf.visit || { n: 0, cur: 0, best: 0, wk: 0 }; if (V.last === d) return;
@@ -2053,7 +2054,8 @@ function ui2Header(){ if (!UI2) return;
   /* Calendar is one of the panel's own buttons in the preview (data-ui2cal); Colors is in the account menu */
   if (!document._ui2cal){ document._ui2cal = 1; document.addEventListener('click', e => { if (e.target.closest('[data-ui2cal]')){ const t = $('#calBtn'); if (t) t.click(); }
     /* the Stats button opens the same level-and-stats details as the small arrow by the XP line (data-lvtog does the toggling); bring them into view */
-    if (e.target.closest('[data-ui2stats]')){ track('ui2-stats'); setTimeout(() => { const b = $('#lvlBox'); if (b && lvOpen) b.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 80); } }); } }
+    if (e.target.closest('[data-ui2close]')){ lvOpen = false; renderLevel(); const r = $('#rank'); if (r) r.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
+    if (e.target.closest('[data-ui2stats]')){ track('ui2-stats'); setTimeout(() => { const b = $('#lvlPanel') || $('#lvlBox'); if (b && lvOpen) b.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 80); } }); } }
 /* preview: Colors and Calendar are also at the top of the account menu (tap your avatar), since that is where people look for settings */
 function ui2Acct(){ if (!UI2) return; const slot = $('#acctSlot'); if (!slot || $('#acctUi2')) return; slot.insertAdjacentHTML('beforebegin', '<div class="row2" id="acctUi2" style="margin:0 0 12px"><button type="button" class="btn ghost" data-x="theme">🎨 Colors</button><button type="button" class="btn ghost" data-x="calBtn">📅 Calendar</button></div>');
   document.querySelectorAll('#acctUi2 button').forEach(b => b.onclick = () => { const t = $('#' + b.dataset.x); if (t){ track('ui2-acct-' + b.dataset.x); t.click(); } }); }
