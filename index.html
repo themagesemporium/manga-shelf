@@ -376,6 +376,27 @@ textarea.rv{width:100%;min-height:80px;border:1px solid var(--line);background:v
 .prod .t small{display:block;color:var(--muted)}
 .btn{border:0;border-radius:11px;padding:10px 14px;font-weight:700;background:var(--accent);color:var(--accent-ink);text-decoration:none;display:inline-block;text-align:center}
 .btn.ghost{background:var(--surface-2);color:var(--ink)}
+/* Interface preview (Nov 29 2026): tabs pinned to the bottom, a slim character panel, a tidier phone header, and Sort / Show / View folded behind one button.
+   Only where <html> has class ui2: the shop's own devices, or anyone who opens the app with ?ui=new (?ui=old turns it back off). See UI2 in the script. */
+#rkTog,#toolsTog{display:none}
+.ui2 .wrap{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
+.ui2 .tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:min(100%,760px);margin:0;z-index:14;border-radius:16px 16px 0 0;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -2px 14px rgba(0,0,0,.14)}
+.ui2 .tabs button{min-height:46px;font-size:13px;line-height:1.15}
+.ui2 .tabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink);box-shadow:none}
+.ui2 .fab{bottom:calc(78px + env(safe-area-inset-bottom))}
+.ui2 .toast{bottom:calc(142px + env(safe-area-inset-bottom))}
+.ui2 #rkTog{display:block;position:absolute;right:10px;top:10px;z-index:2;border:1px solid rgba(255,255,255,.55);background:rgba(255,255,255,.18);color:inherit;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;min-height:32px}
+.ui2 .rank.rk-min{padding:12px 14px}
+.ui2 .rank.rk-min > *:not(#rankName):not(.bar):not(.stats):not(#rkTog){display:none!important}
+.ui2 .rank.rk-min #rankName{font-size:16px!important;line-height:1.25;margin:0 0 8px;padding-right:84px;white-space:normal!important;overflow:visible}
+.ui2 .rank.rk-min .stats{margin-top:10px}
+.ui2 .rank.rk-min .stat{padding:6px 4px}.ui2 .rank.rk-min .stat b{font-size:17px}
+.ui2 .rank:not(.rk-min) .lbl{padding-right:84px}
+.ui2 #toolsTog{display:inline-block;flex:none}
+.ui2 #tab-shelf > .tools:not(.open) select{display:none}
+.ui2 #tab-shelf > .tools #q{flex:1 1 160px;min-width:0}
+.ui2 section[id^="tab-"]{margin-top:14px}
+@media (max-width:560px){.ui2 .top{flex-wrap:wrap;row-gap:8px}.ui2 .brand{flex:1 1 100%}.ui2 .brand h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ui2 #acctHdr{margin-left:0!important}.ui2 .hicons{display:flex;margin-left:auto}}
 /* first visit: welcome sheet + start list (Nov 29 2026) */
 .rank.start-hide{display:none}
 .startc{background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:16px;margin:0 0 14px;display:flex;flex-direction:column;gap:10px}
@@ -479,7 +500,7 @@ html:has(#sheet.on),html:has(#sheet.on) body,html:has(.vpop) body{overflow:hidde
   </nav>
 
   <section id="tab-shelf">
-    <button class="btn" data-scanmode style="width:100%;margin:0 0 10px;font-size:16px">📷 Scan a book: do I own it? · review it</button>
+    <button class="btn" data-scanmode style="width:100%;margin:0 0 10px;font-size:16px;line-height:1.25">📷 Scan a book<small style="display:block;font-size:12.5px;font-weight:600">Add it · mark it read · wishlist it · sell it · review it</small></button>
     <div class="tools">
       <input id="q" type="search" placeholder="Search series, shelves or names" autocomplete="off">
       <select id="sort" aria-label="Sort">
@@ -582,6 +603,11 @@ function errNote(msg, stack){ let fresh = false;
   if (fresh){ try { if (acct && acct.at) acctQueue(); } catch(e){} } }
 window.addEventListener('error', e => { if (e && e.target && e.target !== window && e.target.tagName) return; /* an image or script that failed to load, not a bug */ errNote(e.message, (e.error && e.error.stack) || (e.filename ? e.filename + ':' + e.lineno + ':' + e.colno : '')); });
 window.addEventListener('unhandledrejection', e => { const r = e && e.reason; errNote(r && r.message != null ? r.message : r, r && r.stack); });
+/* ---------- interface preview switch (Nov 29 2026) ----------
+   On for the shop's own devices (mme-nocount) unless switched off; anyone can try it with ?ui=new and leave with ?ui=old (remembered on the device in mme-ui2).
+   To give it to everyone later: make UI2 true for all hosted visitors. Everything it changes is CSS under .ui2 plus ui2Init() below. */
+const UI2 = (() => { try { const q = new URLSearchParams(location.search).get('ui'); if (q === 'new') ls.set('mme-ui2', true); else if (q === 'old') ls.set('mme-ui2', false); const v = ls.get('mme-ui2'); return !window.claude && (v === true || (v !== false && !!ls.get('mme-nocount'))); } catch(e){ return false; } })();
+if (UI2) document.documentElement.classList.add('ui2');
 
 let shelf = { series:{} };
 const RM_ON = true; const rmOn = () => RM_ON; let rmBase = null;   // removed-books notes: see rmTrack (on for everyone Nov 28 2026; set RM_ON to false to switch it off)
@@ -2001,7 +2027,16 @@ function startWelcome(){ try { if (!startOn() || mode === 'loading') return; con
   } catch(e){} }
 
 /* ---------- tabs ---------- */
+function ui2Init(){ if (!UI2) return;
+  const rk = $('#rank'); if (rk && !$('#rkTog')){ const b = document.createElement('button'); b.type = 'button'; b.id = 'rkTog'; rk.appendChild(b);
+    const set = () => { const min = ls.get('mme-rkmin') !== false; rk.classList.toggle('rk-min', min); b.textContent = min ? 'More ▾' : 'Less ▴'; b.setAttribute('aria-expanded', String(!min)); b.setAttribute('aria-label', min ? 'Show your level, quests and achievements' : 'Show less'); };
+    b.onclick = () => { ls.set('mme-rkmin', ls.get('mme-rkmin') === false); set(); track('ui2-panel'); }; set(); }
+  const tl = document.querySelector('#tab-shelf .tools'), q = $('#q'); if (tl && q && !$('#toolsTog')){ const t = document.createElement('button'); t.type = 'button'; t.id = 'toolsTog'; t.className = 'btn ghost';
+    const lab = () => { const open = tl.classList.contains('open'), on = !!(($('#sfilt') || {}).value); t.textContent = (open ? 'Hide sort & filter' : 'Sort & filter') + (on && !open ? ' •' : ''); t.setAttribute('aria-expanded', String(open)); };
+    t.onclick = () => { tl.classList.toggle('open'); lab(); }; q.after(t); tl.addEventListener('change', lab); lab(); } }
+try { ui2Init(); } catch(e){}
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { if (b.dataset.tab === 'finds') startFinds();
+  { const fb = $('#fab'); if (fb) fb.classList.toggle('hidden', b.dataset.tab !== 'shelf'); /* Nov 29 2026: Add books sat on top of the Finds buttons */ if (UI2) window.scrollTo(0, 0); }
   document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x===b));
   $('#tab-shelf').classList.toggle('hidden', b.dataset.tab!=='shelf');
   $('#tab-finds').classList.toggle('hidden', b.dataset.tab!=='finds');
@@ -3596,7 +3631,7 @@ let scanStream = null, scanReader = null, scanBusy = false;
 function isbn13(code){ code = String(code).replace(/[^0-9Xx]/g, ''); if (code.length === 10){ const x = '978' + code.slice(0, 9); let t = 0; for (let i = 0; i < 12; i++) t += (+x[i]) * (i % 2 ? 3 : 1); return x + ((10 - t % 10) % 10); } return code; }
 function shelfKeyFor(snapK){ return Object.keys(shelf.series).find(k => { if (k === snapK) return true; const h = snapEntry(k); return h && h[0] === snapK; }) || null; }
 async function openScan(){ await loadSnap().catch(() => {});
-  openSheet(`<h2>📷 Scan a book</h2><p class="sub" style="margin:0 0 8px">Point the camera at the barcode on the back. See if you own it, or open its page to rate and review it.</p>
+  openSheet(`<h2>📷 Scan a book</h2><p class="sub" style="margin:0 0 8px">Point the camera at the barcode on the back. Then add it, mark it read, wishlist it, put it on your sell list, or open its page to rate and review it.</p>
     <div class="scanv" id="scanBox"><video id="scanVid" playsinline muted autoplay></video><i></i></div>
     <div id="scanRes"></div>
     <div class="tools" style="margin-top:8px"><input id="scanIsbn" inputmode="numeric" placeholder="…or type the ISBN" autocomplete="off"><button class="btn" id="scanGo">Check</button></div>
@@ -3636,9 +3671,10 @@ async function scanVerdict(raw){ const out = $('#scanRes'); if (!out) return; co
     else if (S){ cls = 'ser'; icon = '📚'; big = 'You collect this series'; sub = `But you only have up to Vol ${max}, so this skips ahead.`; }
     else { cls = 'new'; icon = '✨'; big = 'New series for you'; sub = `Nothing from ${nm} on your shelf yet.`; }
     html = `<div class="verdict ${cls}">${img ? `<img src="${img}" alt="">` : ''}<div style="font-size:30px">${icon}</div><div class="big">${big}</div><div><b>${esc(nm)} · Vol ${vol}</b></div><div style="font-size:14px;margin-top:4px">${esc(sub)}${want ? ' ♥ It’s on your wishlist.' : ''}${held ? ' 📦 The Mage’s Emporium is holding this one for you.' : ''}</div></div>
-      <div class="row2" style="justify-content:center;flex-wrap:wrap"><button class="btn primary" id="scanOpen">📖 Open its page${own.includes(vol) ? ' · review' : ''}</button>${S && (S.r || []).includes(vol) ? '<span class="chip good">Read ✓</span>' : '<button class="btn ghost" id="scanRead">✓ Mark read</button>'}${own.includes(vol) ? '' : `<button class="btn" id="scanAdd">＋ Add to my shelf</button>${want ? '' : `<button class="btn ghost" id="scanWant">♥ Add to wishlist</button>`}`}</div>` + again;
+      <div class="row2" style="justify-content:center;flex-wrap:wrap"><button class="btn primary" id="scanOpen">📖 Open its page${own.includes(vol) ? ' · review' : ''}</button>${S && (S.r || []).includes(vol) ? '<span class="chip good">Read ✓</span>' : '<button class="btn ghost" id="scanRead">✓ Mark read</button>'}${own.includes(vol) ? ((S.sell || []).includes(vol) ? '<span class="chip good">On your sell list</span>' : '<button class="btn ghost" id="scanSell">💲 Add to my sell list</button>') : ''}${own.includes(vol) ? '' : `<button class="btn" id="scanAdd">＋ Add to my shelf</button>${want ? '' : `<button class="btn ghost" id="scanWant">♥ Add to wishlist</button>`}`}</div>` + again;
     out.innerHTML = html;
     const sRd = $('#scanRead'); if (sRd) sRd.onclick = () => { const k2 = shelfKeyFor(sk) || sk; if (!shelf.series[k2]) shelf.series[k2] = { n: nm, v: [], t: Date.now() }; const T = shelf.series[k2]; delete T.tmp; const prev = T.r ? T.r.slice() : null; T.r = [...new Set((T.r || []).concat(vol))].sort((a, c) => a - c); logRead(1, k2, [vol]); save(); toast(`Read ${nm} Vol ${vol}`, () => { logRead(-1, k2, [vol]); const U = shelf.series[k2]; if (U){ if (prev) U.r = prev; else delete U.r; if (stubEmpty(U)) delete shelf.series[k2]; } save(); }); sRd.outerHTML = '<span class="chip good">Read ✓</span>'; };
+    const sSl = $('#scanSell'); if (sSl) sSl.onclick = () => { const T = shelf.series[key]; if (!T) return; const prev = (T.sell || []).slice(); T.sell = [...new Set(prev.concat(vol))].sort((a, c) => a - c); save(); track('scan-sell'); toast(`${nm} Vol ${vol} is on your sell list`, () => { const U = shelf.series[key]; if (U){ if (prev.length) U.sell = prev; else delete U.sell; } save(); }); sSl.outerHTML = '<span class="chip good">On your sell list</span>'; };
     const sOp = $('#scanOpen'); if (sOp) sOp.onclick = () => { const k3 = shelfKeyFor(sk) || key || sk; openVolPage(k3, nm, vol); setTimeout(() => { const x = $('#pvRv'); if (x){ x.scrollIntoView({ block: 'center' }); if (own.includes(vol)) x.focus(); } }, 80); };
     const sAdd = $('#scanAdd'); if (sAdd) sAdd.onclick = () => { const k2 = key || sk; const prev = shelf.series[k2] ? shelf.series[k2].v : []; const undo = setVols(k2, prev.concat(vol), nm); if (shelf.series[k2].want) shelf.series[k2].want = shelf.series[k2].want.filter(x => x !== vol); save(); toast(`Added ${nm} Vol ${vol}`, undo); sAdd.outerHTML = `<span class="chip good">Added ✓</span>${$('#scanOpen') ? '' : `<button class="btn primary" id="scanOpen2">📖 Open its page</button>`}`; const o2 = $('#scanOpen2'); if (o2) o2.onclick = () => { stopCam(); openSeries(k2); detV = vol; renderSeries(k2); }; const w = $('#scanWant'); if (w) w.remove(); };
     const sW = $('#scanWant'); if (sW) sW.onclick = () => { const k2 = key || sk; if (!shelf.series[k2]) shelf.series[k2] = { n: nm, v: [], t: Date.now() }; const T = shelf.series[k2]; T.want = [...new Set((T.want || []).concat(vol))].sort((a, c) => a - c); save(); toast(`♥ ${nm} Vol ${vol} on your wishlist`); sW.outerHTML = '<span class="chip good">On your wishlist ♥</span>'; };
