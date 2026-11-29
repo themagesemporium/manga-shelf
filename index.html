@@ -394,7 +394,12 @@ textarea.rv{width:100%;min-height:80px;border:1px solid var(--line);background:v
 .ui2 .rank:not(.rk-min) .lbl{padding-right:84px}
 .ui2 #toolsTog{display:inline-block;flex:none}
 .ui2 #tab-shelf > .tools:not(.open) select{display:none}
-.ui2 #tab-shelf > .tools #q{flex:1 1 160px;min-width:0}
+.ui2 #tab-shelf > .tools #q{flex:1 1 0!important;min-width:0;order:1}
+.ui2 #tab-shelf > .tools #toolsTog{order:2;padding:10px 12px;white-space:nowrap}
+.ui2 #tab-shelf > .tools select{order:3}
+.ui2 #tab-shelf > [data-scanmode]{padding:8px 12px!important;margin-bottom:8px!important}
+.ui2 #shelfSeg{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;margin-right:-16px;padding-right:16px}
+.ui2 #shelfSeg::-webkit-scrollbar{display:none}.ui2 #shelfSeg button{flex:none;white-space:nowrap}
 .ui2 section[id^="tab-"]{margin-top:14px}
 @media (max-width:560px){.ui2 .top{flex-wrap:wrap;row-gap:8px}.ui2 .brand{flex:1 1 100%}.ui2 .brand h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ui2 #acctHdr{margin-left:0!important}.ui2 .hicons{display:flex;margin-left:auto}}
 /* first visit: welcome sheet + start list (Nov 29 2026) */
@@ -1599,6 +1604,7 @@ function renderList(){
     return tier(I[a]) - tier(I[b]) || ratio(b) - ratio(a) || I[b].own.length - I[a].own.length || name(a).localeCompare(name(b));
   });
   $('#count').textContent = keys.length ? `${keys.length} ${shelfFilter === 'done' ? 'complete ' : shelfFilter === 'open' ? 'incomplete ' : ''}series${q?' match':''}` : '';
+  if (UI2){ try { const all = Object.keys(shelf.series).length; $('#q').placeholder = all > 1 ? `Search your ${all} series` : 'Search series, shelves or names'; $('#count').classList.toggle('hidden', keys.length === all && !q); } catch(e){} }   // preview: the plain total lives in the search box, so the count line only shows when it says something new
   if (!Object.keys(shelf.series).length){
     $('#list').innerHTML = mode === 'loading' ? `<div class="empty"><span class="spin"></span></div>` :
       `<div class="empty"><h3>Your shelf is empty</h3>Tap <b>Add books</b> to scan a barcode or type a series.</div>`;
