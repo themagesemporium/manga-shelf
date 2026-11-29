@@ -1,0 +1,23 @@
+name: App tests
+# Runs the saving tests on every change to the app or its tools. A failure emails the repo owner.
+# Chats should run `node tools/tests/run.js` themselves BEFORE pushing: GitHub Pages publishes main
+# whether or not this passes, so this is the alarm, not the gate.
+on:
+  push:
+    branches: [main]
+    paths: ['index.html', 'tools/shelf-backup.js', 'tools/tests/**', '.github/workflows/tests.yml']
+  pull_request:
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Saving, merge and backup tests
+        run: node tools/tests/run.js

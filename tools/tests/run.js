@@ -1,0 +1,138 @@
+// Tests for the app's saving code. Run before every change to index.html or tools/shelf-backup.js:
+//     node tools/tests/run.js
+// GitHub also runs them on every push (.github/workflows/tests.yml) and emails the repo owner when they fail.
+// They cover: (1) the whole app script still parses; (2) combine(): shelves with no removal notes merge exactly as the
+// original code did (8,000 random shelves), account-only extras survive, removed books stay removed, login guards;
+// (3) the save flow against a fake Shopify: checked saves, a conflict merged and re-saved, every fallback to the plain
+// save, a brand-new account, and a full shelf surviving pull -> push unchanged; (4) the shelf backup job on fake customers.
+// The tests read the functions straight out of index.html (by the start of their first line), so they always test the live code.
+const fs=require('fs'),zlib=require('zlib'),assert=require('assert'),path=require('path');
+const ROOT=path.join(__dirname,'..','..')+path.sep;
+const HTML=fs.readFileSync(ROOT+'index.html','utf8');
+// 1. the app script parses
+{ const a=HTML.indexOf('<script>\n(() => {'); assert(a>0,'app script not found'); const b=HTML.indexOf('>',a)+1, e=HTML.indexOf('</script>',b); new Function(HTML.slice(b,e)); }
+function grab(starts){ const L=HTML.split('\n'); return starts.map(st=>{ const idx=L.map((l,i)=>l.startsWith(st)?i:-1).filter(i=>i>=0); assert(idx.length===1,'expected exactly one line starting with: '+st+' (found '+idx.length+')'); let j=idx[0]+1; while(j<L.length&&(L[j].startsWith('  ')||L[j].startsWith('\t'))) j++; return L.slice(idx[0],j).join('\n'); }).join('\n'); }
+const SRC=grab(['let DG = true;','const mfq = ','const dgErr = ','const PARTS = 8','async function acctPull(','function shelfBody(','async function acctPush(','function shelfCount(','function applyBody(','function rmSnap(','function rmTrack(','function rmMerge(','function rmApply(','function keepBoth(','function combine(a, b)']);
+// ---- stand-ins for the rest of the app
+const store={}; const ls={get:k=>k in store?JSON.parse(store[k]):null,set:(k,v)=>{store[k]=JSON.stringify(v)}};
+let shelf={series:{}}, rmBase=null, acct=null, shopMsgs,boxes,holds,storeWish=null,SNAP=null,current=null,acctChg=0,acctT=null, RMFLAG=null;
+const rmOn=()=>!!RMFLAG;   // the tests switch the removal notes on and off themselves
+const gzB64=async s=>zlib.gzipSync(Buffer.from(s)).toString('base64'), unGzB64=async b=>zlib.gunzipSync(Buffer.from(b,'base64')).toString();
+const inboxData=()=>({}),siteMirror=()=>[],livePush=()=>{},wishPush=async()=>{},track=()=>{},renderAll=()=>{},renderFinds=()=>{},renderSeries=()=>{},msgUI=()=>{},staffDevice=()=>{},langMigrate=()=>{},edMigrate=()=>{},acctSave=()=>{};
+let acctGql;
+eval(SRC.replace(/^let DG/m,'var DG').replace(/^const (mfq|dgErr|PARTS)/gm,'var $1')+'\n'+fs.readFileSync(__dirname+'/combine-v1.js','utf8').replace('function combineV1(','function combineOld(')+`
+;globalThis.T={getDG:()=>DG,setDG:v=>{DG=v}};`);
+let pass=0; const ok=(c,m)=>{assert(c,m);pass++;};
+const J=x=>JSON.parse(JSON.stringify(x));
+
+const savingTests=(async()=>{
+// 1. differential: with no removal notes, merged SERIES and the old merged fields are identical to the old code (flag off and on)
+const rnd=n=>Math.floor(Math.random()*n);
+const mk=()=>{const o={series:{},log:{},rl:{},other:{},goal:{},gone:{},eo:{}};for(let i=0;i<rnd(12);i++){const k='s'+rnd(14);const v=[...new Set(Array.from({length:rnd(9)},()=>rnd(20)+1))].sort((a,b)=>a-b);o.series[k]={n:'S'+k,v,t:1000+rnd(5000)};if(rnd(2))o.series[k].want=[...new Set(Array.from({length:rnd(4)},()=>rnd(20)+1))];if(rnd(3)==0)o.series[k].r=v.slice(0,rnd(3));if(rnd(4)==0)o.series[k].vr={1:{t:'x'}};if(rnd(5)==0)o.series[k].ed={omnibus:{v:[1,2],want:[3]}};}
+ if(rnd(3)==0)o.gone['s'+rnd(14)]=1000+rnd(5000); if(rnd(2))o.log['2026-11-0'+rnd(9)]=rnd(5); if(rnd(2))o.rl['2026-11-0'+rnd(9)]=['a'+rnd(3)]; if(rnd(2))o.eo['s'+rnd(14)]=[rnd(9)]; if(rnd(2))o.friends={['f'+rnd(3)]:{n:1}}; return o;};
+for(const flag of [null,1]){ RMFLAG=flag;
+ for(let i=0;i<4000;i++){const a=mk(),b=mk();const n=combine(J(a),J(b)),o=combineOld(J(a),J(b));
+  for(const f of ['series','gone','fb','msgSeen','boxIn','eo','dnf','log','rl','other','goal','friends','wst','rec','visit','recBuy']) assert.deepStrictEqual(n[f],o[f],'field '+f+' differs');}
+ pass++; }
+// 2. account-only extras survive "Combine both"
+RMFLAG=null;
+{const local={series:{a:{n:'A',v:[1],t:5}},ach:{},share:false,card:null,xpm:null,orders:null,feed:null,cm:null};
+ const cloud={series:{b:{n:'B',v:[2],t:1}},ach:{sk:{got:['starlight'],n:3},chm:['2026-11'],shs:4,bgs:{'2026-11':'0101'}},card:{fr:20},xpm:{mk:'2026-11',base:50,v:2},cm:1,orders:{n:7},feed:[{t:1}],share:true};
+ const m=combine(local,cloud);
+ ok(m.ach.sk.got[0]==='starlight'&&m.ach.chm[0]==='2026-11'&&m.ach.shs===4,'ach kept'); ok(m.card.fr===20&&m.xpm.base===50&&m.cm===1&&m.orders.n===7&&m.feed.length===1&&m.share===false,'extras kept');
+ const m2=combine({series:{},ach:{sk:{got:['neon'],n:1},shs:9,bgs:{'2026-11':'1000'}}},cloud); ok(m2.ach.sk.got.length===2&&m2.ach.shs===9&&m2.ach.bgs['2026-11']==='1101'&&m2.ach.sk.n===3,'ach merged both ways');}
+acct={cid:'c1'};
+// 3. removals: flag OFF -> nothing changes vs today (books come back, no notes written)
+{ shelf={series:{naruto:{n:'Naruto',v:[1,2,3],want:[9],t:1}}}; rmBase=rmSnap(); shelf.series.naruto.v=[1,2]; delete shelf.series.naruto.want; rmTrack(); ok(!shelf.rmv,'no notes when off');
+  const m=combine(shelfBody(),{series:{naruto:{n:'Naruto',v:[1,2,3],want:[9],t:1}}}); ok(m.series.naruto.v.length===3&&m.series.naruto.want[0]===9,'off = old behaviour'); }
+// 4. removals: flag ON
+RMFLAG=1;
+{ shelf={series:{naruto:{n:'Naruto',v:[1,2,3],want:[9],t:1},solo:{n:'Solo',v:[1],t:1}}}; rmBase=rmSnap();
+  shelf.series.naruto.v=[1,2]; delete shelf.series.naruto.want; delete shelf.series.solo; rmTrack();
+  ok(shelf.rmv.naruto.v[3]&&shelf.rmv.naruto.w[9]&&shelf.rmv.solo.v[1],'notes written');
+  const cloud={series:{naruto:{n:'Naruto',v:[1,2,3,4],want:[9],t:1},solo:{n:'Solo',v:[1],t:1}}};
+  ok(shelf.rmo==='c1','owner stamped'); const m=combine(shelfBody(),J(cloud)); assert.deepStrictEqual(m.series.naruto.v,[1,2,4]); ok(!m.series.naruto.want&&!m.series.solo&&m.rmv.naruto.v[3],'removed stays removed, other device\'s new vol 4 kept, notes carried');
+  // same result when the merge runs on the OTHER device (cloud copy carries the notes)
+  const m2=combine(J(cloud),shelfBody()); assert.deepStrictEqual(m2.series.naruto.v,[1,2,4]); ok(!m2.series.solo,'symmetric');
+  // re-adding beats the older removal, on either side
+  applyBody(m); shelf.series.naruto.v=[1,2,3,4]; rmTrack(); ok(!shelf.rmv.naruto||!shelf.rmv.naruto.v||!shelf.rmv.naruto.v[3],'re-add clears note'); ok(shelf.rmv.naruto.a[3],'add stamp');
+  const stale={series:{naruto:{n:'Naruto',v:[1,2,4],t:1}},rmv:{naruto:{v:{3:shelf.rmv.naruto.a[3]-10}}}}; const m3=combine(J(stale),shelfBody()); ok(m3.series.naruto.v.includes(3),'later re-add wins over older removal');
+  // a series kept alive by reviews is not deleted when its volumes are removed
+  const m4=combine({series:{x:{n:'X',v:[],rv:'great',t:1}},rmv:{x:{v:{1:99}}}},{series:{x:{n:'X',v:[1],t:1}}}); ok(m4.series.x&&m4.series.x.rv==='great'&&!m4.series.x.v.length,'review kept');
+  // applyBody resets the baseline: pulling a cloud shelf must not create notes
+  shelf={series:{a:{n:'A',v:[1,2,3],t:1}}}; rmBase=rmSnap(); applyBody({series:{a:{n:'A',v:[1],t:1}}}); shelf.series.a.v.push(5); rmTrack(); ok(!shelf.rmv||!shelf.rmv.a||!shelf.rmv.a.v,'no false removals after a pull'); }
+// 4b. logged out: tidying a shelf writes no notes, so logging in and combining can't take books off the account
+{ acct=null; shelf={series:{naruto:{n:'Naruto',v:[1],t:1}}}; rmBase=rmSnap(); delete shelf.series.naruto; rmTrack(); shelf.series.bleach={n:'Bleach',v:[2],t:2}; rmTrack(); ok(!shelf.rmv,'no notes while logged out');
+  acct={cid:'c1'}; const m=combine(shelfBody(),{series:{naruto:{n:'Naruto',v:[1,2,3],t:1}}}); assert.deepStrictEqual(m.series.naruto.v,[1,2,3]); ok(m.series.bleach,'account books untouched after login merge'); }
+// 4c. notes that belong to another account never leave the device
+{ acct={cid:'c2'}; shelf={series:{a:{n:'A',v:[1],t:1}},rmv:{a:{v:{2:99}}},rmo:'c1'}; ok(shelfBody().rmv===null,'foreign notes not sent'); shelf.rmo='c2'; ok(shelfBody().rmv.a.v[2]===99,'own notes sent'); acct={cid:'c1'}; }
+// 5. save flow against a fake Shopify
+RMFLAG=null;
+const enc=async o=>{const b=await gzB64(JSON.stringify(o));return JSON.stringify(b)};
+function server(opts={}){ const S={parts:{},dg:null,n:0,calls:[]};
+  S.setShelf=async o=>{S.parts.shelf0=await enc(o);S.dg='d'+(++S.n)};
+  acctGql=async(q,v)=>{ S.calls.push(q.slice(0,40)+(v?' CAS='+('compareDigest' in ((v.m||[])[0]||{})):''));
+    if(opts.noField&&/compareDigest/.test(q+JSON.stringify(v||{}))) throw new Error("Field 'compareDigest' doesn't exist on type 'Metafield'");
+    if(/^mutation/.test(q)){ const m0=v.m[0]; if('compareDigest' in m0){ if(opts.weird) return {metafieldsSet:{metafields:null,userErrors:[{field:['x'],message:'Something odd',code:'INVALID'}]}}; if(m0.compareDigest!==S.dg) return {metafieldsSet:{metafields:null,userErrors:[{field:['metafields','0'],message:'The resource has been updated since it was loaded.',code:opts.code||'STALE_OBJECT'}]}}; }
+      v.m.forEach(m=>{S.parts[m.key]=m.value}); S.dg='d'+(++S.n); return {metafieldsSet:{metafields:v.m.map(m=>({key:m.key,compareDigest:m.key==='shelf0'?S.dg:'x'})),userErrors:[]}}; }
+    if(/customer\{m0:/.test(q)) return {customer:{m0:S.parts.shelf0?{compareDigest:S.dg}:null}};
+    const c={id:'gid://shopify/Customer/1',firstName:'T',emailAddress:{emailAddress:'t@t.t',marketingState:'X'}}; for(let i=0;i<8;i++){const k='shelf'+i; c['m'+i]=S.parts[k]?Object.assign({value:S.parts[k]},i===0&&/compareDigest/.test(q)?{compareDigest:S.dg}:{}):null;} return {customer:c}; };
+  return S; }
+const cloudShelf=async S=>{let b='';for(let i=0;i<8;i++){const v=S.parts['shelf'+i];if(!v)break;const x=JSON.parse(v);if(!x)break;b+=x;}return JSON.parse(await unGzB64(b));};
+// 5a. normal: pull, change, save
+{ T.setDG(true); const S=server(); await S.setShelf({series:{a:{n:'A',v:[1],t:1}}}); acct={at:'x',cid:'gid://shopify/Customer/1'}; applyBody(await acctPull()); ok(acct.dg==='d1','digest remembered');
+  shelf.series.a.v=[1,2]; await acctPush(); ok((await cloudShelf(S)).series.a.v.length===2&&acct.dg===S.dg,'plain save ok + digest advanced');
+  // 5b. another device saves in between -> our save is refused, merged, re-saved; nothing lost
+  await S.setShelf({series:{a:{n:'A',v:[1,2],t:1},b:{n:'B',v:[7],t:2}},ach:{sk:{got:['neon']}}}); shelf.series.a.v=[1,2,3]; await acctPush(); const c=await cloudShelf(S);
+  ok(c.series.b&&c.series.b.v[0]===7&&c.series.a.v.length===3&&c.ach.sk.got[0]==='neon'&&shelf.series.b,'conflict merged, both kept'); }
+// 5c. unknown error code for the mismatch -> detected by re-checking the digest
+{ T.setDG(true); const S=server({code:'SOMETHING_ELSE_ENTIRELY'}); S.calls.length=0; await S.setShelf({series:{a:{n:'A',v:[1],t:1}}}); acct={at:'x',cid:'gid://shopify/Customer/1'}; applyBody(await acctPull());
+  await S.setShelf({series:{a:{n:'A',v:[1],t:1},z:{n:'Z',v:[4],t:2}}}); shelf.series.a.v=[1,5]; await acctPush(); const c=await cloudShelf(S); ok(c.series.z&&c.series.a.v.includes(5),'mismatch found without relying on the code'); }
+// 5d. store rejects the field entirely -> falls back to today's plain save, and stays off
+{ T.setDG(true); const S=server({noField:true}); await S.setShelf({series:{a:{n:'A',v:[1],t:1}}}); acct={at:'x',cid:'gid://shopify/Customer/1'}; applyBody(await acctPull()); ok(T.getDG()===false&&shelf.series.a,'pull fell back');
+  shelf.series.a.v=[1,2]; await acctPush(); ok((await cloudShelf(S)).series.a.v.length===2,'plain save works'); }
+{ T.setDG(true); const S=server(); await S.setShelf({series:{a:{n:'A',v:[1],t:1}}}); acct={at:'x',cid:'gid://shopify/Customer/1'}; applyBody(await acctPull()); const S2=server({noField:true}); S2.parts=S.parts; S2.dg=S.dg;
+  shelf.series.a.v=[1,2,3]; await acctPush(); ok(T.getDG()===false&&(await cloudShelf(S2)).series.a.v.length===3,'push fell back mid-session'); }
+// 5e. an unrelated error on the checked save -> plain save, as before
+{ T.setDG(true); const S=server({weird:true}); await S.setShelf({series:{a:{n:'A',v:[1],t:1}}}); acct={at:'x',cid:'gid://shopify/Customer/1'}; applyBody(await acctPull()); shelf.series.a.v=[1,9]; await acctPush(); ok((await cloudShelf(S)).series.a.v.includes(9),'weird error -> plain save'); }
+// 5f. brand-new account (nothing saved yet): first save is a plain save
+{ T.setDG(true); const S=server(); acct={at:'x',cid:'gid://shopify/Customer/1'}; const p=await acctPull(); ok(p===null&&acct.dg===null,'empty account'); shelf={series:{n:{n:'N',v:[1],t:1}}}; S.calls.length=0; await acctPush(); ok(/CAS=false/.test(S.calls[0])&&(await cloudShelf(S)).series.n,'first save plain'); ok(acct.dg===S.dg,'digest learned from the first save');
+  shelf.series.n.v=[1,2]; S.calls.length=0; await acctPush(); ok(/CAS=true/.test(S.calls[0]),'next save is checked'); }
+// 5g. old-format cloud shelf with every field round-trips unchanged through pull -> push
+{ T.setDG(true); const S=server(); const full={app:'my-manga-emporium',v:1,series:{a:{n:'A',v:[1,2.5],want:[3],r:[1],st:4,rv:'ok',vr:{1:{t:'x'}},ed:{omnibus:{v:[1]}},t:1}},log:{'2026-11-01':2},rl:{'2026-11-01':['a|1']},other:{x_1:{n:'Q'}},goal:{y:5},ach:{chm:['2026-11']},share:true,orders:{n:1},card:{fr:3},xpm:{mk:'2026-11',base:1,v:2},rec:{1:2},recBuy:{1:3},visit:{n:4},friends:{f:{}},wst:{a:1},feed:[{t:1}],gone:{z:1},fb:[{t:'hi',at:1}],msgSeen:5,boxIn:{b:1},eo:{a:[1]},dnf:[{k:'a'}],cm:1};
+  await S.setShelf(full); acct={at:'x',cid:'gid://shopify/Customer/1'}; applyBody(await acctPull()); await acctPush(); const c=await cloudShelf(S); delete c.at; const want=J(full); want.rmv=null; assert.deepStrictEqual(c,want); pass++; }
+return pass;
+})();
+
+// ---- 4. shelf backup job
+globalThis.window=globalThis;
+const day=new Date().getUTCDay(), today=new Date().toISOString().slice(0,10);
+const C={ // fake customers
+ 'gid://shopify/Customer/1':{mme:{shelf0:['"AAA"','2026-11-28T10:00:00Z'],shelf1:['"BBB"','x'],shelf2:['null','x']},bak:{}},                       // changed, never backed up -> copy 2 parts
+ 'gid://shopify/Customer/2':{mme:{shelf0:['"CCC"','2026-11-20T10:00:00Z']},bak:{[`d${day}_at`]:JSON.stringify({at:'2026-11-21T03:00:00.000Z',n:1})}}, // unchanged since slot -> skip
+ 'gid://shopify/Customer/3':{mme:{shelf0:['"DDD"',new Date().toISOString()]},bak:{[`d${day}_at`]:JSON.stringify({at:today+'T00:30:00.000Z',n:1})}},      // already copied today -> skip
+ 'gid://shopify/Customer/4':{mme:{shelf0:['""','x']},bak:{[`d${day}_at`]:'{"at":"2026-11-01T00:00:00.000Z","n":1}',[`d${day}_0`]:'"OLD"',d1_0:'"OLD2"'}}, // deleted data -> purge
+ 'gid://shopify/Customer/5':{mme:{},bak:{}},                                                                                                           // not an app user
+ 'gid://shopify/Customer/6':{mme:{shelf0:['"EEE"','2026-11-28T10:00:00Z']},bak:{[`d${day}_at`]:JSON.stringify({at:'2026-11-21T03:00:00.000Z',n:3}),[`d${day}_1`]:'"x"',[`d${day}_2`]:'"y"'}}, // shorter than last week's copy
+};
+window._api=async(q,v)=>{
+ if(/customers\(first/.test(q)) return {data:{customers:{pageInfo:{hasNextPage:false},nodes:Object.entries(C).map(([id,c])=>({id,m0:c.mme.shelf0?{value:c.mme.shelf0[0],updatedAt:c.mme.shelf0[1]}:null,bk:c.bak[`d${day}_at`]?{value:c.bak[`d${day}_at`]}:null}))}}};
+ if(/metafields\(namespace:"mme_bak"/.test(q)) return {data:{customer:{metafields:{nodes:Object.keys(C[v.id].bak).map(k=>({namespace:'mme_bak',key:k}))}}}};
+ if(/^query\(\$id/.test(q)){const c=C[v.id],o={};for(let i=0;i<8;i++){const m=c.mme['shelf'+i];o['m'+i]=m?{value:m[0],type:'json'}:null;}o.old=c.bak[`d${day}_at`]?{value:c.bak[`d${day}_at`]}:null;return {data:{customer:o}};}
+ if(/metafieldsDelete/.test(q)){v.m.forEach(x=>{delete C[x.ownerId].bak[x.key]});return {data:{metafieldsDelete:{userErrors:[]}}};}
+ if(/metafieldsSet/.test(q)){v.m.forEach(x=>{assert(x.namespace==='mme_bak');C[x.ownerId].bak[x.key]=x.value});return {data:{metafieldsSet:{userErrors:[]}}};}
+ throw new Error('unexpected '+q.slice(0,60)); };
+(0,eval)(fs.readFileSync(ROOT+'tools/shelf-backup.js','utf8'));
+const backupTests=async()=>{ const B=await _sbRun();
+ const b1=C['gid://shopify/Customer/1'].bak; assert(b1[`d${day}_0`]==='"AAA"'&&b1[`d${day}_1`]==='"BBB"'&&!(`d${day}_2` in b1)&&JSON.parse(b1[`d${day}_at`]).n===2);
+ assert(Object.keys(C['gid://shopify/Customer/4'].bak).length===0,'purged'); assert(!Object.keys(C['gid://shopify/Customer/5'].bak).length);
+ const b6=C['gid://shopify/Customer/6'].bak; assert(b6[`d${day}_0`]==='"EEE"'&&b6[`d${day}_1`]==='null'&&b6[`d${day}_2`]==='null');
+ assert(B.copied===2&&B.skipped===2&&B.purged===1&&B.shelves===4&&!B.err.length);
+ // source shelves untouched
+ assert(C['gid://shopify/Customer/1'].mme.shelf0[0]==='"AAA"');
+ const B2=await _sbRun(); assert(B2.copied===0&&B2.skipped===4,'second run same day copies nothing');
+ // a permission error stops quietly
+ const real=window._api; window._api=async(q,v)=>{ if(/metafieldsSet/.test(q)) throw new Error('Shopify refused: access denied'); return real(q,v); }; C['gid://shopify/Customer/1'].bak={}; const B3=await _sbRun(); assert(B3.err.length===1&&B3.fin); return 3;
+};
+
+savingTests.then(async n=>{ const m=await backupTests(); console.log('All tests passed ('+(n+m+1)+' checks).'); }).catch(e=>{ console.error('TEST FAILED:',e&&e.stack||e); process.exit(1); });
