@@ -4184,14 +4184,34 @@ function libShelf(){ const S = Object.values(shelf.series || {}); const own = S.
   const last = {}; S.forEach(s => { const v = (s.v || []).filter(x => Number.isInteger(x)); if (v.length) last[s.n.replace(/\s*\(Light Novel\)$/i, '')] = Math.max(...v); });
   const want = S.filter(s => (s.want || []).length).map(s => s.n); const rec = []; const R = shelf.rl || {}; Object.keys(R).sort().slice(-30).reverse().forEach(d => R[d].forEach(t => { const k = t.split('|')[0]; const s = shelf.series[k]; if (s && !rec.includes(s.n)) rec.push(s.n); }));
   return { own, top: top.length ? top : own.slice(0, 10), last, want, recent: rec.slice(0, 10) }; }
+/* Series named in the question (or the two questions before it, for follow-ups like "is it finished?"): what the shop's records say about each, plus what this
+   reader owns of it, so the Librarian can answer questions about a series and not only recommend (Megan, Nov 29 2026). */
+function libFacts(){ try { if (!SNAP || !SNAP.s) return [];
+  const nrm = n => String(n || '').toLowerCase().replace(/\((manga|english|paperback|light novel)\)/g, ' ').replace(/[’']/g, '').replace(/&/g, 'and').replace(/[^a-z0-9]+/g, ' ').trim().replace(/^(the|a|an) /, '');
+  const text = ' ' + libHist.filter(h => h.r === 'me').slice(-3).map(h => nrm(h.t)).join(' ') + ' '; const hits = []; const seen = new Set();
+  const mineOf = {}; Object.keys(shelf.series).forEach(k => { const h = snapEntry(k); if (h) mineOf[h[0]] = k; });
+  const tryName = (name, sk, e, mk) => { const nm = nrm(name).replace(/ light novel$/, ''); if (nm.length < 4 || seen.has(sk || mk) || !text.includes(' ' + nm + ' ')) return; seen.add(sk || mk); hits.push({ nm, e, mk, name }); };
+  Object.entries(SNAP.s).forEach(([k, e]) => tryName(e.n, k, e, mineOf[k]));
+  Object.keys(shelf.series).forEach(k => { if (!snapEntry(k)) tryName(shelf.series[k].n, '', null, k); });
+  hits.sort((a, b) => b.nm.length - a.nm.length); const keep = hits.filter((h, i) => !hits.slice(0, i).some(o => o.nm !== h.nm && (' ' + o.nm + ' ').includes(' ' + h.nm + ' '))).slice(0, 5);
+  return keep.map(h => { const e = h.e || {}, m = e.m || {}, s = h.mk ? shelf.series[h.mk] : null; const f = [];
+    if (m.au) f.push('author: ' + m.au); if (m.pub) f.push('publisher: ' + m.pub);
+    if (m.ss || e.t) f.push('English release: ' + [m.ss, e.t ? e.t + ' volumes' : ''].filter(Boolean).join(', '));
+    if (m.os || m.ov) f.push('Japan: ' + [m.os, m.ov ? m.ov + ' volumes' : ''].filter(Boolean).join(', '));
+    if (m.gen) f.push('genres: ' + m.gen); if (m.th) f.push('themes: ' + m.th); if (m.aud) f.push('audience: ' + m.aud); if (m.age) f.push('age rating: ' + m.age);
+    if (m.at || /yes|true/i.test(String(m.an || ''))) f.push('anime: ' + (m.at || 'yes')); if (m.cn) f.push('content notes: ' + m.cn);
+    if (s){ const v = (s.v || []).filter(x => typeof x === 'number'); f.push(v.length ? `the reader owns Vol ${compactVols(v)} and has read ${(s.r || []).length} of them` : 'the reader owns none yet'); if ((s.want || []).length) f.push('on their wishlist: Vol ' + compactVols(s.want)); }
+    else f.push('not on the reader’s shelf');
+    return { n: String((h.e && h.e.n) || h.name).replace(/\s*\(Light Novel\)$/i, ''), ln: !!(h.e ? h.e.ln : /light novel/i.test(h.name)), f: f.join(' | ').slice(0, 600) }; });
+  } catch(e){ return []; } }
 function openLibrarian(){ track('ai-lib-open'); if (!acct || !acct.at){ aiNeedLogin(); return; }
-  openSheet(`<h2>✨ Ask the Librarian</h2><p class="sub">Tell me what you’re in the mood for. I know your shelf and what’s on our shelves right now.</p><div id="libLog" class="liblog"></div>
+  openSheet(`<h2>✨ Ask the Librarian</h2><p class="sub">Tell me what you’re in the mood for, or ask me about a series. I know your shelf and what’s on our shelves right now.</p><div id="libLog" class="liblog"></div>
   <div class="libq">${['What should I read next?', 'Something cozy and low-stress', 'A finished series I can binge', 'Something like my favorites, but darker', 'What’s next in series I own?'].map(q => `<button class="btn sm ghost" data-libq="${esc(q)}">${esc(q)}</button>`).join('')}</div>
-  <form id="libForm" class="row2" style="margin-top:8px"><input id="libIn" placeholder="e.g. enemies to lovers with magic" autocomplete="off" style="flex:1;min-width:0"><button class="btn" type="submit">Ask</button></form>`);
+  <form id="libForm" class="row2" style="margin-top:8px"><input id="libIn" placeholder="e.g. cozy fantasy, or: is Fruits Basket finished?" autocomplete="off" style="flex:1;min-width:0"><button class="btn" type="submit">Ask</button></form>`);
   libDraw(); $('#libForm').onsubmit = e => { e.preventDefault(); const v = $('#libIn').value.trim(); if (v) libAsk(v); }; }
 function libDraw(busy){ const el = $('#libLog'); if (!el) return; el.innerHTML = libHist.map(h => h.r === 'me' ? `<div class="libme">${esc(h.t)}</div>` : `<div class="libai"><p>${esc(h.t)}</p>${(h.picks || []).map(aiBookCard).join('')}</div>`).join('') + (busy ? '<div class="libai"><p>✨ Looking through the shelves…</p></div>' : ''); const last = el.lastElementChild; if (!last) return; /* show the START of the newest message (Megan, Nov 24: answers opened scrolled to the bottom) */ if (!busy && last.classList.contains('libai')){ el.scrollTop = Math.max(0, last.offsetTop - 6); } else el.scrollTop = el.scrollHeight; }
 async function libAsk(q){ const inp = $('#libIn'); if (inp) inp.value = ''; libHist.push({ r: 'me', t: q }); libDraw(true); track('ai-lib-ask');
-  try { const r = await aiApi('lib', { msg: q, hist: libHist.slice(-7, -1).map(h => ({ r: h.r, t: h.t })), shelf: libShelf() }); libHist.push({ r: 'ai', t: r.say || 'Here are some ideas!', picks: r.picks || [] }); }
+  try { const r = await aiApi('lib', { msg: q, hist: libHist.slice(-7, -1).map(h => ({ r: h.r, t: h.t })), shelf: libShelf(), facts: libFacts() }); libHist.push({ r: 'ai', t: r.say || 'Here are some ideas!', picks: r.picks || [] }); }
   catch(err){ libHist.push({ r: 'ai', t: err.message || 'Something went wrong. Please try again.' }); } libDraw(); }
 document.addEventListener('click', e => { if (e.target.closest('[data-golib]')){ e.preventDefault(); openLibrarian(); return; } const q = e.target.closest('[data-libq]'); if (q) libAsk(q.dataset.libq); });
 
