@@ -380,6 +380,27 @@ textarea.rv{width:100%;min-height:80px;border:1px solid var(--line);background:v
 /* Interface preview (Nov 29 2026): tabs pinned to the bottom, a slim character panel, a tidier phone header, and Sort / Show / View folded behind one button.
    Only where <html> has class ui2: the shop's own devices, or anyone who opens the app with ?ui=new (?ui=old turns it back off). See UI2 in the script. */
 #rkTog,#toolsTog{display:none}
+/* preview, Nov 29 2026: four tabs (Lists folded into Shelf and Finds), Finds as covers, bigger section titles */
+.ui2 .tabs [data-tab="lists"]{display:none}.ui2 #listNav{display:none}.ui2-off{display:none!important}
+.ui2 #findSeg{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-16px;padding-right:16px}.ui2 #findSeg::-webkit-scrollbar{display:none}.ui2 #findSeg button{flex:none;white-space:nowrap;padding:7px 13px;font-size:14px}
+.ui2 #findsNote{display:none}.ui2 #findCtl{flex-wrap:wrap}.ui2 #findCtl select{flex:1 1 30%;min-width:0}
+.ui2h{font:700 21px var(--display);margin:20px 2px 8px;display:flex;align-items:baseline;gap:8px;color:var(--ink)}.ui2h small{font:400 13px Figtree,sans-serif;color:var(--muted)}.ui2h:first-child{margin-top:4px}
+.ui2 details[data-fold]>summary,.ui2 #readBody details>summary,.ui2 #statsBody details>summary{font-family:var(--display);font-size:17px!important}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:16px 14px;grid-auto-flow:dense;padding:4px 4px 0}
+.fcell{position:relative;border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer;text-align:center;min-width:0}
+.fcell .cv{position:relative;display:flex;align-items:center;justify-content:center;aspect-ratio:2/3;border-radius:6px;background:var(--surface-2) center/cover no-repeat;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.fcell .cv i{font-style:normal;font-weight:700;font-size:12px;line-height:1.2;padding:6px;color:var(--ink)}
+.fcell .pr{position:absolute;left:-5px;bottom:8px;background:#ffd35c;color:#1b2b4b;font:700 12px var(--display);padding:3px 8px 3px 9px;border-radius:3px 10px 10px 3px;box-shadow:0 1px 3px rgba(0,0,0,.35);transform:rotate(-4deg);white-space:nowrap}
+.fcell .ht{position:absolute;top:5px;left:5px;width:20px;height:20px;border-radius:50%;background:#fff;color:#d9417a;font:700 12px/20px sans-serif;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.fcell small{display:block;margin-top:6px;font-size:11.5px;color:var(--muted);line-height:1.25}.fcell small b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--ink);font-weight:600}
+.fcell[aria-expanded="true"] .cv{outline:3px solid var(--accent);outline-offset:2px}
+.fopen{grid-column:1/-1;display:flex;flex-direction:column;gap:8px;margin:-4px -4px 2px}
+.u2hero{background:linear-gradient(135deg,var(--accent),var(--gold));color:#fff;border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--shadow)}
+.u2hero h2{margin:0;font:700 22px var(--display);color:#fff}.u2hero .t3{display:flex;gap:8px}.u2hero .t3 div{flex:1 1 0;background:rgba(255,255,255,.22);border-radius:12px;padding:8px 6px;text-align:center;min-width:0}.u2hero .t3 b{display:block;font:700 22px var(--display)}.u2hero .t3 span{font-size:11.5px}
+.u2hero .b3{display:flex;gap:6px}.u2hero .b3 button{flex:1 1 0;min-width:0;white-space:nowrap;border:1.5px solid #fff;background:none;color:#fff;border-radius:999px;padding:8px 2px;font:700 12.5px var(--display);cursor:pointer;min-height:38px}.u2hero .b3 button:first-child{background:#fff;color:#1b2b4b}
+.u2bars{display:flex;align-items:flex-end;gap:5px;height:96px}.u2bars div{flex:1 1 0;min-height:3px;border-radius:4px 4px 0 0;background:var(--accent);opacity:.45;position:relative}.u2bars div.now{opacity:1}.u2bars div b{position:absolute;left:50%;top:-16px;transform:translateX(-50%);font-size:10.5px;color:var(--muted);font-weight:600}
+.u2mon{display:flex;gap:5px;font-size:10.5px;color:var(--muted);margin-top:4px}.u2mon span{flex:1 1 0;text-align:center}
+#ui2ListHead{display:none}.ui2 #ui2ListHead{display:block;margin:0 0 10px}
 #ui2Quick{display:flex;gap:8px;margin:0 0 12px}.ui2 .rank{margin-bottom:10px}#ui2Quick button{flex:1 1 0;min-width:0;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:8px 4px;font:inherit;font-size:13px;font-weight:700;white-space:nowrap;min-height:38px;cursor:pointer}
 .ui2 .wrap{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
 .ui2 .tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:min(100%,760px);margin:0;z-index:14;border-radius:16px 16px 0 0;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -2px 14px rgba(0,0,0,.14)}
@@ -550,7 +571,7 @@ html:has(#sheet.on),html:has(#sheet.on) body,html:has(.vpop) body{overflow:hidde
 
   </section>
 
-  <section id="tab-lists" class="hidden"><div class="seg2" id="listNav" style="margin:0 0 10px"><button data-ln="want" aria-pressed="true">♥ Wishlist</button><button data-ln="sell" aria-pressed="false">$ Sell list</button><button data-ln="loans" aria-pressed="false">↗ Loans</button><button data-ln="friends" aria-pressed="false">👯 Friends</button></div><div id="lists" class="lists"></div></section>
+  <section id="tab-lists" class="hidden"><div id="ui2ListHead"><button type="button" class="btn ghost sm" data-ui2back>‹ Back to my shelf</button></div><div class="seg2" id="listNav" style="margin:0 0 10px"><button data-ln="want" aria-pressed="true">♥ Wishlist</button><button data-ln="sell" aria-pressed="false">$ Sell list</button><button data-ln="loans" aria-pressed="false">↗ Loans</button><button data-ln="friends" aria-pressed="false">👯 Friends</button></div><div id="lists" class="lists"></div></section>
   <section id="tab-reading" class="hidden"><div class="st-sec" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px"><div style="min-width:0"><h3 style="margin:0;font-size:15px">✨ Ask the Librarian</h3><p class="sub" style="margin:2px 0 0">Not sure what to read next? Get picks from your shelf and ours</p></div><button class="btn sm" data-golib>Ask</button></div><div id="readBody"></div></section>
   <section id="tab-stats" class="hidden"><div class="st-sec" style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div><h3 style="margin:0">🗓️ My month in manga</h3><p class="sub" style="margin:2px 0 0">A card of your month’s reading to share</p></div><button class="btn gold sm" data-gowrap>Make card</button></div><div class="st-sec" style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div><h3 style="margin:0">📸 Share your shelf</h3><p class="sub" style="margin:2px 0 0">A picture for Instagram stories with your rank, stats and top series</p></div><button class="btn gold sm" id="shareCard">Share</button></div><div id="shopRec"></div><div id="statsBody"></div>
     <div id="acctHold" class="hidden"><div class="st-sec hidden" id="acctBox"></div>
@@ -1416,6 +1437,7 @@ function renderReadTab(){
   ${evs.length ? `<div class="st-sec"><h3>🎪 Come see us at a convention</h3>${evs.map(e => `<div class="srow" style="cursor:default"><span>🎪 ${esc(e.n)}${e.pend ? ' <span class="chip">Pending</span>' : ''}<small>${esc(evRange(e))}${e.p ? ' · ' + esc(e.p) : ''}</small></span></div>`).join('')}<p class="sub" style="margin:6px 0 0">Stop by our booth! Conventions show on the calendar too.</p></div>` : ''}
   <div class="st-sec"><h3>📦 Coming out for your series</h3>${!mcp && !preorders ? `<p class="sub" style="margin:0">Loading upcoming releases…</p>` : !preorders ? `<p class="sub" style="margin:0"><span class="spin"></span>&nbsp; Checking pre-orders…</p>` : mine.filter(p => p.rd >= dayKey()).length ? mine.filter(p => p.rd >= dayKey()).slice(0,12).map(p => `<div class="srow" style="cursor:default"><span>${esc(p.title)}<small>${new Date(p.rd+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})} · $${p.price.toFixed(2)}</small></span><a class="btn gold sm" href="${STORE}/products/${encodeURIComponent(p.handle)}" target="_blank" rel="noopener">Pre-order</a></div>`).join('') : `<p class="sub" style="margin:0">No pre-orders up right now for series on your shelf. New volumes show up here (and on the calendar) as soon as the shop lists them.</p>`}</div>`;
   foldSections(el, 'rd');
+  if (UI2) try { ui2Reading(el); } catch(e){}
 }
 $('#readBody') && null;
 document.addEventListener('click', e => {
@@ -1580,6 +1602,7 @@ function renderStatsTab(){
   el.querySelectorAll('[data-merge]').forEach(b => b.onclick = () => mergeSeries(b.dataset.merge.split('|')));
   el.querySelectorAll('[data-notdup]').forEach(b => b.onclick = () => notDup(b.dataset.notdup.split('|')));
   try { foldSections(el, 'st'); } catch(e){}
+  if (UI2) try { ui2Stats(el); } catch(e){}
   if (!crownsData && mcp) loadCrowns().then(d => { if (d && !$('#tab-stats').classList.contains('hidden')) renderStatsTab(); });
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-by]'); if (b){ statsBy = b.dataset.by; renderStatsTab(); } });
@@ -2054,7 +2077,60 @@ function startWelcome(){ try { if (!startOn() || mode === 'loading') return; con
   } catch(e){} }
 
 /* ---------- tabs ---------- */
+/* ---- preview: four tabs. The Lists tab's pieces live where they belong: the sell list on the Shelf, the wishlist under Finds, Friends on a page of its own.
+   #lists (what renderLists draws into) is simply moved to whichever page is asking for it. (Megan, Nov 29 2026) ---- */
+let ui2Sell = false, ui2VolRev = null, ui2Busy = false;
+function ui2Tab(t){ const L = $('#lists'); if (!L) return;
+  if (t === 'lists') $('#tab-lists').appendChild(L);
+  else if (t === 'finds' && findSeg === 'want'){ listView = 'want'; $('#findsWant').appendChild(L); renderLists(); }
+  else if (t === 'shelf' && ui2Sell){ listView = 'sell'; $('#ui2ShelfLists').appendChild(L); renderLists(); }
+  if (t === 'finds' && findSeg === 'soon') renderReadTab(); }
+function ui2FindSync(){ const w = $('#findsWant'), so = $('#findsSoon'); if (!w || !so) return;
+  w.classList.toggle('hidden', findSeg !== 'want'); so.classList.toggle('hidden', findSeg !== 'soon');
+  if (findSeg === 'want'){ listView = 'want'; w.appendChild($('#lists')); renderLists(); }
+  if (findSeg === 'soon') renderReadTab(); }
+function ui2ShelfSync(){ const host = $('#ui2ShelfLists'); if (!host) return; host.classList.toggle('hidden', !ui2Sell);
+  ['#list', '#count', '#dupBox', '#spineCtl'].forEach(id => { const n = $(id); if (n) n.classList.toggle('ui2-off', ui2Sell); });
+  if (ui2Sell){ document.querySelectorAll('#shelfSeg button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.sf === 'sell'))); listView = 'sell'; host.appendChild($('#lists')); renderLists(); } else syncSeg(); }
+const ui2H = (t, sub) => { const h = document.createElement('h2'); h.className = 'ui2h'; h.innerHTML = esc(t) + (sub ? `<small>${esc(sub)}</small>` : ''); return h; };
+/* Reading: only reading. What's coming from the shop moves under Finds, the year in review opens from Stats, volume reviews come over from Stats. */
+function ui2Reading(el){ const kids = [...el.children]; const txt = n => ((n.querySelector('summary, h3') || n).textContent || '').trim(); const soon = [], more = []; let cal = null, first = null;
+  kids.forEach(n => { const t = txt(n); if (/in review$/.test(t.replace(/[▾▸]/g, '').trim())) n.remove(); else if (/Come see us at a convention|Your orders on the way|Coming out for your series/.test(t)) soon.push(n); else if (n.hasAttribute('data-histimp') || /Import your reading history/.test(t)) more.push(n); else { if (n.dataset && n.dataset.fold === 'rd:calendar') cal = n; if (!first && /Everything you/.test(t)) first = n; } });
+  const now = new Date(); if (el.firstElementChild) el.insertBefore(ui2H('This month', now.toLocaleDateString(undefined, { month: 'long' })), el.firstElementChild);
+  if (cal) el.insertBefore(ui2H('Calendar'), cal); if (first) el.insertBefore(ui2H('Your reading'), first);
+  if (!ui2VolRev && !ui2Busy){ ui2Busy = true; try { renderStatsTab(); } catch(e){} ui2Busy = false; }
+  if (ui2VolRev) el.appendChild(ui2VolRev);
+  if (more.length){ el.appendChild(ui2H('More')); more.forEach(n => el.appendChild(n)); }
+  const so = $('#findsSoon'); if (so){ so.innerHTML = ''; so.appendChild(ui2H('Coming soon', 'for your series, and from the shop')); soon.forEach(n => { if (n.tagName === 'DETAILS') n.open = true; so.appendChild(n); }); if (!soon.length) so.insertAdjacentHTML('beforeend', '<div class="empty">Nothing coming up right now.</div>'); } }
+/* Stats: opens with this month, then what you collect and a year of reading as charts; the rest follows under bigger titles. */
+function ui2Stats(el){ const L = shelf.log || {}; const now = new Date(), yr = String(now.getFullYear()), ym = dayKey().slice(0, 7); const sum = f => Object.keys(L).filter(f).reduce((a, k) => a + (+L[k] || 0), 0);
+  const month = sum(k => k.startsWith(ym)), year = sum(k => k.startsWith(yr)); let st = { cur: 0 }; try { st = streaks(); } catch(e){}
+  const M = Array.from({ length: 12 }, (_, i) => sum(k => k.startsWith(yr + '-' + String(i + 1).padStart(2, '0')))); const mx = Math.max(1, ...M);
+  const find = re => [...el.children].find(n => n.dataset && n.dataset.fold && re.test(n.dataset.fold));
+  const by = find(/^st:Your shelf by/), vr = find(/^st:Your volume reviews/), col = find(/^st:Your collection/);
+  if (vr){ ui2VolRev = vr; vr.remove(); const rb = $('#readBody'); if (rb && rb.children.length && !ui2Busy){ const m = [...rb.children].find(n => n.classList.contains('ui2h') && /^More/.test(n.textContent)); rb.querySelectorAll('[data-fold^="st:Your volume reviews"]').forEach(n => n.remove()); rb.insertBefore(vr, m || null); } }
+  const hero = document.createElement('div'); hero.className = 'u2hero'; hero.innerHTML = `<h2>Your ${esc(now.toLocaleDateString(undefined, { month: 'long' }))} in manga</h2><div class="t3"><div><b>${month}</b><span>read this month</span></div><div><b>${year}</b><span>read in ${yr}</span></div><div><b>${st.cur || 0}</b><span>day streak</span></div></div><div class="b3"><button type="button" data-gowrap>Share my month</button><button type="button" data-yir="${yr}">${yr} in review</button><button type="button" data-ui2share>Share my shelf</button></div>`;
+  const chart = document.createElement('div'); chart.className = 'st-sec'; chart.innerHTML = `<div class="u2bars" style="margin-top:14px">${M.map((n, i) => `<div class="${i === now.getMonth() ? 'now' : ''}" style="height:${Math.round(n / mx * 100)}%" title="${n} read">${n ? `<b>${n}</b>` : ''}</div>`).join('')}</div><div class="u2mon">${'JFMAMJJASOND'.split('').map(c => `<span>${c}</span>`).join('')}</div><p class="sub" style="margin:8px 0 0">${year} read in ${yr} so far.</p>`;
+  el.insertBefore(hero, el.firstChild); let at = hero.nextSibling;
+  if (by){ by.open = true; el.insertBefore(ui2H('What you collect'), at); el.insertBefore(by, at); }
+  el.insertBefore(ui2H('Read by month', yr), at); el.insertBefore(chart, at);
+  if (col) el.insertBefore(ui2H('Your collection'), col); }
+document.addEventListener('click', e => { if (e.target.closest('[data-ui2share]')){ const b = $('#shareCard'); if (b) b.click(); } if (e.target.closest('[data-ui2back]')){ const tb = document.querySelector('[data-tab="shelf"]'); if (tb) tb.click(); } });
 function ui2Init(){ if (!UI2) return;
+  try { /* Finds: Wishlist and Coming soon join Missing volumes and For you */
+    const fs = $('#findSeg'); if (fs && !fs.querySelector('[data-fs="want"]')){ const lab = { miss: 'Missing volumes', recs: 'For you' }; fs.querySelectorAll('button').forEach(b => { if (lab[b.dataset.fs]) b.textContent = lab[b.dataset.fs]; });
+      const mk = (k, t, before) => { const b = document.createElement('button'); b.dataset.fs = k; b.setAttribute('aria-pressed', 'false'); b.textContent = t; fs.insertBefore(b, before || null); return b; }; mk('want', '♥ Wishlist', fs.querySelector('[data-fs="recs"]')); mk('soon', 'Coming soon');
+      const tf = $('#tab-finds'); ['findsWant', 'findsSoon'].forEach(id => { const d = document.createElement('div'); d.id = id; d.className = 'hidden'; tf.appendChild(d); });
+      const lc = tf.querySelector('[data-golib]'); if (lc && lc.closest('.st-sec')) lc.closest('.st-sec').parentElement.classList.add('ui2-off');
+      const fc = $('#findCtl'); if (fc){ const sel = document.createElement('select'); sel.id = 'findView'; sel.setAttribute('aria-label', 'View'); sel.innerHTML = '<option value="grid">View: Covers</option><option value="list">View: List</option>'; sel.value = ls.get('mme-fview') === 'list' ? 'list' : 'grid'; sel.onchange = () => { findView = sel.value; ls.set('mme-fview', findView); track('finds-view-' + findView); renderFinds(); }; fc.appendChild(sel); } }
+    /* Shelf: the sell list is a filter chip, next to Holds & loans */
+    const ss = $('#shelfSeg'); if (ss && !ss.querySelector('[data-sf="sell"]')){ const b = document.createElement('button'); b.dataset.sf = 'sell'; b.setAttribute('aria-pressed', 'false'); b.textContent = 'Sell list'; ss.appendChild(b);
+      const host = document.createElement('div'); host.id = 'ui2ShelfLists'; host.className = 'hidden'; $('#list').after(host);
+      const orig = ss.onclick; ss.onclick = e => { const c = e.target.closest('[data-sf]'); if (!c) return; if (c.dataset.sf === 'sell'){ ui2Sell = true; track('filter-sell'); ui2ShelfSync(); return; } if (ui2Sell){ ui2Sell = false; ui2ShelfSync(); } if (orig) orig(e); }; }
+    /* Reading and Stats: the Librarian has her own button now; the two share cards are buttons in the Stats header card */
+    const rl = document.querySelector('#tab-reading > .st-sec'); if (rl && rl.querySelector('[data-golib]')) rl.classList.add('ui2-off');
+    const g = document.querySelector('#tab-stats > .st-sec [data-gowrap]'); if (g) g.closest('.st-sec').classList.add('ui2-off'); const sc = $('#shareCard'); if (sc) sc.closest('.st-sec').classList.add('ui2-off');
+  } catch(e){}
   /* Friends, the Librarian and the Calendar aren't stats: one row of their own under the character box, always in reach (Megan, Nov 29 2026) */
   { const rk0 = $('#rank'); if (rk0 && !$('#ui2Quick')){ const d = document.createElement('div'); d.id = 'ui2Quick'; d.innerHTML = '<button type="button" data-gofriends>👯 Friends</button><button type="button" data-golib>✨ Librarian</button><button type="button" data-ui2cal>📅 Calendar</button>'; rk0.after(d); } }
   const rk = $('#rank'); if (rk && !$('#rkTog')){ const b = document.createElement('button'); b.type = 'button'; b.id = 'rkTog'; rk.appendChild(b);
@@ -2085,6 +2161,7 @@ document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { if (b
   $('#tab-stats').classList.toggle('hidden', b.dataset.tab!=='stats');
   $('#tab-reading').classList.toggle('hidden', b.dataset.tab!=='reading');
   $('#tab-lists').classList.toggle('hidden', b.dataset.tab!=='lists');
+  if (UI2) try { ui2Tab(b.dataset.tab); } catch(e){}
   if (b.dataset.tab==='lists') renderLists();
   if (b.dataset.tab==='finds'){ liveAll(); if (findSeg === 'recs') renderRecsFinds(); }
   if (b.dataset.tab==='stats') renderStatsTab();
@@ -2937,11 +3014,17 @@ function renderFinds(){
   if (!findsList.length){ el.innerHTML = live.size ? `<div class="empty">Nothing you're missing is in stock among the series checked so far. Switch to “All my missing volumes” to see everything you still need.</div>` : ''; return; }
   const total = findsList.reduce((s,f) => s + (f.p.price||0), 0);
   const WI = new Set(wantedInStock().map(x => x.p.handle)); if (findSort === 'shop') findsList.sort((a, b) => (WI.has(b.p.handle) - WI.has(a.p.handle)));
+  const fRow = f => `<div class="find"><img src="${esc(f.p.img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><div class="t"><b><a href="${STORE}/products/${encodeURIComponent(f.p.handle)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">${esc(f.n)} Vol ${f.p.vol}</a></b><small>${WI.has(f.p.handle) ? '♥ On your wishlist' : f.gap ? 'Fills a gap' : 'Next in the series'}</small></div><span class="price">$${(f.p.price||0).toFixed(2)}</span><button class="btn gold sm" data-cart="${esc(f.p.handle)}">🛒 Add</button>${missBtns(f.k, f.p.vol)}</div>`;
+  /* preview: Finds as covers, one per series, with the shop's price on a sticker; tap a cover for its volumes (Megan, Nov 29 2026) */
+  if (UI2 && findView === 'grid'){ const G = new Map(); findsList.forEach(f => { if (!G.has(f.k)) G.set(f.k, []); G.get(f.k).push(f); });
+    el.innerHTML = `<p class="count">${findsList.length} volumes in ${G.size} series · $${total.toFixed(2)} total${WI.size ? ` · ♥ ${WI.size} on your wishlist` : ''}</p><div class="fgrid">` + [...G.entries()].map(([k, a]) => { const min = Math.min(...a.map(f => f.p.price || 0)); const img = (a.find(f => f.p.img) || { p: {} }).p.img || coverOf(k) || ''; const wish = a.some(f => WI.has(f.p.handle)); const open = k === findOpenK; a = a.slice().sort((x, y) => x.p.vol - y.p.vol);
+      return `<button type="button" class="fcell" data-fopen="${esc(k)}" aria-expanded="${open}" aria-label="${esc(a[0].n)}, ${a.length} in stock, from $${min.toFixed(2)}"><span class="cv"${img ? ` style="background-image:url('${esc(img).replace(/'/g, '%27')}')"` : ''}>${img ? '' : `<i>${esc(a[0].n)}</i>`}${wish ? '<span class="ht" aria-hidden="true">♥</span>' : ''}<span class="pr">${a.length > 1 ? 'from ' : ''}$${min.toFixed(2)}</span></span><small><b>${esc(a[0].n)}</b>${a.length > 1 ? a.length + ' vols' : 'Vol ' + a[0].p.vol}</small></button>` + (open ? `<div class="fopen">${a.map(fRow).join('')}</div>` : ''); }).join('') + '</div>'; return; }
   el.innerHTML = (WI.size ? `<div class="verdict next" style="text-align:left;margin:0 0 10px"><b>♥ ${WI.size} of these ${WI.size === 1 ? 'is' : 'are'} on your wishlist</b>, so they’re at the top.</div>` : '') + `<p class="count">${findsList.length} volumes waiting for you · $${total.toFixed(2)} total</p>` + findsList.map(f => `<div class="find"><img src="${esc(f.p.img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><div class="t"><b><a href="${STORE}/products/${encodeURIComponent(f.p.handle)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">${esc(f.n)} Vol ${f.p.vol}</a></b><small>${WI.has(f.p.handle) ? '♥ On your wishlist' : f.gap ? 'Fills a gap' : 'Next in the series'}</small></div><span class="price">$${(f.p.price||0).toFixed(2)}</span><button class="btn gold sm" data-cart="${esc(f.p.handle)}">🛒 Add</button>${missBtns(f.k, f.p.vol)}</div>`).join('');
 }
 
 /* ---------- Finds: show in-stock finds or ALL missing volumes (Megan, Nov 9), sort, ♥ to wishlist, ✕ to hide ---------- */
-var findShow = ls.get('mme-fshow') || 'stock', findSort = ls.get('mme-fsort') || 'shop';
+var findShow = ls.get('mme-fshow') || 'stock', findSort = ls.get('mme-fsort') || 'shop', findView = ls.get('mme-fview') || 'grid', findOpenK = null;
+document.addEventListener('click', e => { const c = e.target.closest('[data-fopen]'); if (c){ findOpenK = findOpenK === c.dataset.fopen ? null : c.dataset.fopen; renderFinds(); } });
 $('#findShow').value = findShow; $('#findSort').value = findSort;
 $('#findShow').onchange = e => { findShow = e.target.value; ls.set('mme-fshow', findShow); $('#findsNote').textContent = findShow === 'all' ? 'Every volume missing from your series, whether or not the shop has it. ♥ a volume to add it to your wishlist (you’ll hear when it’s in stock), or ✕ to take it off this list.' : 'Volumes missing from your series that The Mage\'s Emporium has in stock right now. Your whole shelf is checked automatically when you open the app.'; track('finds-show-' + findShow); renderFinds(); };
 $('#findSort').onchange = e => { findSort = e.target.value; ls.set('mme-fsort', findSort); renderFinds(); };
@@ -2999,7 +3082,7 @@ document.addEventListener('click', e => {
 
 /* ---------- Finds: Missing volumes | Recommended for you ---------- */
 var findSeg = ls.get('mme-fs') === 'recs' ? 'recs' : 'miss', RX = null, rxLoading = false;
-function syncFindSeg(){ document.querySelectorAll('#findSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.fs === findSeg))); $('#findsMiss').classList.toggle('hidden', findSeg !== 'miss'); $('#findsRecs').classList.toggle('hidden', findSeg !== 'recs'); }
+function syncFindSeg(){ document.querySelectorAll('#findSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.fs === findSeg))); $('#findsMiss').classList.toggle('hidden', findSeg !== 'miss'); $('#findsRecs').classList.toggle('hidden', findSeg !== 'recs'); if (UI2) try { ui2FindSync(); } catch(e){} }
 syncFindSeg();
 $('#findSeg').onclick = e => { const b = e.target.closest('[data-fs]'); if (!b) return; findSeg = b.dataset.fs; ls.set('mme-fs', findSeg); syncFindSeg(); track('finds-' + findSeg); if (findSeg === 'recs') renderRecsFinds(); };
 async function loadRX(){ if (RX || rxLoading) return RX; rxLoading = true; try { const r = await fetch('recs-extra.json'); if (r.ok) RX = await r.json(); } catch(e){} rxLoading = false; return RX; }
