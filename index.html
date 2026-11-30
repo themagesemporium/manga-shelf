@@ -838,6 +838,11 @@ function parseVols(txt){
 /* all genres for a series: the shelf's cached genres plus the store snapshot's (main genre + genres list) */
 function genU(a, b){ return [...new Set([a, b].join(', ').split(/,\s*/).filter(Boolean))].join(', '); }
 function serGen(k, s){ const e = SNAP && snapEntry(k); const sm = e && e[1] && e[1].m; return [...new Set([...((s.m && s.m.g) || []), ...String((sm && sm.gen) || '').split(/,\s*/).filter(Boolean)])]; }
+/* Megan, Nov 29 2026: the four numbers on the panel are what you own right now, and go down when books leave the shelf. Anything EARNED from books
+   (rank, the book achievements, Strength) uses every book ever owned instead, the same count XP uses (shelf.eo), so selling books never takes it away. */
+function everBooks(){ const EO = shelf.eo || {}; let n = 0, now = 0; const seen = new Set();
+  Object.keys(shelf.series).forEach(k => { const s = shelf.series[k]; if (!s) return; seen.add(k); const ed = (typeof edCount === 'function' ? edCount(s) : 0); now += (s.v || []).length + ed; n += new Set([...(EO[k] || []), ...(s.v || [])]).size + ed; });
+  Object.keys(EO).forEach(k => { if (!seen.has(k)) n += (EO[k] || []).length; }); return Math.max(n, now); }
 function collectorNumbers(){
   const C = { books: 0, series: 0, run: 0, runK: null, bl: 0, yuri: 0, shojo: 0, shonen: 0, seinen: 0, josei: 0, horror: 0, rom: 0, isekai: 0, lnv: 0, done: 0, readN: 0, ngen: 0, crowns: [], since: null };
   const gens = new Set();
@@ -846,7 +851,7 @@ function collectorNumbers(){
     const a = String(m.a || '').toLowerCase(); if (a in C) C[a] += n;
     if (/BL|Yaoi/i.test(g)) C.bl += n; if (/Yuri/i.test(g)) C.yuri += n; if (/Horror/i.test(g)) C.horror += n; if (/Romance/i.test(g)) C.rom += n; if (/Isekai/i.test(g) || /Isekai|Reincarnation/i.test(((SNAP && snapEntry(k) || [])[1] || {}).m ? String(snapEntry(k)[1].m.th || '') : '')) C.isekai += n; /* isekai is stored as a theme, not a genre (Marlena, Nov 14) */
     serGen(k, s).forEach(x => gens.add(x)); if (s.t && (!C.since || s.t < C.since)) C.since = s.t; });
-  C.ngen = gens.size; const o = shelf.orders || {}; if (o.first){ const f = new Date(o.first).getTime(); if (!C.since || f < C.since) C.since = f; }
+  C.ngen = gens.size; try { C.ever = everBooks(); } catch(e){ C.ever = C.books; } const o = shelf.orders || {}; if (o.first){ const f = new Date(o.first).getTime(); if (!C.since || f < C.since) C.since = f; }
   const cs = crownsData && crownsData.crown; if (cs){ const mine = { books: C.books, series: C.series, run: C.run, bl: C.bl, shojo: C.shojo, shonen: C.shonen, seinen: C.seinen, josei: C.josei, complete: C.done };
     [['books','👑','Largest collection'],['series','🗺️','Most series'],['run','🏃','Longest series run'],['bl','💜','Most BL'],['shojo','🎀','Most shojo'],['shonen','🔥','Most shonen'],['seinen','🗡️','Most seinen'],['josei','🍷','Most josei'],['complete','⭐','Most complete series']]
       .forEach(([k, ic, t]) => { if (mine[k] > 0 && mine[k] >= (cs[k] || 0)) C.crowns.push(`${ic} ${t} of all our collectors`); }); }
@@ -857,10 +862,11 @@ function renderStats(){
   let books = 0, runs = 0, gaps = 0, langs = new Set(), ln = 0, longest = 0, complete = 0;
   keys.forEach(k => { const i = info(k); books += i.s.v.length + edCount(i.s); if (i.own.length >= 2 && !i.gaps.length) runs++; if (!langOf(k)) gaps += i.gaps.length; const l = langOf(k); if (l) langs.add(l); if (isLN(k,i.s)) ln++; longest = Math.max(longest, i.own.length); });
   complete = everDone();
-  let r = 0; while (r+1 < RANKS.length && books >= RANKS[r+1][0]) r++;
+  let bkE = books; try { bkE = Math.max(books, everBooks()); } catch(e){}
+  let r = 0; while (r+1 < RANKS.length && bkE >= RANKS[r+1][0]) r++;
   /* header text (class · level · rank) is written by renderLevel only, so the old-style rank never flashes first */
   const nx = RANKS[r+1];
-  $('#rankBar').style.width = nx ? Math.round((books - RANKS[r][0]) / (nx[0] - RANKS[r][0]) * 100) + '%' : '100%';
+  $('#rankBar').style.width = nx ? Math.round((bkE - RANKS[r][0]) / (nx[0] - RANKS[r][0]) * 100) + '%' : '100%';
   const rl = n => setTimeout(() => { try { renderLevel(); } catch(e){ if (n < 40) rl(n + 1); } }, n ? 50 : 0); rl(0);
   /* rank line under the bar: renderLevel */
   $('#sBooks').textContent = books; $('#sSeries').textContent = keys.length; $('#sRuns').textContent = runs; $('#sGaps').textContent = gaps;
@@ -875,10 +881,10 @@ function renderStats(){
     ['🏰 Guild Member', '10 orders with us.', o.n || 0, 10],
     ['💰 Big Spender', '$250 spent with us.', Math.round(o.spent || 0), 250],
     ['🎂 Anniversary', 'One year since your first order with us.', yrs >= 1 ? 1 : 0, 1],
-    ['📚 Bookworm', '50 books on your shelf.', books, 50],
-    ['🏛️ Library', '250 books on your shelf.', books, 250],
-    ['🐉 Dragon Hoard', '500 books on your shelf.', books, 500],
-    ['🏯 Grand Library', '1,000 books on your shelf.', books, 1000],
+    ['📚 Bookworm', 'Collect 50 books. Books you later sell still count.', bkE, 50],
+    ['🏛️ Library', 'Collect 250 books. Books you later sell still count.', bkE, 250],
+    ['🐉 Dragon Hoard', 'Collect 500 books. Books you later sell still count.', bkE, 500],
+    ['🏯 Grand Library', 'Collect 1,000 books. Books you later sell still count.', bkE, 1000],
     ['🗺️ Series Explorer', '25 series on your shelf.', keys.length, 25],
     ['🧭 Cartographer', '100 series on your shelf.', keys.length, 100],
     ['⭐ Completionist', 'Finish a complete series (every volume, owned now or before).', complete, 1],
@@ -1154,7 +1160,7 @@ const CLASSES = () => STATS.map(s => s[5]);
 const myClass = S => { const c = shelf.card && shelf.card.cls; return c && CLASSES().includes(c) ? c : S.cls; };
 const rankName = (r, cls) => (xpOn() && cls && CLASS_RANKS[cls] ? CLASS_RANKS[cls][r] : RANKS[r][1]);
 function statCalc(){ const raw = {}; let C = {}; try { C = collectorNumbers(); } catch(e){}
-  raw.str = C.books || 0; try { raw.sta = streaks().best || 0; } catch(e){ raw.sta = 0; }
+  raw.str = C.ever || C.books || 0; try { raw.sta = streaks().best || 0; } catch(e){ raw.sta = 0; }
   const fr = Object.keys(shelf.friends || {}).length; let act = 0; try { const mk = dayKey(new Date()).slice(0, 7); act = Object.values(typeof F !== 'undefined' ? F : {}).filter(f => f.act && f.act.mk === mk).length; } catch(e){}
   raw.cha = fr * 3 + act * 2 + (shelf.card && shelf.card.feedAck && !shelf.card.noFeed ? 2 : 0);
   let iq = 0, gen = new Set(); Object.values(shelf.series).forEach(s => { if (s.st) iq += .5; iq += Math.min(300, wordsN(s.rv)) / 15; Object.values(s.vr || {}).forEach(r => { if (r && r.st) iq += .5; if (r) iq += Math.min(300, wordsN(r.t)) / 15; });
@@ -1173,7 +1179,7 @@ function renderLevel(){ const el = $('#lvlBox'); if (!el) return; applyCM(); if 
   /* Until the store data has loaded, finished-series and stats can't be counted yet, so show the last known header instead of a lower, wrong one */
   if (!SNAP){ const c = ls.get('mme-lvcache'); if (c && c.hd){ $('#rankName').textContent = c.hd; $('#rankName').style.fontSize = c.fs || ''; $('#rankName').style.whiteSpace = 'nowrap'; $('#rankNext').innerHTML = c.nx || ''; if (!el.innerHTML) el.innerHTML = c.box || ''; if (c.rb != null && $('#rankBar')) $('#rankBar').style.width = c.rb; return; } }
   try { dailyVisit(); } catch(e){} const X = xpCalc(); if (xpLast == null) xpLast = { xp: X.xp, lv: X.lv }; const S = statCalc(), cls = myClass(S), a = xpNeed(X.lv), b = xpNeed(X.lv + 1), fr = frameOf(X.lv), nf = XP_FRAMES.find(x => x[0] > X.lv), mo = xpMonth(X.xp);
-  let books = 0; try { books = collectorNumbers().books; } catch(e){} let r0 = 0; while (r0 + 1 < RANKS.length && books >= RANKS[r0 + 1][0]) r0++; const nx = RANKS[r0 + 1];
+  let books = 0; try { const C0 = collectorNumbers(); books = C0.ever || C0.books; } catch(e){} let r0 = 0; while (r0 + 1 < RANKS.length && books >= RANKS[r0 + 1][0]) r0++; const nx = RANKS[r0 + 1];
   const rank = rankName(r0, cls), sec = $('#rank'); { const A = shelf.ach = shelf.ach || {}; A.cls = A.cls || []; if (SNAP && !A.cls.includes(cls)){ A.cls = A.cls.concat(cls); setTimeout(save, 0); } }
   if (sec){ const lbl = sec.querySelector('.lbl'); if (lbl) lbl.textContent = 'Your character';
     const hd = `${cls} · Lv ${X.lv} · ${rank} Rank`; $('#rankName').textContent = hd; $('#rankName').style.fontSize = hd.length > 22 ? Math.max(15, Math.min(24, Math.floor(620 / hd.length))) + 'px' : ''; $('#rankName').style.whiteSpace = 'nowrap'; $('#rankName').style.overflow = 'hidden'; $('#rankName').style.textOverflow = 'ellipsis';
@@ -3490,7 +3496,7 @@ async function acctBoot(){ if (window.claude || acctBooted) return; acctBooted =
   if (!ACCT.client){ renderAcct(); return; } await acctCallback(); renderAcct(); try { renderStart(); setTimeout(startWelcome, 500); } catch(e){} if (acct && acct.at) acctSync(); else liveFromHash();
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && acct && acct.at && !ls.get('mme-dirty')) acctSync(); else if (document.visibilityState === 'hidden' && acct && ls.get('mme-dirty')){ clearTimeout(acctT); acctSave(); } }); }
 /* ---------- share card (Instagram story size): same look as the old My Collection card; colors follow the top genre ---------- */
-function cardData(){ const C = collectorNumbers(); let r = 0; while (r+1 < RANKS.length && C.books >= RANKS[r+1][0]) r++;
+function cardData(){ const C = collectorNumbers(); let r = 0; while (r+1 < RANKS.length && (C.ever || C.books) >= RANKS[r+1][0]) r++;
   const earned = BADGES.filter(b => b[2] >= b[3]); const total = BADGES.filter(b => !b[4]).length + BADGES.filter(b => b[4] && b[2] >= b[3]).length;
   return { name: (shelf.card && shelf.card.name != null ? shelf.card.name : (acct && acct.name) || ''), rank: (() => { try { return rankName(r, xpOn() ? myClass(statCalc()) : ''); } catch(e){ return RANKS[r][1]; } })(), since: C.since ? new Date(C.since).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : '',
     books: C.books, series: C.series, done: C.done, run: C.run, runName: C.runK ? shelf.series[C.runK].n : '', crowns: C.crowns,
@@ -3619,7 +3625,7 @@ function drawChar(d){ const W = 1080, H = 1920, c = document.createElement('canv
 async function shareChar(){ track('share-char'); shelf.ach = shelf.ach || {}; shelf.ach.shc = (shelf.ach.shc || 0) + 1; save(); try { await document.fonts.ready; } catch(e){}
   const X = xpCalc(), S = statCalc(), lv = X.lv, flv = myFrameLv(lv), av = myAv() || {}; let img = null;
   if (av.u){ img = await new Promise(res => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = () => res(null); i.src = av.u; }); }
-  let rk = 0; try { const C1 = collectorNumbers(); while (rk + 1 < RANKS.length && C1.books >= RANKS[rk + 1][0]) rk++; } catch(e){}
+  let rk = 0; try { const C1 = collectorNumbers(); while (rk + 1 < RANKS.length && (C1.ever || C1.books) >= RANKS[rk + 1][0]) rk++; } catch(e){}
   const mc = myClass(S); const d = { title: rankName(rk, mc), name: (shelf.card && shelf.card.name) || (acct && acct.name) || '', lv, cls: mc, sc: S.sc, top: S.top, frame: flv ? frameOf(flv) : null, emoji: av.e || '', img };
   openSheet(`<h2>Share your character</h2><p class="sub" style="margin:0 0 8px">A just-for-fun card with your level, class and stats. Your collection card is separate.</p><img id="charImg" alt="Your character card" style="width:100%;border-radius:14px;box-shadow:0 4px 18px rgba(0,0,0,.18)">
     <div class="row2" style="margin-top:10px"><button class="btn" id="charShare">Share</button><button class="btn ghost" id="charSave">Save image</button><button class="btn ghost" data-close>Close</button></div>`);
@@ -4061,11 +4067,11 @@ function dispRender(){ const v = $('#dispView'); if (!v) return;
   v.style.setProperty('--dvglow', T.glow); v.style.setProperty('--dvfr', frame ? (frame[2] === 'arc' ? '#c06bff' : frame[2]) : 'rgba(255,255,255,.6)'); v.classList.toggle('holo', RT >= 3);
   let av = ''; try { av = avHTML(myAv(), name || 'Me', true, 0); } catch(e){}
   let head = '';
-  if (xp){ const a = xpNeed(P.lv), b = xpNeed(P.lv + 1); let r0 = 0; while (r0 + 1 < RANKS.length && (C.books || 0) >= RANKS[r0 + 1][0]) r0++; const rank = rankName(r0, cls), nx = RANKS[r0 + 1];
+  if (xp){ const a = xpNeed(P.lv), b = xpNeed(P.lv + 1); let r0 = 0; while (r0 + 1 < RANKS.length && (C.ever || C.books || 0) >= RANKS[r0 + 1][0]) r0++; const rank = rankName(r0, cls), nx = RANKS[r0 + 1];
     head = `<div class="dv-pills"><span class="dv-pill">${esc(T.ic)} ${esc(cls)} · Lv ${P.lv} · ${esc(rank)} Rank</span><span class="dv-pill dv-rare${RT >= 5 ? ' gold' : RT >= 3 ? ' foil' : ''}">${'★'.repeat(RT + 1)} ${DISP_RN[RT]}</span></div>
       <div class="dv-tag">“${esc(T.tag)}”</div>
       <div class="dv-xp"><div class="dv-bar"><i style="width:${Math.max(2, Math.round((P.xp - a) / Math.max(1, b - a) * 100))}%"></i></div>
-      <small>⭐ ${P.xp.toLocaleString()} XP · ${(b - P.xp).toLocaleString()} to Level ${P.lv + 1}${nx ? ` · 📚 ${(nx[0] - (C.books || 0)).toLocaleString()} more books to ${esc(rankName(r0 + 1, cls))}` : ''}${RT < 6 ? ` · next card tier at Lv ${[5, 10, 20, 30, 40, 50][RT]}` : ''}</small></div>`;
+      <small>⭐ ${P.xp.toLocaleString()} XP · ${(b - P.xp).toLocaleString()} to Level ${P.lv + 1}${nx ? ` · 📚 ${(nx[0] - (C.ever || C.books || 0)).toLocaleString()} more books to ${esc(rankName(r0 + 1, cls))}` : ''}${RT < 6 ? ` · next card tier at Lv ${[5, 10, 20, 30, 40, 50][RT]}` : ''}</small></div>`;
   } else head = `<div class="dv-pills"><span class="dv-pill">📚 ${(C.books || 0).toLocaleString()} books${D.since ? ' · collector since ' + esc(D.since) : ''}</span></div>`;
   const tile = (n, l) => `<div class="dv-tile"><b>${typeof n === 'number' ? n.toLocaleString() : esc(String(n))}</b><span>${esc(l)}</span></div>`;
   const tiles = [tile(C.books || 0, 'Books owned'), tile(keys.length, 'Series'), tile(C.done || 0, 'Done / caught up'), tile(C.readN || 0, 'Volumes read'),
