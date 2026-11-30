@@ -299,7 +299,7 @@ async function aiRoute(env, req, p, whoKey, me){ let b = {}; if (req.method === 
       const F = { genres: Object.entries(likeG).sort((a, b) => b[1] - a[1]).slice(0, 5).map(x => x[0]), exclude: own, age_max: sh.age_max != null ? +sh.age_max : 3 };
       const W = words(msg); const rows = filterSeries(cat, F, W).slice(0, 60);
       const next = []; const last = sh.last || {}; for (const [ser, mx] of Object.entries(last).slice(0, 300)){ const hit = cat.find(x => !x.set && x.s.toLowerCase() === ser.toLowerCase() && x.v === +mx + 1); if (hit) next.push(hit); }
-      /* v15 (Nov 29 2026): the Librarian also answers questions about a series. The app sends what the shop's records say about each series named in the
+      /* v17 (Nov 29 2026): the Librarian also answers questions about a series. The app sends what the shop's records say about each series named in the
          message (facts: [{n, ln, f}]); the shop's in-stock volumes for those series are added here as Q1, Q2... so she can point to them. */
       const asked = []; const facts = (Array.isArray(b.facts) ? b.facts : []).slice(0, 6).map(x => { const n = String((x && x.n) || '').slice(0, 120); if (!n) return ''; const ln = !!(x && x.ln);
         const mine = cat.filter(c => c.s.toLowerCase() === n.toLowerCase() && !!c.ln === ln); const vols = [...new Set(mine.filter(c => !c.set && c.v != null).map(c => c.v))].sort((a, c) => a - c);
@@ -493,7 +493,7 @@ export default {
       return J({ sent: n }); }
     if (p.startsWith('/proxy/wl')) return wlProxy(env, req, url);
     if (p.startsWith('/proxy/ai/')) return aiProxy(env, req, url);
-    if (p === '/ai/status'){ const mk = ymd().slice(0, 7); const M = (await get(env, 'ai:m:' + mk)) || {}; const c = await get(env, 'ai:cat'); return J({ key: !!env.ANTHROPIC_API_KEY, catalog: c ? c.length : 0, building: !!(await env.FRIENDS.get('ai:catcur')), built: ((await get(env, 'ai:catb')) || []).length, catAt: await env.FRIENDS.get('ai:catat'), month: mk, spent: M.spent || 0, calls: M.calls || 0, err: await env.FRIENDS.get('ai:err'), last: await get(env, 'ai:last'), flushed: await env.FRIENDS.get('ai:flushat'), blurbs: await get(env, 'ai:blurb'), boxerr: await env.FRIENDS.get('ai:boxerr'), v: 15 }); }
+    if (p === '/ai/status'){ const mk = ymd().slice(0, 7); const M = (await get(env, 'ai:m:' + mk)) || {}; const c = await get(env, 'ai:cat'); return J({ key: !!env.ANTHROPIC_API_KEY, catalog: c ? c.length : 0, building: !!(await env.FRIENDS.get('ai:catcur')), built: ((await get(env, 'ai:catb')) || []).length, catAt: await env.FRIENDS.get('ai:catat'), month: mk, spent: M.spent || 0, calls: M.calls || 0, err: await env.FRIENDS.get('ai:err'), last: await get(env, 'ai:last'), flushed: await env.FRIENDS.get('ai:flushat'), blurbs: await get(env, 'ai:blurb'), boxerr: await env.FRIENDS.get('ai:boxerr'), v: 17 }); }
     if (p === '/wl/unsub') return wlUnsub(env, url);
     if (p === '/push/status'){ return J({ last: await get(env, 'push:last'), err: await env.FRIENDS.get('push:err'), v: 14 }); }
     if (p === '/wl/status'){ return J({ admin: !!env.SHOPIFY_CLIENT_ID, mail: !!env.RESEND_KEY, last: await env.FRIENDS.get('wl:last'), err: await env.FRIENDS.get('wl:err'), keys: Object.keys(((await get(env, 'wl:idx')) || {}).keys || {}).length }); }
