@@ -1856,7 +1856,7 @@ const CV0 = { sailormoonoriginalmixxtokyopopedition: 'https://cdn.shopify.com/s/
 const CQ_GEN = new Set('the and for with from edition editions original version english manga novel light vol volume volumes book books part paperback hardcover new used 1st first printing print cover brand set series complete'.split(' '));
 function cqCover(k, s){ try { if (!SNAP || !SNAP.cq || !s || s.cvm) return ''; const lang = String(langOf(k) || '').toLowerCase(); const par = (String(s.n).match(/\(([^)]*)\)/g) || []).join(' ') + (lang ? ' ' + lang : ''); if (!par.trim()) return '';
   const tk = [...new Set(par.toLowerCase().replace(/[’']/g, '').split(/[^a-z0-9]+/).filter(w => w.length > 2 && !CQ_GEN.has(w)))]; if (!tk.length) return '';
-  const ln = isLN(k, s); const bn = baseName(s.n); const h = snapEntry(k); /* the shop may file the version under a longer series name (X (CLAMP), Demon Slayer: Kimetsu no Yaiba): try the series this shelf entry resolves to as well */ const L = [h && h[0], snapNorm.get(normName(bn) + (ln ? '|ln' : '')), snapKey(bn, ln)].filter(Boolean).reduce((a, x) => a.concat(SNAP.cq[x] || []), []); if (!L.length) return '';
+  const ln = isLN(k, s); const bn = baseName(s.n); const h = snapEntry(k); /* the shop may file the version under a longer series name (X (CLAMP), Demon Slayer: Kimetsu no Yaiba): try the series this shelf entry resolves to as well */ const L = [h && h[0], snapNorm.get(normName(bn) + (ln ? '|ln' : '')), snapKey(bn, ln)].concat(tk.map(w => snapKey(bn + ' ' + w, ln)) /* the shop's series name may carry one of the words: X (CLAMP, Chinese edition) -> x-clamp */).filter(Boolean).reduce((a, x) => a.concat(SNAP.cq[x] || []), []); if (!L.length) return '';
   let best = null, bs = 0; L.forEach(r => { const q = String(r[0]).split(' '); const hit = q.filter(w => tk.includes(w)).length; if (!hit) return; if (lang && !q.includes(lang)) return; const sc = hit * 10 - (q.length - hit); if (sc > bs){ bs = sc; best = r; } });
   return best ? snapImg(best[1]) : ''; } catch(e){ return ''; } }
 /* Covers for editions in other languages that the shop doesn't list: series name + language -> Open Library cover id, looked up by title and language and
@@ -2266,10 +2266,11 @@ const normName = n => String(n||'').toLowerCase().replace(/\((manga|english|pape
 const snapKey = (ser, ln) => handleize(baseName(ser)) + (ln ? '-ln' : '');
 function snapImg(u){ return !u ? '' : (u.startsWith('http') ? u : CDN + u); }
 function snapEntry(key){ if (!SNAP) return null; const s = shelf.series[key]; const ln = s ? isLN(key, s) : /-ln$/.test(key);
+  { /* a built-in alias wins over the name-without-parentheses guess: "Sailor Moon (original Mixx/Tokyopop edition)" is the shop's Mixx Edition series, not plain Sailor Moon (Nov 29 2026) */ const a0 = AL0[normName(s ? s.n : key) + (ln ? '|ln' : '')]; if (a0 && SNAP.s[a0]) return [a0, SNAP.s[a0]]; }
   const c = [key, key.replace(/-light-novel$/, '-ln')]; if (s) c.push(snapKey(s.n, ln)); for (const k of c){ if (SNAP.s[k]) return [k, SNAP.s[k]]; }
   const q = normName(s ? s.n : key) + (ln ? '|ln' : ''); const nk = snapNorm.get(q) || (SNAP.al && SNAP.al[q]) || AL0[q]; if (nk && SNAP.s[nk]) return [nk, SNAP.s[nk]]; return null; }
 // built-in aliases for names the shop keeps as their own series (so the edition rules don't fold them into the main series)
-const AL0 = { sailormooneternaledition: 'pretty-guardian-sailor-moon-eternal-edition' };
+const AL0 = { sailormooneternaledition: 'pretty-guardian-sailor-moon-eternal-edition', sailormoonoriginalmixxtokyopopedition: 'sailor-moon-mixx-edition', sailormoonmixxtokyopopedition: 'sailor-moon-mixx-edition', sailormoontokyopopedition: 'sailor-moon-mixx-edition', sailormoonmixxedition: 'sailor-moon-mixx-edition' };
 function snapItems(e){ return (e.i || []).map(x => ({ vol: x[0], price: x[1], inv: x[2], handle: x[3], img: snapImg(x[4]), title: e.n + (e.ln ? ' Light Novel' : '') + ' Vol ' + x[0], ser: e.n, sv: e.t || 0, isbn: x[5] || '' })); }
 async function loadSnap(){
   if (SNAP || snapLoading || Date.now() - snapTried < 60e3) return SNAP; snapLoading = true; snapTried = Date.now();
