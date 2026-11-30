@@ -1617,7 +1617,8 @@ function spineHTML(i){
 function renderList(){
   const q = $('#q').value.trim().toLowerCase();
   const sort = $('#sort').value;
-  let keys = Object.keys(shelf.series).filter(k => { if (!q) return true; const s = shelf.series[k]; return s.n.toLowerCase().includes(q) || (s.loc||'').toLowerCase().includes(q) || Object.values(s.lc||{}).some(l => l.toLowerCase().includes(q)) || Object.values(s.ln||{}).some(l => l.w.toLowerCase().includes(q)); });
+  /* preview: the shelf is what you own. Series you only wishlisted or only read (0 books) live under Finds > Wishlist and Reading; a search still finds them. (Megan, Nov 29 2026) */
+  let keys = Object.keys(shelf.series).filter(k => { if (!q) return !UI2 || ownedSer(k); const s = shelf.series[k]; return s.n.toLowerCase().includes(q) || (s.loc||'').toLowerCase().includes(q) || Object.values(s.lc||{}).some(l => l.toLowerCase().includes(q)) || Object.values(s.ln||{}).some(l => l.w.toLowerCase().includes(q)); });
   if (shelfFilter === 'recs' && Object.keys(shelf.series).length){ renderRecs(q); return; }
   if (shelfFilter === 'hl'){ renderHL(q); return; }
   const I = Object.fromEntries(keys.map(k => [k, info(k)]));
@@ -1648,7 +1649,7 @@ function renderList(){
     return tier(I[a]) - tier(I[b]) || ratio(b) - ratio(a) || I[b].own.length - I[a].own.length || name(a).localeCompare(name(b));
   });
   $('#count').textContent = keys.length ? `${keys.length} ${shelfFilter === 'done' ? 'complete ' : shelfFilter === 'open' ? 'incomplete ' : ''}series${q?' match':''}` : '';
-  if (UI2){ try { const all = Object.keys(shelf.series).length; $('#q').placeholder = all > 1 ? `Search your ${all} series` : 'Search series, shelves or names'; $('#count').classList.toggle('hidden', keys.length === all && !q); } catch(e){} }   // preview: the plain total lives in the search box, so the count line only shows when it says something new
+  if (UI2){ try { const all = Object.keys(shelf.series).filter(ownedSer).length; $('#q').placeholder = all > 1 ? `Search your ${all} series` : 'Search series, shelves or names'; $('#count').classList.toggle('hidden', keys.length === all && !q); } catch(e){} }   // preview: the plain total lives in the search box, so the count line only shows when it says something new
   if (!Object.keys(shelf.series).length){
     $('#list').innerHTML = mode === 'loading' ? `<div class="empty"><span class="spin"></span></div>` :
       `<div class="empty"><h3>Your shelf is empty</h3>Tap <b>Add books</b> to scan a barcode or type a series.</div>`;
@@ -3043,6 +3044,10 @@ function missAllList(){ const G = [];
   return G.filter(g => g.vols.length || missOpen.has(g.k)); }
 function renderMissAll(el){ const G = missAllList(); const nV = G.reduce((a, g) => a + g.vols.length, 0), nS = G.reduce((a, g) => a + g.shop, 0);
   if (!G.length){ el.innerHTML = `<div class="empty">You're not missing anything we know of. 🎉</div>` + missFoot(); return; }
+  /* preview: covers here too, with how many the shop has on the sticker (Megan, Nov 29 2026: "All my missing volumes" still showed the list) */
+  if (UI2 && findView === 'grid'){ el.innerHTML = `<p class="count">${nV} missing ${nV === 1 ? 'volume' : 'volumes'} in ${G.length} series · ${nS} in the shop now</p><div class="fgrid">` + G.slice(0, missLimit).map(g => { const open = missOpen.has(g.k); const img = g.img || coverOf(g.k) || '';
+      return `<button type="button" class="fcell" data-mopen="${esc(g.k)}" aria-expanded="${open}" aria-label="${esc(g.n)}, missing ${g.vols.length}${g.shop ? ', ' + g.shop + ' in the shop' : ''}"><span class="cv"${img ? ` style="background-image:url('${esc(img).replace(/'/g, '%27')}')"` : ''}>${img ? '' : `<i>${esc(g.n)}</i>`}${g.want ? '<span class="ht" aria-hidden="true">♥</span>' : ''}${g.shop ? `<span class="pr">${g.shop} in shop</span>` : ''}</span><small><b>${esc(g.n)}</b>${g.vols.length ? 'Missing ' + compactVols(g.vols.map(x => x.v)) : ''}</small></button>` + (open ? `<div class="fopen">${missPanel(g)}</div>` : ''); }).join('') + '</div>'
+      + (G.length > missLimit ? `<p style="text-align:center"><button class="btn ghost sm" data-missmore>Show ${Math.min(60, G.length - missLimit)} more series</button></p>` : '') + missFoot(); return; }
   el.innerHTML = `<p class="count">${nV} missing ${nV === 1 ? 'volume' : 'volumes'} in ${G.length} series · ${nS} in the shop now</p>` + G.slice(0, missLimit).map(g => { const open = missOpen.has(g.k);
     return `<div class="find" data-mopen="${esc(g.k)}" role="button" tabindex="0" aria-expanded="${open}" style="cursor:pointer${open ? ';border-bottom-left-radius:0;border-bottom-right-radius:0' : ''}"><img src="${esc(g.img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><div class="t"><b>${esc(g.n)}</b><small>Missing ${g.vols.length ? compactVols(g.vols.map(x => x.v)) : 'nothing on the list'}${g.shop ? ` · <b style="display:inline;color:var(--gold)">${g.shop} in the shop</b>` : ''}${g.want ? ` · ♥ ${g.want}` : ''}</small></div><span aria-hidden="true" style="font-size:18px;opacity:.6">${open ? '▴' : '▾'}</span></div>` + (open ? missPanel(g) : ''); }).join('')
     + (G.length > missLimit ? `<p style="text-align:center"><button class="btn ghost sm" data-missmore>Show ${Math.min(60, G.length - missLimit)} more series</button></p>` : '') + missFoot(); }
