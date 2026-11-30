@@ -380,6 +380,8 @@ textarea.rv{width:100%;min-height:80px;border:1px solid var(--line);background:v
 /* Interface preview (Nov 29 2026): tabs pinned to the bottom, a slim character panel, a tidier phone header, and Sort / Show / View folded behind one button.
    Only where <html> has class ui2: the shop's own devices, or anyone who opens the app with ?ui=new (?ui=old turns it back off). See UI2 in the script. */
 #rkTog,#toolsTog{display:none}
+/* every fold-away section opens from the same side: arrow on the right (Megan, Nov 29 2026: some had ▶ on the left, some ▾ on the right) */
+#readBody details.st-sec:not([data-fold])>summary{list-style:none;display:flex;align-items:center;gap:8px}#readBody details.st-sec:not([data-fold])>summary::-webkit-details-marker{display:none}#readBody details.st-sec:not([data-fold])>summary::after{content:"▾";margin-left:auto;opacity:.6;font-weight:400;font-family:Figtree,sans-serif;font-size:16px}
 /* preview, Nov 29 2026: four tabs (Lists folded into Shelf and Finds), Finds as covers, bigger section titles */
 .ui2 .tabs [data-tab="lists"]{display:none}.ui2 #listNav{display:none}.ui2-off{display:none!important}
 .ui2 #findSeg{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-16px;padding-right:16px}.ui2 #findSeg::-webkit-scrollbar{display:none}.ui2 #findSeg button{flex:none;white-space:nowrap;padding:7px 13px;font-size:14px}
