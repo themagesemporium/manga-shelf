@@ -927,7 +927,7 @@ function renderStats(){
     ['🦋 Social Butterfly', 'Connect with 10 friends.', (shelf.ach||{}).frn || 0, 10, 1],
     ['🔓 Open Shelf', 'Approve a friend to see your shelf live.', (shelf.ach||{}).frv || 0, 1, 1],
     ['👑 Crown Holder', 'Hold a collector title (most books, most series, longest run…) among all our collectors.', C.crowns.length, 1, 1],
-    ['🔮 Mythic', 'Reach 1,000 books (the second-highest rank for every class).', books, 1000, 1],
+    ['🔮 Mythic', 'Reach 1,000 books (the second-highest rank for every class).', bkE, 1000, 1],
     ...(() => { let XL = 1, sc = [1], wordy = 0, fixes = 0; const A = shelf.ach || {};
       try { XL = xpCalc().lv; } catch(e){} try { sc = statCalc().sc; } catch(e){}
       Object.values(shelf.series).forEach(s => { if (wordsN(s.rv) >= 20) wordy++; Object.values(s.vr || {}).forEach(r => { if (r && wordsN(r.t) >= 20) wordy++; }); });
@@ -948,6 +948,12 @@ function renderStats(){
         ['🌈 Well-Rounded', 'Get every stat to 5 or higher.', Math.min(...sc), 5, 1]]; })(),
     ['🏆 Collector of Legend', 'Earn 25 other achievements.', 0, 25, 1]
   ];
+  /* Megan, Nov 29 2026: an achievement, once earned, stays earned. Selling books or whole series, clearing a wishlist or sell list, or losing a
+     collector title can't take it back. shelf.ach.got lists the names earned so far; a remembered one shows as complete even when today's number is lower.
+     It is only noted in memory here and rides along with the reader's next real save (no save of its own, so opening the app never marks the shelf changed). */
+  try { const A = shelf.ach = shelf.ach || {}; const got = new Set(A.got || []); let fresh = false;
+    BADGES.slice(0, -1).forEach(b => { if (b[2] >= b[3]){ if (!got.has(b[0])){ got.add(b[0]); fresh = true; } } else if (got.has(b[0])) b[2] = b[3]; });
+    if (fresh && mode !== 'loading') A.got = [...got]; } catch(e){}
   BADGES[BADGES.length - 1][2] = BADGES.slice(0, -1).filter(b => b[2] >= b[3]).length;
   const shown = BADGES.map((b, i) => [b, i]).filter(([b]) => !b[4] || b[2] >= b[3]); const secret = BADGES.filter(b => b[4] && b[2] < b[3]).length;
   const earnedN = BADGES.filter(b => b[2] >= b[3]).length; try { skinUnlock(earnedN, xpLast ? xpLast.lv : 0); } catch(e){}
