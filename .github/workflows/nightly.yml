@@ -37,4 +37,5 @@ jobs:
             git add shop-record.json
             git commit -m "Nightly: shopkeeper record"
           fi
-          git push || true
+          # a push from elsewhere during the run must not lose the new snapshot link
+          git pull --rebase origin main && git push || { sleep 10; git pull --rebase origin main && git push; }
