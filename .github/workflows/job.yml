@@ -1,0 +1,39 @@
+name: Shop job
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: 'audit | gaps | run'
+        required: true
+      arg:
+        description: 'for run: a file in tools/jobs'
+        required: false
+        default: ''
+permissions:
+  contents: write
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run
+        env:
+          SHOPIFY_CLIENT_ID: ${{ secrets.SHOPIFY_CLIENT_ID }}
+          SHOPIFY_CLIENT_SECRET: ${{ secrets.SHOPIFY_CLIENT_SECRET }}
+        run: node tools/job.mjs "${{ inputs.job }}" "${{ inputs.arg }}"
+      - name: Save the report
+        if: always()
+        run: |
+          [ -d out ] && [ -n "$(ls -A out 2>/dev/null)" ] || exit 0
+          mkdir -p /tmp/keep && cp out/* /tmp/keep/
+          git config user.name "mage-nightly"
+          git config user.email "mage-nightly@users.noreply.github.com"
+          if git fetch origin reports 2>/dev/null; then git checkout -q -B reports FETCH_HEAD; else git checkout -q --orphan reports && git rm -rfq . ; fi
+          cp /tmp/keep/* .
+          git add -A
+          git commit -q -m "Report: ${{ inputs.job }} ${{ inputs.arg }}" || true
+          git push origin reports
