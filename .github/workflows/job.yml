@@ -29,11 +29,11 @@ jobs:
         if: always()
         run: |
           [ -d out ] && [ -n "$(ls -A out 2>/dev/null)" ] || exit 0
-          mkdir -p /tmp/keep && cp out/* /tmp/keep/
+          mkdir -p /tmp/keep && cp out/* /tmp/keep/ && rm -rf out
           git config user.name "mage-nightly"
           git config user.email "mage-nightly@users.noreply.github.com"
           if git fetch origin reports 2>/dev/null; then git checkout -q -B reports FETCH_HEAD; else git checkout -q --orphan reports && git rm -rfq . ; fi
-          cp /tmp/keep/* .
+          git rm -rfq --ignore-unmatch out; cp /tmp/keep/* .
           git add -A
           git commit -q -m "Report: ${{ inputs.job }} ${{ inputs.arg }}" || true
           git push origin reports
