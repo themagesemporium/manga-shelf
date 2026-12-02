@@ -22,6 +22,7 @@ export default async ({ out, save, ROOT, fs }) => {
       if (hit.length !== 1){ miss.push([s, pt, hit.length ? 'several' : 'none', L.slice(0, 2).map(m => m.title.english || m.title.romaji)]); return; }
       const m = hit[0]; const tg = (m.tags || []).map(t => t.name); const demo = ['Shounen', 'Shoujo', 'Seinen', 'Josei', 'Kids'].filter(x => tg.includes(x));
       rows.push([s, pt, f, m.id, m.title.english || m.title.romaji, m.format, m.status, m.volumes || 0, demo.join('/'), m.countryOfOrigin, (m.startDate || {}).year || 0]); });
+    if ((i / N) % 40 === 0) save('anilist.json', { at: new Date().toISOString(), partial: i + N < need.length, rows, miss }); /* checkpoint: a timeout no longer loses the run */
     if ((i / N) % 40 === 0) console.log(i, '/', need.length, 'matched', rows.length, 'requests', reqs, Math.round((Date.now() - t0) / 1000) + 's');
     await new Promise(z => setTimeout(z, 2100));
   }
