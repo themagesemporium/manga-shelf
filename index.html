@@ -646,6 +646,14 @@ if (UI2) document.documentElement.classList.add('ui2');
 let shelf = { series:{} };
 const RM_ON = true; const rmOn = () => RM_ON; let rmBase = null;   // removed-books notes: see rmTrack (on for everyone Nov 28 2026; set RM_ON to false to switch it off)
 let BADGES = [];   // {key:{n, v:[numbers], h?, t?}}
+/* Shop monthly challenges (Megan, Dec 18 2026): the same purchase badges the website's My Collection page and cart give, from the shop metafield
+   custom.monthly_challenges, counted from this account's orders in that month (shop time, New York). Add each new month here AND in that metafield. */
+const SHOP_CH = [
+  { m: '2026-10', l: 'October 2026', name: 'Spooky Reader', i: '🎃', t: 'genre', g: 'horror', n: 3, d: 'Get 3 horror books from the shop in October 2026' },
+  { m: '2026-11', l: 'November 2026', name: 'Series Starter', i: '🧭', t: 'vol1', n: 3, d: 'Start 3 new series (any 3 Vol 1s) from the shop in November 2026' },
+  { m: '2026-12', l: 'December 2026', name: 'Holiday Haul', i: '🎁', t: 'books', n: 10, d: 'Get 10 manga or light novels from the shop in December 2026' }
+];
+const shopMonth = d => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit' }).format(new Date(d)).slice(0, 7); } catch(e){ return String(d || '').slice(0, 7); } };
 let docRef = null, mcp = null, mode = 'loading', dbRef = null, myId = null;
 let holds = (() => { try { return JSON.parse(localStorage.getItem('mme-holds')); } catch(e){ return null; } })();
 const about = new Map();   // key -> {at, desc, ra:[{title,handle}]}
@@ -908,6 +916,8 @@ function renderStats(){
     ['🏰 Guild Member', '10 orders with us.', o.n || 0, 10],
     ['💰 Big Spender', '$250 spent with us.', Math.round(o.spent || 0), 250],
     ['🎂 Anniversary', 'One year since your first order with us.', yrs >= 1 ? 1 : 0, 1],
+    /* shop monthly challenges: this month's shows with progress, past months only once earned, future months never */
+    ...(() => { const now = shopMonth(Date.now()), P = o.shc || {}; return SHOP_CH.filter(c => c.m <= now).map(c => [c.i + ' ' + c.name, c.d + '. A shop challenge (log in so the app can see your orders).', Math.min(P[c.m] || 0, c.n), c.n, c.m < now ? 1 : 0]); })(),
     ['📚 Bookworm', 'Collect 50 books. Books you later sell still count.', bkE, 50],
     ['🏛️ Library', 'Collect 250 books. Books you later sell still count.', bkE, 250],
     ['🐉 Dragon Hoard', 'Collect 500 books. Books you later sell still count.', bkE, 500],
@@ -3425,8 +3435,16 @@ function combine(a, b){ const out = JSON.parse(JSON.stringify(a)); const uni = (
   out.other = Object.assign({}, b.other || {}, a.other || {}); out.goal = Object.assign({}, b.goal || {}, a.goal || {}); out.friends = Object.assign({}, b.friends || {}, a.friends || {}); out.wst = Object.assign({}, b.wst || {}, a.wst || {}); out.rec = Object.assign({}, b.rec || {}, a.rec || {}); { const va = a.visit || {}, vb = b.visit || {}; out.visit = (va.n || 0) >= (vb.n || 0) ? (a.visit || null) : b.visit; } out.recBuy = Object.assign({}, b.recBuy || {}, a.recBuy || {});
   try { const R = rmMerge(a.rmv, b.rmv); if (Object.keys(R).length){ if (rmOn()) rmApply(out, R); out.rmv = Object.keys(R).length ? R : null; } } catch(e){}
   return out; }
+function shopChallenges(all){ const out = {}, v1 = {};
+  all.forEach(od => { const ch = SHOP_CH.find(c => c.m === shopMonth(od.processedAt)); if (!ch) return;
+    (od.lineItems.nodes || []).forEach(li => { const pid = li.productId ? li.productId.split('/').pop() : ''; const hit = snapPid.get(pid) || (li.sku && snapBar.get(String(li.sku).replace(/\D/g,''))); if (!hit) return;
+      const q = +li.quantity || 1, e = SNAP.s[hit[0]] || {}, m = e.m || {};
+      if (ch.t === 'books') out[ch.m] = (out[ch.m] || 0) + q;
+      else if (ch.t === 'genre'){ if ([m.gen, m.th, m.a, m.g].join(',').toLowerCase().includes(ch.g)) out[ch.m] = (out[ch.m] || 0) + q; }
+      else if (ch.t === 'vol1' && +hit[1] === 1){ (v1[ch.m] = v1[ch.m] || new Set()).add(hit[0]); out[ch.m] = v1[ch.m].size; } }); });
+  return out; }
 async function acctOrders(force){
-  if (!acct || !acct.at) return; const o = shelf.orders || {}; if (!force && o.checked && Date.now() - o.checked < 6*3600e3) return;
+  if (!acct || !acct.at) return; const o = shelf.orders || {}; if (!force && o.checked && o.shc && Date.now() - o.checked < 6*3600e3) return;
   if (!SNAP) await loadSnap(); if (!SNAP) return;
   const all = []; let after = null;
   for (let pg = 0; pg < 20; pg++){ const d = await acctGql(`query($a:String){customer{orders(first:50,after:$a,sortKey:PROCESSED_AT){pageInfo{hasNextPage endCursor} nodes{id processedAt totalPrice{amount} lineItems(first:100){nodes{name sku productId quantity}}}}}}`, { a: after });
@@ -3439,6 +3457,7 @@ async function acctOrders(force){
     if (et){ S.ed = S.ed || {}; const E = S.ed[et] = S.ed[et] || { v: [] }; if (!E.v.includes(vol)){ E.v.push(vol); E.v.sort((a,b)=>a-b); added++; if (E.want) E.want = E.want.filter(x => x !== vol); } return; } if (!S.v.includes(vol)){ S.v.push(vol); S.v.sort((a,b)=>a-b); added++; if (S.want) S.want = S.want.filter(x => x !== vol); } }); });
   const paid = all.filter(x => +x.totalPrice.amount > 0);
   shelf.orders = { n: paid.length, spent: paid.reduce((a, x) => a + +x.totalPrice.amount, 0), first: all.length ? all.map(x => x.processedAt).sort()[0] : null, upto: all.length ? all.map(x => x.processedAt).sort().pop() : since, checked: Date.now() };
+  try { shelf.orders.shc = shopChallenges(all); } catch(e){ shelf.orders.shc = o.shc || {}; }
   try { const R = shelf.rec || {}, B = Object.assign({}, shelf.recBuy || {}); let nb = 0;
     all.forEach(od => (od.lineItems.nodes || []).forEach(li => { const pid = li.productId ? li.productId.split('/').pop() : ''; if (pid && R[pid] && !B[pid] && Date.parse(od.processedAt) >= R[pid] - 864e5){ B[pid] = Date.parse(od.processedAt); nb++; } }));
     if (nb){ shelf.recBuy = B; if (xpOn()) setTimeout(() => toast(`+${nb * 25} XP for buying ${nb === 1 ? 'a book' : nb + ' books'} we recommended`), 2500); } } catch(e){}
