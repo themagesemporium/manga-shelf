@@ -16,7 +16,7 @@ window._etRun = async (opt = {}) => {
       let type = /3[- ]in[- ]1/i.test(t) ? '3-in-1' : /2[- ]in[- ]1/i.test(t) ? '2-in-1' : /box ?set/i.test(t) ? 'Box Set' : /deluxe|vizbig|big edition|perfect edition|ultimate edition/i.test(t) ? 'Deluxe' : /collector/i.test(t) ? 'Collector' : 'Omnibus';
       let a = null, b = null; const m = t.match(/(?:vol(?:ume)?s?\.?|includes|#)\s*(\d+)\s*(?:-|–|and|&|\+|\*|to)\s*(?:vol(?:ume)?\.?\s*)?(\d+)/i) || t.match(/\b(\d+)\s*(?:-|–|\+|\*)\s*(\d+)\b/);
       if (m && +m[2] > +m[1] && +m[2] - +m[1] < 15){ a = +m[1]; b = +m[2]; }
-      let n = null; const mn = t.match(/(?:omnibus|edition|in-1|in 1|deluxe|collection|box set)\)?[^0-9]{0,12}(?:vol(?:ume)?\.?|#|book|part)\s*(\d+)(?!\s*(?:-|–|and|&|\+|\*)\s*\d)/i); if (mn) n = +mn[1];
+      let n = null; const mn = t.match(/(?:omnibus|edition|in-1|in 1|deluxe|collection|box set)\)?[^0-9]{0,12}(?:vol(?:ume)?\.?|#|book|part)\s*(\d+)(?!\d|\s*(?:-|–|and|&|\+|\*)\s*\d)/i); /* (?!\d: 'Omnibus Vol 10-12' used to back up and read as number 1 (fixed Dec 23 2026) */ if (mn) n = +mn[1];
       const w = t.match(/(?:volume|book)\s+(one|two|three|four|five|six|seven|eight|nine|ten)\b/i); if (!n && w) n = ['one','two','three','four','five','six','seven','eight','nine','ten'].indexOf(w[1].toLowerCase()) + 1;
       if (!n && !a){ const m2 = t.match(/(?:vol(?:ume)?\.?|#)\s*(\d+)\b/i); if (m2) n = +m2[1]; }
       if (!n && a){ const z = b - a + 1; n = b % z === 0 ? b / z : a; }
