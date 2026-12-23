@@ -1627,11 +1627,15 @@ function spineHTML(i){
   let h = ''; for (let v=1; v<=n; v++) h += `<i class="${i.set.has(v)?'o':(stock.has(v)?'s':'')}"></i>`;
   return h;
 }
+/* "noragami omnibus", "the titans bride": every word that matters is in the name, or names an edition of it on this shelf */
+function shelfFind(s, q){ let t = sFold(q); const T = Object.keys(s.ed || {}); let ok = true; const nm = sFold(s.n);
+  SQ_ED.forEach(([rx, L]) => { t = t.replace(rx, m => { if (nm.includes(m)) return m; if (!T.some(x => L.includes(x))) ok = false; return ' '; }); }); if (!ok) return false;
+  const need = sqWords(t).filter(x => !SQ_SMALL.has(x)); return need.length > 0 && need.every(x => nm.includes(x)); }
 function renderList(){
   const q = $('#q').value.trim().toLowerCase();
   const sort = $('#sort').value;
   /* preview: the shelf is what you own. Series you only wishlisted or only read (0 books) live under Finds > Wishlist and Reading; a search still finds them. (Megan, Nov 29 2026) */
-  let keys = Object.keys(shelf.series).filter(k => { if (!q) return !UI2 || ownedSer(k); const s = shelf.series[k]; return s.n.toLowerCase().includes(q) || (s.loc||'').toLowerCase().includes(q) || Object.values(s.lc||{}).some(l => l.toLowerCase().includes(q)) || Object.values(s.ln||{}).some(l => l.w.toLowerCase().includes(q)); });
+  let keys = Object.keys(shelf.series).filter(k => { if (!q) return !UI2 || ownedSer(k); const s = shelf.series[k]; return s.n.toLowerCase().includes(q) || shelfFind(s, q) || (s.loc||'').toLowerCase().includes(q) || Object.values(s.lc||{}).some(l => l.toLowerCase().includes(q)) || Object.values(s.ln||{}).some(l => l.w.toLowerCase().includes(q)); });
   if (shelfFilter === 'recs' && Object.keys(shelf.series).length){ renderRecs(q); return; }
   if (shelfFilter === 'hl'){ renderHL(q); return; }
   const I = Object.fromEntries(keys.map(k => [k, info(k)]));
@@ -2855,7 +2859,7 @@ function renderAdd(pre){
     let tnT; const tnCheck = () => { const n = $('#tn').value.trim(); const h = $('#tnHint'); if (!h) return;
       if (n.length < 3 || !SNAP){ h.hidden = true; return; }
       const ln = /light novel|\bln\b/i.test(n); const q = normName(n.replace(/\bln\b/ig, ''));
-      const known = Object.values(shelf.series).some(s => s.n.toLowerCase() === n.toLowerCase()) || [q, q + '|ln'].some(x => snapNorm.has(x) || (SNAP.al && SNAP.al[x])) || !!SNAP.s[snapKey(n, ln)];
+      const known = Object.values(shelf.series).some(s => s.n.toLowerCase() === n.toLowerCase()) || [q, q + '|ln'].some(x => snapNorm.has(x) || (SNAP.al && SNAP.al[x])) || !!SNAP.s[snapKey(n, ln)] || (p => !!p && [normName(p.base), normName(p.base) + '|ln'].some(x => snapNorm.has(x) || (SNAP.al && SNAP.al[x])))(edParseName(n));
       h.hidden = known; };
     $('#tn').addEventListener('input', () => { clearTimeout(tnT); tnT = setTimeout(tnCheck, 500); }); $('#tn').addEventListener('change', tnCheck);
     $('#tnScan').onclick = e => { e.preventDefault(); const t = document.querySelector('[data-at="scan"]'); if (t) t.click(); };
@@ -2893,14 +2897,17 @@ $('#sheetBody').addEventListener('change', e => {
 $('#sheetBody').addEventListener('click', e => { const t = e.target.closest('[data-at]'); if (!t) return; addTab = t.dataset.at; document.querySelectorAll('[data-at]').forEach(x => x.setAttribute('aria-selected', x===t)); renderAdd(); });
 
 function prodRow(p, i){
+  if (p.ed){ const S = shelf.series[edShelfKey(p.sk)]; const E = (S && S.ed && S.ed[p.ed]) || {};   /* an omnibus / deluxe / box set row from the store search */
+    return `<div class="prod"><button class="prodopen" data-openp="${i}" aria-label="Open ${esc(p.title)}: mark read, wishlist and more"><img src="${esc(p.img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><div class="t">${esc(p.title)}<small>${p.inv>0 ? `In stock · $${(p.price||0).toFixed(2)}` : 'Out of stock'} · <u>Read, wishlist, more ›</u></small></div></button>${(E.v || []).includes(p.vol) ? '<span class="chip good">On shelf</span>' : `<button class="btn sm" data-addp="${i}">Add</button>`}</div>`; }
   const key = (p.ser ? handleize(p.ser) : handleize(p.title)) + (p.type === 'Light Novel' ? '-ln' : '');
   const owned = shelf.series[key] && shelf.series[key].v.includes(p.vol);
   return `<div class="prod"><button class="prodopen" data-openp="${i}" aria-label="Open ${esc(p.title)}: mark read, review, wishlist and more"><img src="${esc(p.img)}" alt="" onerror="this.style.visibility='hidden'"><div class="t">${esc(p.title)}<small>${p.inv>0 ? `In stock · $${(p.price||0).toFixed(2)}` : 'Out of stock'} · <u>Read, review, more ›</u></small></div></button>${owned ? '<span class="chip good">On shelf</span>' : `<button class="btn sm" data-addp="${i}">Add</button>`}</div>`;
 }
 let found = [];
 function prodKey(p){ const ln = p.type === 'Light Novel'; const sname = p.ser || p.title.replace(/\s+Vol(ume)?\.?\s*\d+.*$/i,''); const k = handleize(sname) + (ln ? '-ln' : ''); return [shelfKeyFor ? (shelfKeyFor(k) || k) : k, sname + (ln && !/light novel/i.test(sname) ? ' (Light Novel)' : ''), p.vol != null ? Math.round(p.vol) : 1]; }
-function wireAdds(el){ el.onclick = e => { const o = e.target.closest('[data-openp]'); if (o){ const [k, nm, v] = prodKey(found[+o.dataset.openp]); openVolPage(k, nm, v); return; } const t = e.target.closest('[data-addp]'); if (!t) return; addProduct(found[+t.dataset.addp]); t.outerHTML = '<span class="chip good">Added</span>'; }; }
+function wireAdds(el){ el.onclick = e => { const o = e.target.closest('[data-openp]'); if (o){ const P = found[+o.dataset.openp]; if (P.ed){ openEdPage(P); return; } const [k, nm, v] = prodKey(P); openVolPage(k, nm, v); return; } const t = e.target.closest('[data-addp]'); if (!t) return; addProduct(found[+t.dataset.addp]); t.outerHTML = '<span class="chip good">Added</span>'; }; }
 function addProduct(p){
+  if (p.ed){ const k = edShelfKey(p.sk), nm = edNameFor(k, p.ser, p.type === 'Light Novel'); toast(`Added ${nm} ${p.ed} ${p.vol}`, edAdd(k, nm, p.ed, [p.vol])); return; }
   const ln = p.type === 'Light Novel';
   const sname = p.ser || p.title.replace(/\s+Vol(ume)?\.?\s*\d+.*$/i,'');
   const key = handleize(sname) + (ln ? '-ln' : '');
@@ -2969,13 +2976,47 @@ async function lookupIsbn(code){
     wireAdds(out);
   } catch(e){ out.innerHTML = `<p class="note">${esc(errText(e))}</p>`; }
 }
+/* Store search (Dec 23 2026, from Rhenda's note): it used to look at single volumes only and needed every typed word to be in the series name, so
+   "Noragami Omnibus" (an edition of Noragami Stray God) and "The Titans Bride" found nothing. Now omnibus / 2-in-1 / 3-in-1 / deluxe / collector's / box set
+   listings show too, an edition word can go before or after the name, small words, apostrophes and accents don't matter, the shop's other names for a series
+   count, a number brings that volume to the top, and the closest names come first. */
+const sFold = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[’'‘`]/g, '');
+const SQ_ED = [[/\b3\s*-?\s*in\s*-?\s*1s?\b/g, ['3-in-1','Omnibus']], [/\b2\s*-?\s*in\s*-?\s*1s?\b/g, ['2-in-1','Omnibus']], [/\bbox\s*-?\s*sets?\b/g, ['Box Set']],
+  [/\bomni(?:bus(?:es)?)?\b/g, ['Omnibus','2-in-1','3-in-1']], [/\b(?:deluxe|vizbig|perfect|ultimate|eternal|hardcovers?)\b/g, ['Deluxe']], [/\bcollectors?\b/g, ['Collector']], [/\b(?:limited|special|exclusive|anniversary)\b/g, ['Variant']]];
+const SQ_SMALL = new Set(['the','a','an','of','and','to','in','vol','vols','volume','volumes','manga','edition','editions','book','books','series','light','novel','novels','ln','version','english']);
+const sqMemo = new WeakMap(); const sqName = e => { let m = sqMemo.get(e); if (!m){ const nm = sFold(e.n); m = { nm, sq: nm.replace(/[^a-z0-9]+/g, ''), ws: sqWords(nm), nn: normName(e.n) }; sqMemo.set(e, m); } return m; };
+const sqWords = t => t.split(/[^a-z0-9]+/).filter(Boolean);
+/* one reading of the words: which series fit (every word that matters is in the name), closest names first */
+function sqSeries(words, full){ const nums = words.filter(w => /^\d+$/.test(w)); const must = words.filter(w => !SQ_SMALL.has(w) && !/^\d+$/.test(w)); const need = must.length || nums.length ? must : words; if (!words.length) return [];
+  const nq = normName(full); const alias = new Map(); if (nq.length >= 4) Object.entries(SNAP.al || {}).forEach(([a, k]) => { const b = a.split('|')[0]; if (b === nq) alias.set(k, 1); else if (nq.length >= 5 && b.startsWith(nq) && !alias.has(k)) alias.set(k, 4); });
+  const wantLN = /\bln\b|\blight novel/.test(words.join(' ')); const out = [];
+  Object.entries(SNAP.s).forEach(([k, e]) => { const { nm, sq, ws, nn } = sqName(e); const numIn = nums.every(w => ws.includes(w)); let r = 9;
+    if (nn === nq) r = 0; else if (need.length ? need.every(w => nm.includes(w) || (w.length >= 4 && sq.includes(w))) : nums.every(w => nm.includes(w))) r = nn.startsWith(nq) ? 2 : need.every(w => ws.some(x => x.startsWith(w))) ? 3 : 5;
+    if (r > 0 && alias.has(k)) r = Math.min(r, alias.get(k)); if (r === 9) return;
+    out.push({ k, e, r: r + (numIn ? 0 : .5) + (wantLN && !e.ln ? .3 : 0) + (r > 1 ? .01 * words.filter(w => !nm.includes(w)).length : 0), nums: nums.filter(w => !ws.includes(w)).map(Number) }); });
+  return out.sort((a, b) => a.r - b.r || a.e.n.length - b.e.n.length || a.e.n.localeCompare(b.e.n)); }
+function edShelfKey(sk){ if (shelf.series[sk]) return sk; return Object.keys(shelf.series).find(k => { if (langOf(k)) return false; const h = snapEntry(k); return h && h[0] === sk; }) || sk; }
+function snapEdItems(k, e, types){ return ED_TYPES.filter(t => e.x && e.x[t] && (!types || types.includes(t))).flatMap(t => e.x[t].map(x => { const c = String(x[7] || '');
+    return { ed: t, sk: k, vol: x[0], price: x[1], inv: x[2], handle: x[3], img: snapImg(x[4]), ser: e.n, type: e.ln ? 'Light Novel' : 'Manga', c, title: `${e.n}${e.ln ? ' Light Novel' : ''} ${t} ${x[0]}${c ? ` (Vol ${c})` : ''}` }; })); }
+function openEdPage(p){ try { stopCam(); } catch(e){} const k = edShelfKey(p.sk); if (!shelf.series[k]) shelf.series[k] = { n: edNameFor(k, p.ser, p.type === 'Light Novel'), v: [], t: Date.now(), tmp: 1 }; openSeries(k); }
+function snapSearch(q){ const raw = sFold(q); let rest = raw, types = null;
+  SQ_ED.forEach(([rx, T]) => { const t = rest.replace(rx, ' '); if (t !== rest){ rest = t; types = [...new Set((types || []).concat(T))]; } });
+  const plain = sqSeries(sqWords(raw), q); let hits = plain, note = '', eds = null;
+  if (types){ const byName = sqSeries(sqWords(rest), rest.trim()); const withEd = byName.filter(h => types.some(t => h.e.x && h.e.x[t])); const known = new Set(plain.map(h => h.k));
+    if (withEd.length){ eds = types; const isName = plain.length && plain[0].r < 1; /* "Perfect World" is a series, not an edition of World */
+      const ed = withEd.filter(h => !(isName && h.k === plain[0].k)), ks = new Set(ed.map(h => h.k)); hits = (isName ? [plain[0]] : []).concat(ed, plain.filter((h, i) => h.r < 3.5 && !ks.has(h.k) && !(isName && i === 0))); }
+    else if (!known.size && byName.length){ hits = byName; note = 'The shop hasn’t listed that edition yet, so these are the ones it has. To add yours, use “Type it”.'; } }
+  let items = [];
+  hits.slice(0, 8).forEach((h, i) => { const only = eds && h.e.x && eds.some(t => h.e.x[t]); let L = only ? snapEdItems(h.k, h.e, eds) : snapItems(h.e).map(p => Object.assign(p, { type: h.e.ln ? 'Light Novel' : 'Manga' })).concat(snapEdItems(h.k, h.e));
+    if (h.nums.length){ const holds = p => { const m = p.c && p.c.match(/(\d+)\D+(\d+)/); return m && h.nums.some(n => n >= +m[1] && n <= +m[2]); }; const top = L.filter(p => h.nums.includes(p.vol)).concat(L.filter(p => !h.nums.includes(p.vol) && holds(p))); L = top.concat(L.filter(p => !top.includes(p))); }
+    else if (i === 0 && !only && !note){ const n = L.filter(p => p.ed).length; if (n && L.length - n > 5) note = `${n} omnibus or special edition${n === 1 ? ' is' : 's are'} listed after the single volumes.`; }
+    if (i === 0 || items.length + L.length <= 160) items = items.concat(L); });
+  return { items, note }; }
 async function searchStore(){
   const out = $('#sout'); const q = $('#sq').value.trim(); if (!q) return;
   if (!mcp){ await loadSnap(); if (!SNAP){ out.innerHTML = `<p class="note">The store list isn’t available yet. Use “Type it”.</p>`; return; }
-    const ws = q.toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 2);
-    const hits = Object.values(SNAP.s).filter(e => ws.every(w => e.n.toLowerCase().includes(w))).slice(0, 8);
-    found = hits.flatMap(e => snapItems(e).map(p => Object.assign(p, { type: e.ln ? 'Light Novel' : 'Manga' }))).slice(0, 60);
-    out.innerHTML = found.length ? found.map(prodRow).join('') : `<p class="note">Nothing found for “${esc(q)}”. Try fewer words, or use “Type it”.</p>`; wireAdds(out); return; }
+    const R = snapSearch(q); found = R.items;
+    out.innerHTML = found.length ? (R.note ? `<p class="sub">${R.note}</p>` : '') + found.map(prodRow).join('') : `<p class="note">Nothing found for “${esc(q)}”. Try fewer words, or use “Type it”.</p>`; wireAdds(out); return; }
   out.innerHTML = `<p class="sub"><span class="spin"></span>&nbsp; Searching…</p>`;
   const words = q.split(/[^A-Za-z0-9]+/).filter(w => w.length >= 2).slice(0,3);
   try {
