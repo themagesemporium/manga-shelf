@@ -5,10 +5,10 @@
    as soon as a second copy is in stock, or once the photographed copy is spoken for. When its order has shipped, the notes are cleared. */
 import { pathToFileURL } from 'node:url';
 const GENERIC = '<p>Condition: ex-library copy. It may have library stickers, stamps, labels or a laminated cover; otherwise a good, readable used copy.</p>';
-export async function run(api, log = console.log){
+export async function run(api, log = console.log, zero = {}){ const zeroNow = {};
   const errs = r => (r.errors ? [JSON.stringify(r.errors).slice(0, 200)] : []).concat(Object.values(r.data || {}).flatMap(x => (x && x.userErrors || []).map(e => e.message)));
   const say = []; const P = []; let after = null;
-  do { const r = await api('query($a:String){products(first:50,after:$a,query:"tag:exact-copy"){pageInfo{hasNextPage endCursor} nodes{id title totalInventory descriptionHtml variants(first:1){nodes{inventoryItem{inventoryLevel(locationId:"gid://shopify/Location/24217416"){updatedAt}}}} since:metafield(namespace:"custom",key:"exact_since"){value} ord:metafield(namespace:"custom",key:"exact_order"){value} media(first:20){nodes{id alt}}}}}', { a: after });
+  do { const r = await api('query($a:String){products(first:50,after:$a,query:"tag:exact-copy"){pageInfo{hasNextPage endCursor} nodes{id title totalInventory descriptionHtml since:metafield(namespace:"custom",key:"exact_since"){value} ord:metafield(namespace:"custom",key:"exact_order"){value} media(first:20){nodes{id alt}}}}}', { a: after });
     if (!r.data) throw new Error('products: ' + errs(r).join()); P.push(...r.data.products.nodes); after = r.data.products.pageInfo.hasNextPage ? r.data.products.pageInfo.endCursor : null; } while (after);
   const mut = async (name, q, v) => { const e = errs(await api(q, v)); if (e.length) throw new Error(name + ': ' + e.join('; ')); };
   const demote = async p => { const m = p.media.nodes.filter(x => /exact copy/i.test(x.alt || '')); if (m.length) await mut('photos', 'mutation($f:[FileUpdateInput!]!){fileUpdate(files:$f){userErrors{message}}}', { f: m.map(x => ({ id: x.id, alt: x.alt.replace(/exact copy/ig, 'example copy') })) });
@@ -28,9 +28,9 @@ export async function run(api, log = console.log){
     const o = r.data.orders.nodes.filter(x => !x.cancelledAt && Date.parse(x.createdAt) >= Date.parse(p.since.value) && x.lineItems.nodes.some(l => l.product && l.product.id === p.id && l.currentQuantity > 0)).sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))[0];
     if (o){ await mut('claim', 'mutation($m:[MetafieldsSetInput!]!){metafieldsSet(metafields:$m){userErrors{message}}}', { m: [{ ownerId: p.id, namespace: 'custom', key: 'exact_order', type: 'single_line_text_field', value: o.name }] }); await demote(p); say.push(`${p.title}: photographed copy goes to ${o.name}`); }
     else if (p.totalInventory > 1){ if (await demote(p)) say.push(`${p.title}: ${p.totalInventory} in stock now, "copy you'll receive" wording removed`); }
-    else if (p.totalInventory <= 0){ await demote(p); const lv = ((p.variants.nodes[0] || {}).inventoryItem || {}).inventoryLevel; if (lv && Date.now() - Date.parse(lv.updatedAt) < 2 * 36e5) continue; /* a new order can take a moment to show in search: wait 2 hours before calling it gone */ await finish(p); say.push(`${p.title}: out of stock with no order (con or mystery box), notes cleared`); }
+    else if (p.totalInventory <= 0){ await demote(p); const t0 = zero[p.id] || Date.now(); if (Date.now() - t0 < 2 * 36e5){ zeroNow[p.id] = t0; continue; } /* a new order can take a moment to show in search: wait 2 hours before calling it gone */ await finish(p); say.push(`${p.title}: out of stock with no order (con or mystery box), notes cleared`); }
   } catch (e){ say.push(`FAILED ${p.title}: ${String(e.message || e).slice(0, 200)}`); } }
-  log(`${P.length} exact-copy listings checked`); say.forEach(s => log(s)); return { n: P.length, say };
+  log(`${P.length} exact-copy listings checked`); say.forEach(s => log(s)); return { n: P.length, say, zero: zeroNow };
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href){
   const SHOP = 'the-mages-emporium.myshopify.com', VER = '2026-10';
@@ -38,7 +38,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href){
   if (!tj.access_token){ console.log('Could not get a store token'); process.exit(1); }
   const api = async (query, variables) => { for (let i = 0; i < 6; i++){ const r = await fetch(`https://${SHOP}/admin/api/${VER}/graphql.json`, { method: 'POST', headers: { 'content-type': 'application/json', 'X-Shopify-Access-Token': tj.access_token }, body: JSON.stringify({ query, variables }) });
       if (r.status === 429 || r.status >= 500){ await new Promise(z => setTimeout(z, 2000 * (i + 1))); continue; } const j = await r.json(); if (j.errors && JSON.stringify(j.errors).includes('THROTTLED')){ await new Promise(z => setTimeout(z, 3000 * (i + 1))); continue; } return j; } throw new Error('Shopify API kept throttling'); };
-  const res = await run(api); const m0 = await api('{shop{id} currentAppInstallation{accessScopes{handle}}}'); const shop = m0.data.shop.id; const have = m0.data.currentAppInstallation.accessScopes.map(x => x.handle); res.missing = ['write_products', 'write_files', 'read_orders', 'read_inventory'].filter(x => !have.includes(x)); res.allOrders = have.includes('read_all_orders');
+  const m0 = await api('{shop{id lg:metafield(namespace:"claude_tmp",key:"exact_log"){value}} currentAppInstallation{accessScopes{handle}}}'); let zero = {}; try { zero = JSON.parse(m0.data.shop.lg.value).zero || {}; } catch (e){}
+  const res = await run(api, console.log, zero); const shop = m0.data.shop.id; const have = m0.data.currentAppInstallation.accessScopes.map(x => x.handle); res.missing = ['write_products', 'write_files', 'read_orders'].filter(x => !have.includes(x)); res.allOrders = have.includes('read_all_orders');
   await api('mutation($m:[MetafieldsSetInput!]!){metafieldsSet(metafields:$m){userErrors{message}}}', { m: [{ ownerId: shop, namespace: 'claude_tmp', key: 'exact_log', type: 'json', value: JSON.stringify({ at: new Date().toISOString(), ...res }) }] });
   if (res.say.some(s => s.startsWith('FAILED'))) process.exit(1);
 }
