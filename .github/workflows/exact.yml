@@ -1,0 +1,26 @@
+name: Exact-copy photos
+# Keeps "This is the copy you'll receive" honest and tells the Packing Desk which order gets the photographed copy.
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  push:
+    branches: [main]
+    paths: ['tools/exact-copies.mjs', '.github/workflows/exact.yml']
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency: exact-copies
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check photographed copies
+        env:
+          SHOPIFY_CLIENT_ID: ${{ secrets.SHOPIFY_CLIENT_ID }}
+          SHOPIFY_CLIENT_SECRET: ${{ secrets.SHOPIFY_CLIENT_SECRET }}
+        run: node tools/exact-copies.mjs
