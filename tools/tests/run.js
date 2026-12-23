@@ -11,14 +11,15 @@ const ROOT=path.join(__dirname,'..','..')+path.sep;
 const HTML=fs.readFileSync(ROOT+'index.html','utf8');
 // 1. the app script parses
 { const a=HTML.indexOf('<script>\n(() => {'); assert(a>0,'app script not found'); const b=HTML.indexOf('>',a)+1, e=HTML.indexOf('</script>',b); new Function(HTML.slice(b,e)); }
-function grab(starts){ const L=HTML.split('\n'); return starts.map(st=>{ const idx=L.map((l,i)=>l.startsWith(st)?i:-1).filter(i=>i>=0); assert(idx.length===1,'expected exactly one line starting with: '+st+' (found '+idx.length+')'); let j=idx[0]+1; while(j<L.length&&(L[j].startsWith('  ')||L[j].startsWith('\t'))) j++; return L.slice(idx[0],j).join('\n'); }).join('\n'); }
-const SRC=grab(['let DG = true;','const mfq = ','const dgErr = ','const PARTS = 8','async function acctPull(','function shelfBody(','async function acctPush(','function shelfCount(','function applyBody(','function rmSnap(','function rmTrack(','function rmMerge(','function rmApply(','function keepBoth(','function combine(a, b)']);
+function grab(starts){ const L=HTML.split('\n'); return starts.map(st=>{ const idx=L.map((l,i)=>l.startsWith(st)?i:-1).filter(i=>i>=0); assert(idx.length===1,'expected exactly one line starting with: '+st+' (found '+idx.length+')'); let j=idx[0]+1; while(j<L.length&&(L[j].startsWith('  ')||L[j].startsWith('\t'))) j++; if(L[j]==='}') j++; return L.slice(idx[0],j).join('\n'); }).join('\n'); }
+const SRC=grab(['let DG = true;','const mfq = ','const dgErr = ','const PARTS = 8','async function acctPull(','function shelfBody(','async function acctPush(','function shelfCount(','function applyBody(','function rmSnap(','function rmTrack(','function rmMerge(','function rmApply(','function keepBoth(','function combine(a, b)','function setVols(','function removeSeries(','function goneFix(','function goneMine(','function edCount(','function edAdd(','function keepReviews(','function restoreReviews(']);
 // ---- stand-ins for the rest of the app
 const store={}; const ls={get:k=>k in store?JSON.parse(store[k]):null,set:(k,v)=>{store[k]=JSON.stringify(v)}};
 let shelf={series:{}}, rmBase=null, acct=null, shopMsgs,boxes,holds,storeWish=null,SNAP=null,current=null,acctChg=0,acctT=null, RMFLAG=null;
 const rmOn=()=>!!RMFLAG;   // the tests switch the removal notes on and off themselves
 const gzB64=async s=>zlib.gzipSync(Buffer.from(s)).toString('base64'), unGzB64=async b=>zlib.gunzipSync(Buffer.from(b,'base64')).toString();
-const inboxData=()=>({}),siteMirror=()=>[],livePush=()=>{},wishPush=async()=>{},track=()=>{},renderAll=()=>{},renderFinds=()=>{},renderSeries=()=>{},msgUI=()=>{},staffDevice=()=>{},langMigrate=()=>{},edMigrate=()=>{},acctSave=()=>{};
+const inboxData=()=>({}),siteMirror=()=>[],livePush=()=>{},wishPush=async()=>{},track=()=>{},renderAll=()=>{},renderFinds=()=>{},renderSeries=()=>{},msgUI=()=>{},staffDevice=()=>{},langMigrate=()=>{},edMigrate=()=>{},acctSave=()=>{},feedNote=()=>{};
+const save=()=>{goneFix();rmTrack();};   // the parts of the real save() that change the shelf
 let acctGql;
 eval(SRC.replace(/^let DG/m,'var DG').replace(/^const (mfq|dgErr|PARTS)/gm,'var $1')+'\n'+fs.readFileSync(__dirname+'/combine-v1.js','utf8').replace('function combineV1(','function combineOld(')+`
 ;globalThis.T={getDG:()=>DG,setDG:v=>{DG=v}};`);
@@ -66,6 +67,26 @@ RMFLAG=1;
   acct={cid:'c1'}; const m=combine(shelfBody(),{series:{naruto:{n:'Naruto',v:[1,2,3],t:1}}}); assert.deepStrictEqual(m.series.naruto.v,[1,2,3]); ok(m.series.bleach,'account books untouched after login merge'); }
 // 4c. notes that belong to another account never leave the device
 { acct={cid:'c2'}; shelf={series:{a:{n:'A',v:[1],t:1}},rmv:{a:{v:{2:99}}},rmo:'c1'}; ok(shelfBody().rmv===null,'foreign notes not sent'); shelf.rmo='c2'; ok(shelfBody().rmv.a.v[2]===99,'own notes sent'); acct={cid:'c1'}; }
+// 4d. "Remove series" takes omnibus and special editions too, stays removed after a combine, and Undo brings it all back
+{ RMFLAG=1; acct={cid:'c1'}; store['mme-gk']='null'; const full={n:'Nora',v:[1,2],want:[5],r:[1],st:5,rv:'good',vr:{1:{t:'x'}},ed:{omnibus:{v:[1,2],want:[3]},deluxe:{v:[1]}},t:1000};
+  const start=()=>{ shelf={series:{nora:J(full),solo:{n:'Solo',v:[1],t:1}}}; rmBase=rmSnap(); };
+  const same=(s,m)=>{ const x=J(s); delete x.t; const y=J(full); delete y.t; assert.deepStrictEqual(x,y,m); pass++; };
+  start(); const cloud=J(shelfBody()); let undo=removeSeries('nora'); ok(!shelf.series.nora&&shelf.series.solo,'gone from the shelf, others untouched'); ok(shelf.other.nora.rv==='good'&&shelf.other.nora.r[0]===1,'review and reads kept as before');
+  ok(!combine(shelfBody(),J(cloud)).series.nora,'stays removed after a combine'); ok(!combine(J(cloud),shelfBody()).series.nora,'from the other device too');
+  const pushed=J(shelfBody()); undo(); same(shelf.series.nora,'undo restores everything'); ok(!shelf.gone.nora&&!(shelf.other||{}).nora,'undo clears the stamp'); same(combine(shelfBody(),pushed).series.nora,'undo wins over the saved removal'); same(combine(J(pushed),shelfBody()).series.nora,'either way round');
+  // added back later: an edition, or a single volume, survives a combine and only holds what was added
+  start(); removeSeries('nora'); const p2=J(shelfBody()); edAdd('nora','Nora','omnibus',[4]); let m=combine(shelfBody(),p2); assert.deepStrictEqual(m.series.nora.ed.omnibus.v,[4]); m=combine(shelfBody(),J(cloud)); assert.deepStrictEqual(m.series.nora.ed,{omnibus:{v:[4]}}); pass++;
+  start(); shelf.series.nora.t=Date.now()+9e6; removeSeries('nora'); setVols('nora',[7],'Nora'); m=combine(shelfBody(),J(cloud)); ok(m.series.nora&&m.series.nora.v.includes(7)&&!m.series.nora.ed&&!m.series.nora.v.includes(1),'re-add works even with a clock that ran ahead');
+  // omnibus only, and wishlisted edition only
+  for(const ed of [{omnibus:{v:[1]}},{omnibus:{v:[],want:[2]}}]){ shelf={series:{o:{n:'O',v:[],ed,t:5}}}; rmBase=rmSnap(); const c0=J(shelfBody()); const u=removeSeries('o'); ok(!shelf.series.o&&!combine(shelfBody(),c0).series.o,'edition-only series removed'); u(); assert.deepStrictEqual(shelf.series.o.ed,ed); pass++; }
+  // un-ticking the last single volume still keeps a series that has editions
+  start(); setVols('nora',[],'Nora'); ok(shelf.series.nora&&shelf.series.nora.ed.omnibus.v.length===2,'editions kept when single volumes are un-ticked');
+  // logged out: no stamp, so logging in and combining gives the account's books back; a stamp from another account is dropped at login
+  acct=null; start(); removeSeries('nora'); ok(!shelf.series.nora&&!shelf.gone,'no stamp logged out'); acct={cid:'c1'}; ok(combine(shelfBody(),J(cloud)).series.nora.ed.omnibus.v.length===2,'account books untouched after login');
+  start(); removeSeries('nora'); acct={cid:'c2'}; goneMine(); ok(!shelf.gone.nora,'other account\'s stamp dropped'); acct={cid:'c1'};
+  start(); removeSeries('nora'); goneMine(); ok(shelf.gone.nora,'own stamp kept');
+  // no editions: exactly what the button did before
+  const plain=J(full); delete plain.ed; const run=f=>{ shelf={series:{p:J(plain)}}; rmBase=rmSnap(); const u=f(); const a=J(shelf); u(); return [a,J(shelf)]; }; const strip=x=>JSON.parse(JSON.stringify(x,(k,v)=>k==='t'&&typeof v==='number'||k==='rm'||k==='gone'?undefined:v).replace(/:1[0-9]{9}\b/g,':0')); assert.deepStrictEqual(strip(run(()=>removeSeries('p'))),strip(run(()=>setVols('p',[],'P')))); pass++; }
 // 5. save flow against a fake Shopify
 RMFLAG=null;
 const enc=async o=>{const b=await gzB64(JSON.stringify(o));return JSON.stringify(b)};

@@ -2242,7 +2242,7 @@ function xpPing(){ clearTimeout(xpT); xpT = setTimeout(() => { if (!SNAP) return
 const stubEmpty = s => !(s.v || []).length && !(s.want || []).length && !(s.r || []).length && !Object.keys(s.vr || {}).length && !s.st && !s.rv && !s.ed && !Object.keys(s.cn || {}).length && !Object.keys(s.ln || {}).length && !(s.sell || []).length;
 function dropStubs(keep){ Object.keys(shelf.series).forEach(k => { const s = shelf.series[k]; if (!s || !s.tmp || k === keep) return; if (stubEmpty(s)) delete shelf.series[k]; else delete s.tmp; }); }
 function openVolPage(key, name, vol){ try { stopCam(); } catch(e){} if (!shelf.series[key]) shelf.series[key] = { n: name, v: [], t: Date.now(), tmp: 1 }; openSeries(key); detV = vol; renderSeries(key); }
-function save(){ xpPing(); dropStubs(current); try { rmTrack(); } catch(e){}
+function save(){ xpPing(); dropStubs(current); try { goneFix(); rmTrack(); } catch(e){}
   try { renderAll(); if (current) renderSeries(current); } catch(e){ console.error(e); }
   if (mode === 'local'){ ls.set('mme-shelf', shelf); acctQueue(); return; }
   if (!docRef) return;
@@ -2274,6 +2274,23 @@ function setVols(key, vols, name, extra){
   save();
   return () => { if (prev){ shelf.series[key] = prev; if (shelf.other && shelf.other[key] && shelf.other[key].rm) delete shelf.other[key]; } else delete shelf.series[key]; save(); };
 }
+
+/* "Remove series" takes the whole series off, omnibus and special editions included (Megan, Dec 23 2026: setVols(key, []) keeps a series that still holds editions, so the button did nothing for those).
+   The per-volume removal notes (rmv) don't cover editions, so while logged in the series also gets a shelf.gone stamp; without it an edition would come back when two copies are combined.
+   mme-gk (this device only) remembers whose account a stamp belongs to; acctSync drops the ones made on somebody else's account. Logged out: no stamp, so tidying a logged-out shelf never takes books off an account. */
+function removeSeries(key){
+  const cp = x => x == null ? null : JSON.parse(JSON.stringify(x)); const prev = cp(shelf.series[key]); if (!prev) return () => {};
+  const oldOther = cp((shelf.other || {})[key]), oldGone = (shelf.gone || {})[key], at = Math.max(Date.now(), prev.t || 0);
+  keepReviews(key, prev); delete shelf.series[key];
+  if (acct && acct.cid && Object.keys(prev.ed || {}).length){ shelf.gone = Object.assign({}, shelf.gone, { [key]: at }); ls.set('mme-gk', Object.assign({}, ls.get('mme-gk'), { [key]: acct.cid })); }
+  save();
+  return () => { shelf.series[key] = Object.assign({}, prev, { t: Math.max(Date.now(), at + 1) });
+    if (oldOther) (shelf.other = shelf.other || {})[key] = oldOther; else if (shelf.other) delete shelf.other[key];
+    if (shelf.gone){ if (oldGone) shelf.gone[key] = oldGone; else delete shelf.gone[key]; } save(); };
+}
+/* a series that is on the shelf again after a gone stamp was added back on purpose: keep it newer than the stamp so a combine doesn't drop it */
+function goneFix(){ const G = shelf.gone; if (G) Object.keys(G).forEach(k => { const s = shelf.series[k]; if (s && (s.t || 0) <= G[k]) s.t = G[k] + 1; }); }
+function goneMine(){ const M = ls.get('mme-gk'); if (!M || !acct || !acct.cid) return; Object.keys(M).forEach(k => { if (M[k] !== acct.cid){ if (shelf.gone) delete shelf.gone[k]; delete M[k]; } }); ls.set('mme-gk', M); }
 
 /* ---------- store lookups (Shopify, live) ---------- */
 /* ---------- shop snapshot: lets people without the Shopify connection see the store ---------- */
@@ -2790,10 +2807,10 @@ function sheetClick(e){
     if (!shelf.series[key]) closeSheet();
   } else if (t.hasAttribute('data-refresh')) loadLive(key, true);
   else if (t.hasAttribute('data-remove')){ const box = document.createElement('div'); box.className = 'st-sec'; box.style.cssText = 'margin-top:14px;border:2px solid #c0392b;box-shadow:none';
-    box.innerHTML = `<h3 style="margin:0 0 6px;color:#c0392b">Remove ${esc(s.n)}?</h3><p style="margin:0 0 10px">Are you sure you want to remove this series? It deletes all ${s.v.length} ${s.v.length===1?'volume':'volumes'} and every read mark, note, loan, rating and review for the books in this series.</p><div class="row2" style="margin:0"><button class="btn sm" data-remove-yes style="background:#c0392b;border-color:#c0392b;color:#fff">Yes, remove it</button><button class="btn ghost sm" data-remove-no>Keep it</button></div>`;
+    box.innerHTML = `<h3 style="margin:0 0 6px;color:#c0392b">Remove ${esc(s.n)}?</h3><p style="margin:0 0 10px">Are you sure you want to remove this series? It deletes ${edCount(s) ? `all ${s.v.length + edCount(s)} ${s.v.length + edCount(s) === 1 ? 'book' : 'books'} (omnibus and special editions too)` : `all ${s.v.length} ${s.v.length===1?'volume':'volumes'}`} and every read mark, note, loan, rating and review for the books in this series.</p><div class="row2" style="margin:0"><button class="btn sm" data-remove-yes style="background:#c0392b;border-color:#c0392b;color:#fff">Yes, remove it</button><button class="btn ghost sm" data-remove-no>Keep it</button></div>`;
     const old = $('#sheetBody .rmconfirm'); if (old) old.remove(); box.classList.add('rmconfirm'); t.closest('.row2').after(box); box.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
   else if (t.hasAttribute('data-remove-no')){ const b = t.closest('.rmconfirm'); if (b) b.remove(); }
-  else if (t.hasAttribute('data-remove-yes')){ const nm = s.n; const undo = setVols(key, [], nm); closeSheet(); toast(`Removed ${nm}`, undo); }
+  else if (t.hasAttribute('data-remove-yes')){ const nm = s.n; const undo = removeSeries(key); closeSheet(); toast(`Removed ${nm}`, undo); }
   else if (t.hasAttribute('data-more')){ openAdd('type', { name: s.n, key }); }
   else if (t.hasAttribute('data-detclose')){ detV = null; renderSeries(key); }
   else if (t.hasAttribute('data-pvnodate')){ const d = $('#pvDate'); if (d) d.value = ''; }
@@ -3611,7 +3628,7 @@ function inboxData(){ const S = shelf.series || {};
     Object.entries(shelf.other || {}).filter(([k, o]) => k.startsWith('x_') && o && o.n).forEach(([k, o]) => un.length < 100 && un.push([o.n, 0, 0, 'read'])); }
   return { at: Date.now(), n: Object.keys(S).length, fb: (shelf.fb || []).slice(-20), seen: shelf.msgSeen || null, notes, un, er: ERRS.length ? ERRS.map(e => ({ m: e.m, s: e.s, at: e.at, n: e.n, v: e.v, ua: e.ua })) : null }; }
 async function acctSync(){ if (!acct || !acct.at || acctBusy) return; acctBusy = true; $('#sync').textContent = 'Syncing with your account…';
-  try { const cloud = await acctPull(); try { if (shelf.rmv && shelf.rmo !== acct.cid){ delete shelf.rmv; delete shelf.rmo; } } catch(e){} const local = shelfBody(); const nl = shelfCount(local), nc = shelfCount(cloud); const dirty = ls.get('mme-dirty');
+  try { const cloud = await acctPull(); try { if (shelf.rmv && shelf.rmo !== acct.cid){ delete shelf.rmv; delete shelf.rmo; } goneMine(); } catch(e){} const local = shelfBody(); const nl = shelfCount(local), nc = shelfCount(cloud); const dirty = ls.get('mme-dirty');
     if (!nc){ acctBusy = false; if (nl) await acctPush(); }
     else if (!nl || (!dirty && !acct.fresh)){ applyBody(cloud); acctBusy = false; }
     else if (acct.fresh){ acctBusy = false; delete acct.fresh; ls.set('mme-acct', acct); askMerge(local, cloud); return; }
