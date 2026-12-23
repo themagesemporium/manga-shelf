@@ -64,6 +64,15 @@
 :root[data-skin="harvest"] body:before{content:"";position:absolute;left:0;right:0;top:0;height:460px;pointer-events:none;z-index:0;background-image:radial-gradient(ellipse 7px 4px,rgba(255,196,92,.75) 60%,transparent 70%),radial-gradient(ellipse 6px 3px,rgba(214,82,40,.7) 60%,transparent 70%),radial-gradient(ellipse 5px 3px,rgba(140,40,30,.55) 60%,transparent 70%);background-size:92px 80px,70px 96px,110px 64px;background-position:12px 18px,46px 52px,70px 30px;-webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent)}
 :root[data-skin="harvest"] .wrap{position:relative;z-index:1}
 :root[data-skin="harvest"] .top h1,:root[data-skin="harvest"] .top small{color:#fff}
+:root[data-skin="newyear"]{
+  --bg:#fffaf0; --bgimg:radial-gradient(circle at 50% 395px,rgba(255,221,140,.95) 0,rgba(255,196,120,.55) 90px,transparent 210px),linear-gradient(180deg,#22386a 0%,#5b5f9e 140px,#e58e7a 300px,#ffd9a0 440px,#fff3d6 580px,#fffaf0 100%);
+  --surface:#fffdf7; --surface-2:#fbeed3; --ink:#2b1d1a; --muted:#75605a; --line:#efd9b0;
+  --accent:#d9381e; --accent-ink:#fff; --accent-soft:#fde0d8; --gold:#b98a14; --gold-soft:#fbefc9;
+  --good:#2f7d4f; --rank1:#d9381e; --rank2:#22386a; --display:Fraunces,Georgia,serif;
+}
+:root[data-skin="newyear"] body:before{content:"";position:absolute;left:0;right:0;top:0;height:300px;pointer-events:none;z-index:0;background-image:radial-gradient(circle,rgba(255,236,170,.95) 1.3px,transparent 2.1px),radial-gradient(circle,rgba(255,255,255,.6) 1px,transparent 1.8px);background-size:96px 78px,58px 66px;background-position:14px 16px,36px 42px;-webkit-mask-image:linear-gradient(#000 45%,transparent);mask-image:linear-gradient(#000 45%,transparent)}
+:root[data-skin="newyear"] .wrap{position:relative;z-index:1}
+:root[data-skin="newyear"] .top h1,:root[data-skin="newyear"] .top small{color:#fff}
 :root[data-skin="night"]{
   --bg:#13101b; --bgimg:none; --surface:#1d1928; --surface-2:#272235; --ink:#ede8f6; --muted:#a59dba; --line:#352f46;
   --accent:#a58cff; --accent-ink:#16112a; --accent-soft:#2c2547; --gold:#e6b95c; --gold-soft:#3a2f18;
@@ -671,6 +680,9 @@ const SKINS = [
   ['ocean','Night Ocean','Dark blue with orange','linear-gradient(180deg,#123a5a,#0f1d2e)','#ff9a4d','#1e6fb0'],
   ['night','Midnight','Dark violet','#13101b','#a58cff','#3b2a8f']
 ];
+/* New Year gift (Megan, Dec 23 2026): from Dec 26 2026 (the device's own midnight, so not before Christmas) everyone gets the 'First Sunrise' look as a free choice. */
+const NY27 = Date.now() >= new Date(2026, 11, 26).getTime();
+if (NY27) SKINS.splice(1, 0, ['newyear','First Sunrise','New Year: a fresh dawn in red and gold','linear-gradient(180deg,#22386a,#e58e7a,#fff3d6)','#d9381e','#b98a14']);
 /* Surprise looks (Megan, Nov 9): locked until earned. Each new achievement has a 1-in-3 chance to unlock one at random, each level-up 1-in-4,
    and every 4th achievement without a find guarantees one. Names stay hidden ("???") until unlocked. Unlocks live in shelf.ach.sk = {got:[], n, lv, miss}. */
 const SKINS_X = [
@@ -704,12 +716,14 @@ function skinUnlock(earnedN, lv){ if (!shelf || typeof SNAP === 'undefined' || !
   document.body.appendChild(el); setTimeout(() => el.classList.add('go'), 20); setTimeout(() => el.remove(), 5200); }
 function applySkin(k){ if (k && k !== 'emporium') document.documentElement.dataset.skin = k; else delete document.documentElement.dataset.skin; }
 applySkin(ls.get('mme-skin'));
+/* one-time New Year note; the gift isn't named (surprises stay surprises) */
+if (NY27 && !ls.get('mme-ny27')) setTimeout(() => { try { ls.set('mme-ny27', 1); const el = document.createElement('div'); el.className = 'xppop up'; el.setAttribute('role', 'status'); el.textContent = '🎁 A New Year gift for you! Tap 🎨 to open it.'; document.body.appendChild(el); setTimeout(() => el.classList.add('go'), 20); setTimeout(() => el.remove(), 7000); } catch(e){} }, 2500);
 $('#theme').onclick = () => {
   current = null;
   const cur = document.documentElement.dataset.skin || 'emporium';
   const got = skGot(), sk = ([k,n,d,bg,a,b]) => `<button class="skin" data-skin="${k}" aria-pressed="${k===cur}"><div class="sw" style="background:${bg}"><i style="background:${a}"></i><b style="background:${b}"></b></div><span>${n}<small>${d}</small></span></button>`;
   const lockedN = SKINS_X.filter(x => !got.has(x[0])).length;
-  openSheet(`<h2>Colors</h2><p class="sub">Pick a look. It follows you to your other devices.</p><div class="skins">${SKINS.map(sk).join('')}${SKINS_X.filter(x => got.has(x[0])).map(x => sk(x).replace('</span>', ' <small style="color:var(--gold)">✨ Unlocked</small></span>')).join('')}${SKINS_X.filter(x => !got.has(x[0])).map(() => `<div class="skin" aria-disabled="true" style="opacity:.6;cursor:default"><div class="sw" style="background:repeating-linear-gradient(45deg,var(--surface-2),var(--surface-2) 6px,var(--line) 6px,var(--line) 12px);display:flex;align-items:center;justify-content:center;font-size:18px">🔒</div><span>???<small>A hidden look. Earning achievements might reveal it.</small></span></div>`).join('')}</div>${lockedN ? `<p class="sub" style="margin-top:8px">🔒 ${lockedN} hidden ${lockedN === 1 ? 'look' : 'looks'} still to find.</p>` : `<p class="sub" style="margin-top:8px">🌟 You found every hidden look!</p>`}<div class="row2"><button class="btn ghost" data-close>Done</button></div>`);
+  openSheet(`<h2>Colors</h2><p class="sub">Pick a look. It follows you to your other devices.</p><div class="skins">${SKINS.map(x => x[0] === 'newyear' ? sk(x).replace('</span>', ' <small style="color:var(--gold)">🎁 New Year gift</small></span>') : sk(x)).join('')}${SKINS_X.filter(x => got.has(x[0])).map(x => sk(x).replace('</span>', ' <small style="color:var(--gold)">✨ Unlocked</small></span>')).join('')}${SKINS_X.filter(x => !got.has(x[0])).map(() => `<div class="skin" aria-disabled="true" style="opacity:.6;cursor:default"><div class="sw" style="background:repeating-linear-gradient(45deg,var(--surface-2),var(--surface-2) 6px,var(--line) 6px,var(--line) 12px);display:flex;align-items:center;justify-content:center;font-size:18px">🔒</div><span>???<small>A hidden look. Earning achievements might reveal it.</small></span></div>`).join('')}</div>${lockedN ? `<p class="sub" style="margin-top:8px">🔒 ${lockedN} hidden ${lockedN === 1 ? 'look' : 'looks'} still to find.</p>` : `<p class="sub" style="margin-top:8px">🌟 You found every hidden look!</p>`}<div class="row2"><button class="btn ghost" data-close>Done</button></div>`);
 };
 function chooseSkin(k){ applySkin(k); ls.set('mme-skin', k); document.querySelectorAll('.skin').forEach(b => b.setAttribute('aria-pressed', b.dataset.skin === k)); if (shelf.skin !== k){ shelf.skin = k; save(); } }
 
@@ -1435,7 +1449,7 @@ function renderReadTab(){
     ${fact(readN.toLocaleString(), `read · ${books ? Math.round(readN/books*100) : 0}% of your shelf`)}
     ${fact('≈' + estPages(String(new Date().getFullYear())).toLocaleString(), 'pages read this year')}
   </div></div>
-  <div class="st-sec" style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div><h3 style="margin:0">🎉 Your ${yr} in review</h3><p class="sub" style="margin:2px 0 0">Your year in manga, all in one place</p></div><button class="btn gold sm" data-yir="${yr}">Open</button></div>
+  <div class="st-sec" style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div><h3 style="margin:0">🎉 Your ${yr} in review</h3><p class="sub" style="margin:2px 0 0">Your year in manga, all in one place</p></div><button class="btn gold sm" data-yir="${yr}">Open</button></div>${new Date().getMonth() === 0 ? `\n  <div class="st-sec" style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div><h3 style="margin:0">🎉 Your ${+yr - 1} in review</h3><p class="sub" style="margin:2px 0 0">Last year in manga, here through January</p></div><button class="btn gold sm" data-yir="${+yr - 1}">Open</button></div>` : ''}
   <div class="st-sec"><h3>${yr} reading goal</h3>
     ${goal ? `<div class="bprog"><i style="width:${gp}%"></i></div><p class="sub" style="margin:0">${year} of ${goal} volumes · ${gp}%${year < goal ? ` · ${goal-year} to go` : ' · goal reached! 🎉'}</p>` : `<p class="sub" style="margin:0 0 8px">Set a goal for the year and watch it fill up.</p>`}
     <div class="locrow"><input id="goalIn" type="number" min="1" inputmode="numeric" placeholder="e.g. 100" value="${goal||''}"><button class="btn sm" data-goal>${goal ? 'Update' : 'Set goal'}</button></div></div>
@@ -2149,7 +2163,7 @@ function ui2Stats(el){ const L = shelf.log || {}; const now = new Date(), yr = S
   const find = re => [...el.children].find(n => n.dataset && n.dataset.fold && re.test(n.dataset.fold));
   const by = find(/^st:Your shelf by/), vr = find(/^st:Your volume reviews/), col = find(/^st:Your collection/);
   if (vr){ ui2VolRev = vr; vr.remove(); const rb = $('#readBody'); if (rb && rb.children.length && !ui2Busy){ const m = [...rb.children].find(n => n.classList.contains('ui2h') && /^More/.test(n.textContent)); rb.querySelectorAll('[data-fold^="st:Your volume reviews"]').forEach(n => n.remove()); rb.insertBefore(vr, m || null); } }
-  const hero = document.createElement('div'); hero.className = 'u2hero'; hero.innerHTML = `<h2>Your ${esc(now.toLocaleDateString(undefined, { month: 'long' }))} in manga</h2><div class="t3"><div><b>${month}</b><span>read this month</span></div><div><b>${year}</b><span>read in ${yr}</span></div><div><b>${st.cur || 0}</b><span>day streak</span></div></div><div class="b3"><button type="button" data-gowrap>Share my month</button><button type="button" data-yir="${yr}">${yr} in review</button><button type="button" data-ui2share>Share my shelf</button></div>`;
+  const hero = document.createElement('div'); hero.className = 'u2hero'; hero.innerHTML = `<h2>Your ${esc(now.toLocaleDateString(undefined, { month: 'long' }))} in manga</h2><div class="t3"><div><b>${month}</b><span>read this month</span></div><div><b>${year}</b><span>read in ${yr}</span></div><div><b>${st.cur || 0}</b><span>day streak</span></div></div><div class="b3"><button type="button" data-gowrap>Share my month</button><button type="button" data-yir="${now.getMonth() === 0 ? +yr - 1 : yr}">${now.getMonth() === 0 ? +yr - 1 : yr} in review</button><button type="button" data-ui2share>Share my shelf</button></div>`;
   const chart = document.createElement('div'); chart.className = 'st-sec'; chart.innerHTML = `<div class="u2bars" style="margin-top:14px">${M.map((n, i) => `<div class="${i === now.getMonth() ? 'now' : ''}" style="height:${Math.round(n / mx * 100)}%" title="${n} read">${n ? `<b>${n}</b>` : ''}</div>`).join('')}</div><div class="u2mon">${'JFMAMJJASOND'.split('').map(c => `<span>${c}</span>`).join('')}</div><p class="sub" style="margin:8px 0 0">${year} read in ${yr} so far.</p>`;
   el.insertBefore(hero, el.firstChild); let at = hero.nextSibling;
   if (by){ by.open = true; el.insertBefore(ui2H('What you collect'), at); el.insertBefore(by, at); }
