@@ -2,6 +2,7 @@
    One listing per book, however many copies (no "Copy 2" listings). A listing tagged "exact-copy" has photos of one physical copy
    (image alt text has "exact copy") plus custom.exact_since and custom.exact_stock (the stock last seen with that copy still here).
    The first order after exact_since gets that copy; its number goes in custom.exact_order, which the Packing Desk pick list reads.
+   Tag "ebay-acceptable" = that worn copy is listed as Acceptable on eBay; it comes off with the rest, and the nightly eBay check then goes back to Good.
    The website shows the green tag and the condition note only while stock >= exact_stock, so a sale turns them off at once;
    this job then changes the alt text to "example copy", which puts the book back on the Desk's Photos to take list while copies remain. */
 import { pathToFileURL } from 'node:url';
@@ -18,7 +19,7 @@ export async function run(api, log = console.log, zero = {}){ const zeroNow = {}
   const promote = async p => { const m = p.media.nodes.filter(x => /example copy/i.test(x.alt || '')); if (m.length) await mut('photos', 'mutation($f:[FileUpdateInput!]!){fileUpdate(files:$f){userErrors{message}}}', { f: m.map(x => ({ id: x.id, alt: x.alt.replace(/example copy/ig, 'exact copy') })) }); };
   const setStock = (p, n) => mut('stock', 'mutation($m:[MetafieldsSetInput!]!){metafieldsSet(metafields:$m){userErrors{message}}}', { m: [{ ownerId: p.id, namespace: 'custom', key: 'exact_stock', type: 'number_integer', value: String(n) }] });
   const clear = (p, keys) => mut('clear', 'mutation($m:[MetafieldIdentifierInput!]!){metafieldsDelete(metafields:$m){userErrors{message}}}', { m: keys.map(key => ({ ownerId: p.id, namespace: 'custom', key })) });
-  const finish = async p => { await clear(p, ['pull_note', 'condition_note', 'exact_since', 'exact_order', 'exact_stock']); await mut('tag', 'mutation($i:ID!){tagsRemove(id:$i,tags:["exact-copy"]){userErrors{message}}}', { i: p.id }); };
+  const finish = async p => { await clear(p, ['pull_note', 'condition_note', 'exact_since', 'exact_order', 'exact_stock']); await mut('tag', 'mutation($i:ID!){tagsRemove(id:$i,tags:["exact-copy","ebay-acceptable"]){userErrors{message}}}', { i: p.id }); };
   for (const p of P){ try {
     if (!p.since) continue;
     if (p.ord && p.ord.value){ const r = await api('query($q:String!){orders(first:5,query:$q){nodes{name cancelledAt displayFulfillmentStatus lineItems(first:250){nodes{currentQuantity unfulfilledQuantity product{id}}}}}}', { q: 'name:' + p.ord.value }); if (!r.data) throw new Error('order: ' + errs(r).join());
