@@ -11,17 +11,18 @@ const ROOT=path.join(__dirname,'..','..')+path.sep;
 const HTML=fs.readFileSync(ROOT+'index.html','utf8');
 // 1. the app script parses
 { const a=HTML.indexOf('<script>\n(() => {'); assert(a>0,'app script not found'); const b=HTML.indexOf('>',a)+1, e=HTML.indexOf('</script>',b); new Function(HTML.slice(b,e)); }
-function grab(starts){ const L=HTML.split('\n'); return starts.map(st=>{ const idx=L.map((l,i)=>l.startsWith(st)?i:-1).filter(i=>i>=0); assert(idx.length===1,'expected exactly one line starting with: '+st+' (found '+idx.length+')'); let j=idx[0]+1; while(j<L.length&&(L[j].startsWith('  ')||L[j].startsWith('\t'))) j++; if(L[j]==='}') j++; return L.slice(idx[0],j).join('\n'); }).join('\n'); }
-const SRC=grab(['let DG = true;','const mfq = ','const dgErr = ','const PARTS = 8','async function acctPull(','function shelfBody(','async function acctPush(','function shelfCount(','function applyBody(','function rmSnap(','function rmTrack(','function rmMerge(','function rmApply(','function keepBoth(','function combine(a, b)','function setVols(','function removeSeries(','function goneFix(','function goneMine(','function edCount(','function edAdd(','function keepReviews(','function restoreReviews(']);
+function grab(starts){ const L=HTML.split('\n'); return starts.map(st=>{ const idx=L.map((l,i)=>l.startsWith(st)?i:-1).filter(i=>i>=0); assert(idx.length===1,'expected exactly one line starting with: '+st+' (found '+idx.length+')'); let j=idx[0]+1; while(j<L.length&&(L[j].startsWith('  ')||L[j].startsWith('\t'))) j++; if(L[j]==='}'||L[j]==='};') j++; return L.slice(idx[0],j).join('\n'); }).join('\n'); }
+const SRC=grab(['let DG = true;','const mfq = ','const dgErr = ','const PARTS = 8','async function acctPull(','function shelfBody(','async function acctPush(','function shelfCount(','function applyBody(','function rmSnap(','function rmTrack(','function rmMerge(','function rmApply(','function keepBoth(','function combine(a, b)','function setVols(','function removeSeries(','function goneFix(','function goneMine(','function edCount(','function edAdd(','function keepReviews(','function restoreReviews(','const normName = ','function isLN(','function ints(','function everDone(','function info(','const ED_KNOWN = ','function edKnown(','function edStop(','function edRange(','const edSpan = ','function edRaw(','function edCov(','let finT = null;','function finState(','function finNote(']);
 // ---- stand-ins for the rest of the app
 const store={}; const ls={get:k=>k in store?JSON.parse(store[k]):null,set:(k,v)=>{store[k]=JSON.stringify(v)}};
 let shelf={series:{}}, rmBase=null, acct=null, shopMsgs,boxes,holds,storeWish=null,SNAP=null,current=null,acctChg=0,acctT=null, RMFLAG=null;
 const rmOn=()=>!!RMFLAG;   // the tests switch the removal notes on and off themselves
 const gzB64=async s=>zlib.gzipSync(Buffer.from(s)).toString('base64'), unGzB64=async b=>zlib.gunzipSync(Buffer.from(b,'base64')).toString();
 const inboxData=()=>({}),siteMirror=()=>[],livePush=()=>{},wishPush=async()=>{},track=()=>{},renderAll=()=>{},renderFinds=()=>{},renderSeries=()=>{},msgUI=()=>{},staffDevice=()=>{},langMigrate=()=>{},edMigrate=()=>{},acctSave=()=>{},feedNote=()=>{};
+const live=new Map(); function snapEntry(k){ return SNAP&&SNAP.s[k]?[k,SNAP.s[k]]:null; }   // the shop's data, for the edition tests
 const save=()=>{goneFix();rmTrack();};   // the parts of the real save() that change the shelf
 let acctGql;
-eval(SRC.replace(/^let DG/m,'var DG').replace(/^const (mfq|dgErr|PARTS)/gm,'var $1')+'\n'+fs.readFileSync(__dirname+'/combine-v1.js','utf8').replace('function combineV1(','function combineOld(')+`
+eval(SRC.replace(/^let DG/m,'var DG').replace(/^const (mfq|dgErr|PARTS)/gm,'var $1').replace(/^let finT/m,'var finT').replace(/^const (normName|ED_KNOWN|edSpan)/gm,'var $1')+'\n'+fs.readFileSync(__dirname+'/combine-v1.js','utf8').replace('function combineV1(','function combineOld(')+`
 ;globalThis.T={getDG:()=>DG,setDG:v=>{DG=v}};`);
 let pass=0; const ok=(c,m)=>{assert(c,m);pass++;};
 const J=x=>JSON.parse(JSON.stringify(x));
@@ -122,6 +123,32 @@ const cloudShelf=async S=>{let b='';for(let i=0;i<8;i++){const v=S.parts['shelf'
 // 5g. old-format cloud shelf with every field round-trips unchanged through pull -> push
 { T.setDG(true); const S=server(); const full={app:'my-manga-emporium',v:1,series:{a:{n:'A',v:[1,2.5],want:[3],r:[1],st:4,rv:'ok',vr:{1:{t:'x'}},ed:{omnibus:{v:[1]}},t:1}},log:{'2026-11-01':2},rl:{'2026-11-01':['a|1']},other:{x_1:{n:'Q'}},goal:{y:5},ach:{chm:['2026-11']},share:true,orders:{n:1},card:{fr:3},xpm:{mk:'2026-11',base:1,v:2},rec:{1:2},recBuy:{1:3},visit:{n:4},friends:{f:{}},wst:{a:1},feed:[{t:1}],gone:{z:1},fb:[{t:'hi',at:1}],msgSeen:5,boxIn:{b:1},eo:{a:[1]},dnf:[{k:'a'}],cm:1};
   await S.setShelf(full); acct={at:'x',cid:'gid://shopify/Customer/1'}; applyBody(await acctPull()); await acctPush(); const c=await cloudShelf(S); delete c.at; const want=J(full); want.rmv=null; assert.deepStrictEqual(c,want); pass++; }
+// ---- 3b. editions stop at a finished series' last volume, and finishing a series is noticed (Dec 25 2026)
+{ const oldShelf=shelf, oldSnap=SNAP; const seq=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i); const it=n=>seq(1,n).map(v=>[v,5,1]);
+  SNAP={s:{ fb:{n:'FB',t:23,i:it(23),m:{ss:'Complete'},x:{Collector:[[1,9,0,'','','','','1-2']]}}, on:{n:'On',t:113,i:it(113),m:{ss:'Ongoing'}}, ff:{n:'FF',t:34,i:it(34),m:{ss:'Complete'},x:{Omnibus:[[12,9,0,'','','','','34-36']]}},
+    db:{n:'DB',t:40,i:it(16),m:{ss:'Complete'},x:{Omnibus:[[14,9,0,'','','','','40-42']]}}, mo:{n:'Mo',t:7,i:it(18),m:{ss:'Complete'},x:{Deluxe:[[1,9,0,'','','','','1-2']]}}, rm:{n:'RM',t:8,i:it(8),m:{ss:'Complete'},x:{Collector:[[4,9,0,'','','','','8-10'],[5,9,0,'','','','','10-13']]}},
+    ue:{n:'Ue',t:7,i:it(7),m:{ss:'English run ended early'}}, ev:{n:'Ev',t:24,i:it(24),m:{ss:'Complete'}}, sh:{n:'Sh',t:11,i:[],m:{ss:'Complete'}} }}; live.clear(); Object.entries(SNAP.s).forEach(([k,e])=>live.set(k,{total:e.t,items:e.i.map(x=>({vol:x[0],inv:x[2]}))}));
+  const put=(k,v,ed,o={})=>{ shelf={series:{[k]:Object.assign({n:SNAP.s[k]?SNAP.s[k].n:k,v,t:1},ed?{ed}:{},o)}}; finT=null; }; const rg=(k,t,n)=>edRange(k,t,n);
+  put('fb',seq(1,23),{Collector:{v:[1,2,3,4,5,6,7,8,9,12]},Deluxe:{v:[1,2]}}); let i=info('fb'); ok(i.own.length===23&&i.max===23&&i.span===23&&i.complete&&!i.gaps.length&&everDone()===1,'Fruits Basket stops at 23'); assert.deepStrictEqual(rg('fb','Collector',12),[23,23]); assert.deepStrictEqual(rg('fb','Collector',11),[21,22]); ok(edSpan([23,23])==='23'&&edSpan([1,2])==='1–2','labels');
+  put('fb',[],{Collector:{v:[12],c:{12:'23-24'}}}); assert.deepStrictEqual(rg('fb','Collector',12),[23,24]); ok(info('fb').max===24,'a typed range is kept');
+  put('fb',[],{Collector:{v:[8],per:3}}); assert.deepStrictEqual(rg('fb','Collector',8),[22,23]); pass++;
+  put('fb',[24],{Collector:{v:[12]}}); assert.deepStrictEqual(rg('fb','Collector',12),[23,24]); pass++;                    // the reader really has a Vol 24
+  put('fb',[],{Collector:{v:[12,13]}}); assert.deepStrictEqual(rg('fb','Collector',12),[23,24]); pass++;                     // a book past the end: the total isn't the end
+  put('on',[],{'3-in-1':{v:[38]}}); assert.deepStrictEqual(rg('on','3-in-1',38),[112,114]); pass++;                          // ongoing: left alone
+  put('ff',[],{Omnibus:{v:[12]}}); assert.deepStrictEqual(rg('ff','Omnibus',12),[34,34]); pass++;
+  put('db',[],{Omnibus:{v:[14]}}); assert.deepStrictEqual(rg('db','Omnibus',14),[40,42]); pass++;                            // shop total is off: left alone
+  put('mo',[],{Deluxe:{v:[4]}}); assert.deepStrictEqual(rg('mo','Deluxe',4),[7,8]); pass++;
+  put('rm',[],{Collector:{v:[4]}}); assert.deepStrictEqual(rg('rm','Collector',4),[8,10]); pass++;
+  put('ue',[],{'3-in-1':{v:[3]}}); assert.deepStrictEqual(rg('ue','3-in-1',3),[7,7]); pass++;
+  put('ev',[],{'2-in-1':{v:seq(1,12)}}); ok(info('ev').own.length===24&&info('ev').complete,'even totals unchanged');
+  put('sh',[],{'2-in-1':{v:[6]}}); assert.deepStrictEqual(rg('sh','2-in-1',6),[11,12]); put('sh',[11],{'2-in-1':{v:[6]}}); assert.deepStrictEqual(rg('sh','2-in-1',6),[11,11]); pass++;
+  put('mine',[1,2],{'2-in-1':{v:[2]}},{fin:3}); assert.deepStrictEqual(rg('mine','2-in-1',2),[3,3]); ok(info('mine').complete,'finished by the reader');
+  // finishing: the last single after an edition already covered it, an ordinary last volume, an edition that finishes it, and no repeat for a duplicate or a gap
+  put('fb',seq(1,22),{Collector:{v:[12]}}); ok(finState('fb')===1,'covered = finished'); setVols('fb',seq(1,23),'FB'); ok(finT&&finT.k==='fb'&&finT.again&&finT.to===2,'the single Vol 23 is noticed'); finT=null; setVols('fb',seq(1,23),'FB'); ok(!finT,'not said twice');
+  put('fb',seq(1,22)); setVols('fb',seq(1,23),'FB'); ok(finT&&!finT.again,'ordinary finish'); put('fb',seq(1,22)); edAdd('fb','FB','Collector',[12]); ok(finT&&finT.to===1,'an edition finishes it');
+  put('fb',seq(1,20)); setVols('fb',seq(1,20).concat(23),'FB'); ok(!finT,'a gap left is not finished'); put('fb',seq(1,22)); edAdd('fb','FB','Collector',[12],{want:true}); ok(!finT,'a wish is not a book'); const u=(put('fb',seq(1,22)),setVols('fb',seq(1,23),'FB')); u(); ok(finState('fb')===0,'undo');
+  put('zz',[1]); SNAP=null; setVols('zz',[1,2],'zz'); ok(!finT,'quiet before the shop data loads');
+  shelf=oldShelf; SNAP=oldSnap; live.clear(); }
 return pass;
 })();
 

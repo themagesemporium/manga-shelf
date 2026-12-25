@@ -462,8 +462,8 @@ textarea.rv{width:100%;min-height:80px;border:1px solid var(--line);background:v
 .vol.hv{font-size:.82em}
 .av.fr-arc{box-shadow:0 0 0 3px #7b5cff,0 0 10px 2px #c06bff;animation:arcglow 2.4s ease-in-out infinite}@keyframes arcglow{50%{box-shadow:0 0 0 3px #ff6bd5,0 0 14px 4px #7b5cff}}@media (prefers-reduced-motion:reduce){.av.fr-arc{animation:none}}
 .mnu{border:1px solid var(--line, rgba(0,0,0,.12));border-radius:14px;margin:0 0 8px;padding:0 12px;background:var(--surface, transparent)}.mnu>summary{cursor:pointer;font-weight:700;padding:12px 0;list-style:none;display:flex;justify-content:space-between;gap:8px}.mnu>summary::after{content:'▾';opacity:.6}.mnu[open]>summary::after{content:'▴'}.mnu>summary::-webkit-details-marker{display:none}.mnu>.st-sec{box-shadow:none;border:0;margin:0 0 10px;padding:0;background:transparent}.mnu>#ioBox>h3:first-child,.mnu>#photoBox>h3:first-child,.mnu>#acctBox>h3:first-child{display:none}
-html.cm #rank .bar,html.cm #rankNext,html.cm #lvlBox,html.cm #badges,html.cm .achhead,html.cm .achemo,html.cm [data-gochal],html.cm [data-sharechar],html.cm .xppop{display:none!important}
-.xppop{position:fixed;left:50%;top:calc(70px + env(safe-area-inset-top,0px));transform:translate(-50%,-10px);opacity:0;z-index:9999;background:#ffc93c;color:#3b1d6e;font-weight:800;padding:8px 16px;border-radius:999px;box-shadow:0 6px 18px rgba(0,0,0,.25);transition:opacity .25s,transform .25s;pointer-events:none}.xppop.go{opacity:1;transform:translate(-50%,0)}.xppop.up{background:linear-gradient(90deg,#ff9be4,#ffe28a,#9bffd6,#9bd2ff);font-size:17px;padding:12px 20px}@media (prefers-reduced-motion:reduce){.xppop{transition:none}}
+html.cm #rank .bar,html.cm #rankNext,html.cm #lvlBox,html.cm #badges,html.cm .achhead,html.cm .achemo,html.cm [data-gochal],html.cm [data-sharechar],html.cm .xppop:not(.fin){display:none!important}
+.xppop{position:fixed;left:50%;top:calc(70px + env(safe-area-inset-top,0px));transform:translate(-50%,-10px);opacity:0;z-index:9999;background:#ffc93c;color:#3b1d6e;font-weight:800;padding:8px 16px;border-radius:999px;box-shadow:0 6px 18px rgba(0,0,0,.25);transition:opacity .25s,transform .25s;pointer-events:none}.xppop.fin{width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;text-align:center;border-radius:24px}.xppop.go{opacity:1;transform:translate(-50%,0)}.xppop.up{background:linear-gradient(90deg,#ff9be4,#ffe28a,#9bffd6,#9bd2ff);font-size:17px;padding:12px 20px}@media (prefers-reduced-motion:reduce){.xppop{transition:none}}
 html:has(#sheet.on),html:has(#sheet.on) body,html:has(.vpop) body{overflow:hidden}.vpop,.vpopc{overscroll-behavior:contain}
 .av{width:28px;height:28px;border-radius:50%;object-fit:cover;display:inline-grid;place-items:center;background:var(--surface-2);font-size:17px;line-height:1;vertical-align:middle;overflow:hidden;flex:none}.av.lg{width:56px;height:56px;font-size:32px}.av.av-sm{width:22px;height:22px;font-size:14px;margin:-3px 2px -3px -4px;background:#fff}.avl{font-weight:800;font-size:14px;color:var(--accent)}.av.lg.avl{font-size:24px}.avgrid{display:flex;flex-wrap:wrap;gap:8px}.avopt{background:none;border:2px solid transparent;border-radius:50%;padding:2px;cursor:pointer}.avopt:hover,.avopt:focus-visible{border-color:var(--accent)}
 .note{font-size:13px;color:var(--muted);background:var(--surface-2);border-radius:12px;padding:10px 12px}
@@ -768,6 +768,11 @@ function info(key){
   const complete = total > 0 && own.length >= total && gaps.length === 0;
   return { s, own, set, max, span, gaps, next, total, inStock, complete, cov };
 }
+/* 0 = not finished, 1 = finished counting the volumes inside omnibus and special editions, 2 = every volume owned as a single.
+   A step up while adding books shows "… is complete!" (Megan, Dec 25 2026: Collector 12 already counted as Vol 23, so adding the single Vol 23 looked like nothing had been finished). XP is still given once per series. */
+let finT = null;
+function finState(key){ try { const s = shelf.series[key]; if (!SNAP || !s) return 0; const i = info(key); if (i.total < 2 || !i.complete) return 0; const own = new Set(ints(s)); for (let v = 1; v <= i.total; v++) if (!own.has(v)) return 1; return 2; } catch(e){ return 0; } }
+function finNote(key, was){ const now = finState(key); if (now > was) finT = { k: key, to: now, again: was > 0 }; }
 /* ---------- editions: omnibus, 2-in-1, 3-in-1, deluxe... live inside their main series (s.ed = {type: {v, want, c}}) ---------- */
 const ED_TYPES = ['2-in-1','3-in-1','Omnibus','Deluxe','Collector','Box Set','Variant'];
 let edForm = null;
@@ -796,7 +801,20 @@ const ED_KNOWN = {
   'farawaypaladin|ln|Omnibus': { n: 6, r: b => b === 6 ? [11, 13] : [2 * b - 1, 2 * b] }
 };
 function edKnown(key, t){ const s = shelf.series[key]; const nm = (s && s.n) || (SNAP && SNAP.s[key] && SNAP.s[key].n) || ''; return ED_KNOWN[normName(nm) + (isLN(key, s || {}) ? '|ln' : '') + '|' + t] || null; }
-function edRange(key, t, n){ const s = shelf.series[key]; const c = s && s.ed && s.ed[t] && s.ed[t].c && s.ed[t].c[n];
+/* The last omnibus or special edition often holds fewer volumes than the rest: Fruits Basket is 23 volumes, so Collector 12 holds only Vol 23, not 23-24 (Megan, Dec 25 2026).
+   edStop ends a book at the series' last volume, but only when that total can be trusted: the series is finished (or the reader marked it finished), the last volume is a single the shop lists
+   or the reader owns, and nothing starts or sits past it. An ongoing series, or a total that really counts omnibus books, is left as it was. */
+function edStop(key, r){ if (!r) return r; const s = shelf.series[key], L = live.get(key), hit = SNAP && snapEntry(key), e = hit ? hit[1] : null, fin = (s && s.fin) || 0;
+  const T = Math.max(L && L.total ? L.total : 0, e && e.t ? +e.t : 0, fin); if (!T || r[1] <= T || r[0] > T) return r;
+  if (fin !== T && !/^(Complete|English run ended early)$/.test(String((e && e.m && e.m.ss) || ''))) return r;
+  const V = (s ? ints(s) : []).concat(((e && e.i) || []).map(x => x[0])); if (V.some(v => v > T) || (fin !== T && !V.includes(T))) return r;
+  if (Object.values((e && e.x) || {}).some(X => X.some(x => { const m = String(x[7] || '').match(/^\d+/); return m && +m[0] > T; }))) return r;
+  if (Object.entries((s && s.ed) || {}).some(([t, o]) => ((o && o.v) || []).some(n => { const q = edRaw(key, t, n); return q && q[0] > T; }))) return r;
+  return [r[0], T]; }
+/* a range the reader typed for a book, or one of the known uneven editions, is used exactly as given */
+function edRange(key, t, n){ const s = shelf.series[key], r = edRaw(key, t, n); return (s && s.ed && s.ed[t] && s.ed[t].c && s.ed[t].c[n]) || edKnown(key, t) ? r : edStop(key, r); }
+const edSpan = r => r[1] > r[0] ? r[0] + '–' + r[1] : String(r[0]);
+function edRaw(key, t, n){ const s = shelf.series[key]; const c = s && s.ed && s.ed[t] && s.ed[t].c && s.ed[t].c[n];
   const hit = SNAP && snapEntry(key); const L = hit && hit[1].x && hit[1].x[t]; const r = L && L.find(x => x[0] === n); const K = edKnown(key, t); const txt = c || (!K && r && r[7]);
   if (txt){ const m = String(txt).match(/(\d+)\D+(\d+)/); if (m && +m[2] >= +m[1]) return [+m[1], +m[2]]; if (/^\d+$/.test(txt)) return [+txt, +txt]; }
   if (K && n >= 1 && n <= K.n) return K.r(n);
@@ -807,12 +825,12 @@ function edRange(key, t, n){ const s = shelf.series[key]; const c = s && s.ed &&
   return z ? [n * z - z + 1, n * z] : null; }
 function edCov(key){ const s = shelf.series[key]; const out = new Set(); if (!s || !s.ed) return out;
   Object.entries(s.ed).forEach(([t, o]) => ((o && o.v) || []).forEach(n => { const r = edRange(key, t, n); if (r) for (let v = r[0]; v <= r[1] && v - r[0] < 60; v++) out.add(v); })); return out; }
-function edAdd(key, name, type, nums, o = {}){ const prev = shelf.series[key] ? JSON.parse(JSON.stringify(shelf.series[key])) : null;
+function edAdd(key, name, type, nums, o = {}){ const prev = shelf.series[key] ? JSON.parse(JSON.stringify(shelf.series[key])) : null; const was = finState(key);
   const s = shelf.series[key] = shelf.series[key] || { n: name, v: [], t: Date.now() }; s.ed = s.ed || {}; const E = s.ed[type] = s.ed[type] || { v: [] }; E.v = E.v || [];
   const f = o.want ? 'want' : 'v'; E[f] = [...new Set((E[f] || []).concat(nums))].sort((a, b) => a - b);
   if (!o.want && E.want){ E.want = E.want.filter(x => !nums.includes(x)); if (!E.want.length) delete E.want; }
   if (o.c) E.c = Object.assign({}, E.c, o.c); s.t = Date.now();
-  try { if (!o.want){ const had = new Set(prev && prev.ed && prev.ed[type] ? prev.ed[type].v || [] : []); const add = nums.filter(x => !had.has(x)); if (add.length) feedNote(key, s.n + ' ' + type, add); } } catch(e){}
+  try { if (!o.want){ const had = new Set(prev && prev.ed && prev.ed[type] ? prev.ed[type].v || [] : []); const add = nums.filter(x => !had.has(x)); if (add.length){ feedNote(key, s.n + ' ' + type, add); finNote(key, was); } } } catch(e){}
   save(); return () => { if (prev) shelf.series[key] = prev; else delete shelf.series[key]; save(); }; }
 // "Maid-sama! -10 Omnibus" Vol 9 -> Omnibus #5 holding Vol 9-10; plain numbers are the edition's own numbers
 function edNums(p, vols){ const v = vols.filter(x => Number.isInteger(x) && x > 0); if (p.end && v.length === 1 && v[0] < p.end){ const a = v[0], z = p.end - a + 1, num = p.end % z === 0 ? p.end / z : a; return { nums: [num], c: { [num]: a + '-' + p.end } }; } return { nums: v, c: null }; }
@@ -863,7 +881,7 @@ function edHTML(key){ const s = shelf.series[key]; if (!s || langOf(key)) return
   const blocks = types.map(t => { const L = X[t] || []; const E = mine[t] || {}; const own = new Set(E.v || []), want = new Set(E.want || []), rd = new Set(E.r || []);
     const K = edKnown(key, t); const n = Math.max(0, K ? K.n : 0, ...L.map(x => x[0]), ...own, ...want); let tiles = '';
     for (let v = 1; v <= n; v++){ const r = L.find(x => x[0] === v); const rg = edRange(key, t, v); const stk = r && r[2] > 0 && !own.has(v);
-      tiles += `<button class="vol${own.has(v) ? ' o' : ''}${stk ? ' s' : ''}${want.has(v) ? ' wt' : ''}${rd.has(v) ? ' rd' : ''}" data-ed="${esc(t)}|${v}" aria-pressed="${own.has(v)}" aria-label="${esc(t)} ${v}${rg ? `, holds volumes ${rg[0]} to ${rg[1]}` : ''}${own.has(v) ? ', owned' : ''}${rd.has(v) ? ', read' : ''}${stk ? ', in stock at the store' : ''}${want.has(v) ? ', on your wishlist' : ''}">${v}${rg ? `<small class="edr">${rg[0]}–${rg[1]}</small>` : ''}</button>`; }
+      tiles += `<button class="vol${own.has(v) ? ' o' : ''}${stk ? ' s' : ''}${want.has(v) ? ' wt' : ''}${rd.has(v) ? ' rd' : ''}" data-ed="${esc(t)}|${v}" aria-pressed="${own.has(v)}" aria-label="${esc(t)} ${v}${rg ? (rg[1] > rg[0] ? `, holds volumes ${rg[0]} to ${rg[1]}` : `, holds volume ${rg[0]}`) : ''}${own.has(v) ? ', owned' : ''}${rd.has(v) ? ', read' : ''}${stk ? ', in stock at the store' : ''}${want.has(v) ? ', on your wishlist' : ''}">${v}${rg ? `<small class="edr">${edSpan(rg)}</small>` : ''}</button>`; }
     const buy = L.filter(x => x[2] > 0 && !own.has(x[0])).map(x => `<div class="prod">${x[4] ? `<img src="${esc(snapImg(x[4]))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : ''}<div class="t">${esc(t)} ${x[0]}${x[7] ? `<small>Holds Vol ${esc(x[7])}</small>` : ''}</div><span class="price">$${(+x[1] || 0).toFixed(2)}</span><button class="btn gold sm" data-cart="${esc(x[3])}">🛒 Add</button></div>`).join('');
     const r1 = edRange(key, t, 1); const perSel = `<label class="sub" style="display:flex;gap:6px;align-items:center;margin:4px 0 6px">Each ${esc(t)} holds <select data-edper="${esc(t)}" aria-label="Volumes in each ${esc(t)} book" style="width:auto;padding:2px 6px">${['', ...Array.from({ length: 30 }, (_, i) => i + 1)].map(v => `<option value="${v}"${String(E.per || '') === String(v) ? ' selected' : ''}>${v === '' ? (r1 ? 'Auto (' + (r1[1] - r1[0] + 1) + ')' : 'Not set') : v}</option>`).join('')}</select> volume${E.per === 1 ? '' : 's'}${r1 ? ` · ${esc(t)} 1 = Vol ${r1[0]}${r1[1] > r1[0] ? '–' + r1[1] : ''}` : ''}</label>`;
     const cst = Object.keys(E.c || {}).map(Number).filter(b => b > 0).sort((a, b) => a - b);
@@ -2247,9 +2265,10 @@ function toast(msg, undo, label){
 let saving = Promise.resolve(), saveT, dirty = 0;
 /* "+10 XP" pop-ups: after each save, compare XP with the last known total (debounced, so one action = one pop-up). Level-ups get a bigger one. */
 let xpLast = null, xpT = null;
-function xpPing(){ clearTimeout(xpT); xpT = setTimeout(() => { if (!SNAP) return; try { const X = xpCalc(); if (xpLast != null && X.xp > xpLast.xp && (X.xp - xpLast.xp <= 300 || X.lv > xpLast.lv)){ const d = X.xp - xpLast.xp, up = X.lv > xpLast.lv;
-      const el = document.createElement('div'); el.className = 'xppop' + (up ? ' up' : ''); el.setAttribute('role', 'status'); el.textContent = up ? `⭐ Level up! You're Level ${X.lv}` + (frameOf(X.lv) && frameOf(X.lv)[0] === X.lv ? ` · ${frameOf(X.lv)[1]} frame unlocked!` : '') : `+${d} XP`;
-      document.body.appendChild(el); setTimeout(() => el.classList.add('go'), 20); setTimeout(() => el.remove(), up ? 4200 : 1900); try { renderLevel(); } catch(e){} }
+function xpPing(){ clearTimeout(xpT); xpT = setTimeout(() => { if (!SNAP) return; try { let F = finT; finT = null; if (F && finState(F.k) < F.to) F = null; /* undone meanwhile */
+      const X = xpCalc(), gain = xpLast != null && X.xp > xpLast.xp && (X.xp - xpLast.xp <= 300 || X.lv > xpLast.lv); if (gain || F){ const d = gain ? X.xp - xpLast.xp : 0, up = gain && X.lv > xpLast.lv;
+      const el = document.createElement('div'); el.className = 'xppop' + (up || F ? ' up' : '') + (F ? ' fin' : ''); el.setAttribute('role', 'status'); el.textContent = (F ? `🎉 ${shelf.series[F.k].n} is complete!` + (up ? ' ' : '') : '') + (F && !up ? (d && !F.again && xpOn() ? ` +${d} XP` : '') : F && !xpOn() ? '' : up ? `⭐ Level up! You're Level ${X.lv}` + (frameOf(X.lv) && frameOf(X.lv)[0] === X.lv ? ` · ${frameOf(X.lv)[1]} frame unlocked!` : '') : `+${d} XP`);
+      document.body.appendChild(el); setTimeout(() => el.classList.add('go'), 20); setTimeout(() => el.remove(), up || F ? 4200 : 1900); try { renderLevel(); } catch(e){} }
     xpLast = { xp: X.xp, lv: X.lv }; } catch(e){} }, 400); }
 /* Open a volume's page (owned / read / date / wishlist / review…) from the scanner or a search result, even for a series that
    isn't on the shelf yet: a temporary entry (tmp) holds it and is dropped when the sheet closes if nothing was set. */
@@ -2281,10 +2300,10 @@ function patchSeries(key, fields){
   save(); return () => { shelf.series[key] = prev; save(); };
 }
 function setVols(key, vols, name, extra){
-  const prev = shelf.series[key] ? JSON.parse(JSON.stringify(shelf.series[key])) : null;
+  const prev = shelf.series[key] ? JSON.parse(JSON.stringify(shelf.series[key])) : null; const was = finState(key);
   if (!vols.length && !(prev && (edCount(prev) || Object.values(prev.ed || {}).some(o => (o.want || []).length)))){ keepReviews(key, prev); delete shelf.series[key]; }
   else { shelf.series[key] = Object.assign({}, prev || {}, extra || {}, { n: (prev && prev.n) || name, v: [...new Set(vols)].sort((a,b)=>a-b), t: Date.now() }); if (!prev) restoreReviews(key); }
-  try { const had = new Set(prev ? prev.v || [] : []), add = vols.filter(v => !had.has(v)); if (add.length) feedNote(key, shelf.series[key].n, add); } catch(e){}
+  try { const had = new Set(prev ? prev.v || [] : []), add = vols.filter(v => !had.has(v)); if (add.length){ feedNote(key, shelf.series[key].n, add); finNote(key, was); } } catch(e){}
   save();
   return () => { if (prev){ shelf.series[key] = prev; if (shelf.other && shelf.other[key] && shelf.other[key].rm) delete shelf.other[key]; } else delete shelf.series[key]; save(); };
 }
@@ -2757,10 +2776,10 @@ function sheetClick(e){
   if (t.dataset.mode){ tapMode = tapMode === t.dataset.mode ? null : t.dataset.mode; detV = null; return renderSeries(key); }
   if (t.dataset.ed){ const [et, en] = t.dataset.ed.split('|'); const n = +en; const E = (s.ed && s.ed[et]) || {}; const prev = JSON.parse(JSON.stringify(s)); const back = () => { shelf.series[key] = prev; save(); };
     if (tapMode === 'read'){ /* reading an omnibus/deluxe book: mark the edition read, plus the single volumes it holds when we know the span */
-      s.ed = s.ed || {}; const T = s.ed[et] = s.ed[et] || { v: [] }; const has = (T.r || []).includes(n); const rg = edRange(key, et, n);
+      s.ed = s.ed || {}; const T = s.ed[et] = s.ed[et] || { v: [] }; const has = (T.r || []).includes(n); const rg = has ? edRaw(key, et, n) : edRange(key, et, n); /* un-marking also clears a mark past the last volume, from before editions stopped there */
       T.r = has ? (T.r || []).filter(x => x !== n) : [...new Set((T.r || []).concat(n))].sort((a,b)=>a-b); if (!T.r.length) delete T.r;
       if (rg){ const span = []; for (let x = rg[0]; x <= rg[1]; x++) span.push(x); const R = new Set(s.r || []); span.forEach(x => has ? R.delete(x) : R.add(x)); s.r = R.size ? [...R].sort((a,b)=>a-b) : undefined; if (!s.r) delete s.r; }
-      logRead(has ? -1 : 1, key, rg ? [rg[0]] : []); save(); toast(`${has ? 'Unmarked' : 'Read'} ${et} ${n}${rg ? ` (Vol ${rg[0]}–${rg[1]})` : ''}${!has && readDate ? ' on ' + readDate : ''}`, back); return renderSeries(key); }
+      logRead(has ? -1 : 1, key, rg ? [rg[0]] : []); save(); toast(`${has ? 'Unmarked' : 'Read'} ${et} ${n}${rg ? ` (Vol ${edSpan(rg)})` : ''}${!has && readDate ? ' on ' + readDate : ''}`, back); return renderSeries(key); }
     if (tapMode === 'want'){ const has = (E.want || []).includes(n); s.ed = s.ed || {}; const T = s.ed[et] = s.ed[et] || { v: [] }; T.want = has ? (T.want || []).filter(x => x !== n) : [...new Set((T.want || []).concat(n))].sort((a,b)=>a-b); if (!T.want.length) delete T.want; save(); toast(has ? `${et} Vol ${n} off your wishlist` : `♥ ${et} Vol ${n} on your wishlist`, back); }
     else if ((E.v || []).includes(n)){ s.ed[et].v = E.v.filter(x => x !== n); if (!s.ed[et].v.length && !s.ed[et].want) delete s.ed[et]; if (!Object.keys(s.ed).length) delete s.ed; save(); toast(`Removed ${et} Vol ${n}`, back); }
     else { const undo = edAdd(key, s.n, et, [n]); toast(`Added ${et} Vol ${n}`, undo); }
@@ -3898,8 +3917,8 @@ function stopCam(){ try { fsStop(); } catch(e){} try { scanReader && scanReader.
 function edScanRow(out, code, b, again = ''){ const [sk, n, et] = b; const e = SNAP.s[sk]; const it = ((e.x || {})[et] || []).find(x => x[0] === n) || []; const img = it[4] ? snapImg(it[4]) : ''; const nm = e.n + (e.ln ? ' (Light Novel)' : '');
   const key = shelfKeyFor(sk); const S = key ? shelf.series[key] : null; const E = (S && S.ed && S.ed[et]) || {}; const own = (E.v || []).includes(n), want = (E.want || []).includes(n);
   const rg = edRange(key || sk, et, n) || (it[7] ? String(it[7]).split('-').map(Number) : null); const have = S ? new Set(info(key).own) : new Set(); const allIn = rg && S && Array.from({ length: rg[1] - rg[0] + 1 }, (_, j) => rg[0] + j).every(v => have.has(v));
-  const [cls, icon, big, sub] = own ? ['own', '✅', 'You own this one', `It’s in your ${nm} editions.`] : allIn ? ['own', '📚', 'You have these volumes already', `You own Vol ${rg[0]}–${rg[1]} of ${nm}, just not this edition.`] : S ? ['gap', '🧩', 'You collect this series', rg ? `This ${et} holds Vol ${rg[0]}–${rg[1]}.` : `Add it to your ${nm} editions.`] : ['new', '✨', 'New series for you', `Nothing from ${nm} on your shelf yet.`];
-  out.innerHTML = `<div class="verdict ${cls}">${img ? `<img src="${img}" alt="">` : ''}<div style="font-size:30px">${icon}</div><div class="big">${big}</div><div><b>${esc(nm)} · ${esc(et)} ${n}</b>${rg ? ` <small>(Vol ${rg[0]}–${rg[1]})</small>` : ''}</div><div style="font-size:14px;margin-top:4px">${esc(sub)}${want ? ' ♥ It’s on your wishlist.' : ''}</div></div>
+  const [cls, icon, big, sub] = own ? ['own', '✅', 'You own this one', `It’s in your ${nm} editions.`] : allIn ? ['own', '📚', 'You have these volumes already', `You own Vol ${edSpan(rg)} of ${nm}, just not this edition.`] : S ? ['gap', '🧩', 'You collect this series', rg ? `This ${et} holds Vol ${edSpan(rg)}.` : `Add it to your ${nm} editions.`] : ['new', '✨', 'New series for you', `Nothing from ${nm} on your shelf yet.`];
+  out.innerHTML = `<div class="verdict ${cls}">${img ? `<img src="${img}" alt="">` : ''}<div style="font-size:30px">${icon}</div><div class="big">${big}</div><div><b>${esc(nm)} · ${esc(et)} ${n}</b>${rg ? ` <small>(Vol ${edSpan(rg)})</small>` : ''}</div><div style="font-size:14px;margin-top:4px">${esc(sub)}${want ? ' ♥ It’s on your wishlist.' : ''}</div></div>
     <div class="row2" style="justify-content:center;flex-wrap:wrap"><button class="btn primary" id="edScanOpen">📖 Open its page</button>${own ? '' : `<button class="btn" id="edScanAdd">＋ Add to my shelf</button>${want ? '' : `<button class="btn ghost" id="edScanWant">♥ Add to wishlist</button>`}`}</div>` + again;
   const k2 = key || sk; const eo = $('#edScanOpen'); if (eo) eo.onclick = () => { try { stopCam(); } catch(e){} if (!shelf.series[k2]) shelf.series[k2] = { n: nm, v: [], t: Date.now(), tmp: 1 }; openSeries(k2); };
   const a = $('#edScanAdd'); if (a) a.onclick = () => { const undo = edAdd(k2, nm, et, [n]); toast(`Added ${nm} ${et} Vol ${n}`, undo); a.outerHTML = '<span class="chip good">Added ✓</span>'; const w = $('#edScanWant'); if (w) w.remove(); };
