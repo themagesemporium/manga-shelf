@@ -1841,7 +1841,8 @@ function importData(text){
   Object.entries(add).forEach(([k, a]) => { const cur = shelf.series[k];
     if (!a.full && !cur && SNAP && !SNAP.s[k]){ try { const r = edAddNamed(a.n, [...a.v]); if (r){ ns++; nb += r.nums.length; return; } } catch(e){} }
     if (!cur){ shelf.series[k] = a.full ? Object.assign({}, a.x) : { n: a.n, v: [...a.v].sort((x,y)=>x-y), t: Date.now() }; ns++; nb += a.v.size; return; }
-    const before = cur.v.length; cur.v = [...new Set(cur.v.concat([...a.v]))].sort((x,y)=>x-y); nb += cur.v.length - before;
+    const before = cur.v.length, had = new Set(cur.v); cur.v = [...new Set(cur.v.concat([...a.v]))].sort((x,y)=>x-y); nb += cur.v.length - before;
+    if (cur.want){ cur.want = cur.want.filter(v => had.has(v) || !a.v.has(v)); if (!cur.want.length) delete cur.want; } /* brought-in volumes come off the wishlist, like any other add */
     if (a.full){ ['r','st','rv','loc','want','sell','cond','c','m'].forEach(f => { if (a.x[f] != null && cur[f] == null) cur[f] = a.x[f]; }); } });
   if (j && j.app === 'my-manga-emporium'){ ['log','rl','other','goal','ach'].forEach(f => { if (j[f] && typeof j[f] === 'object'){ shelf[f] = Object.assign({}, j[f], shelf[f] || {}); } }); }
   return { ns, nb };
@@ -2303,6 +2304,8 @@ function setVols(key, vols, name, extra){
   const prev = shelf.series[key] ? JSON.parse(JSON.stringify(shelf.series[key])) : null; const was = finState(key);
   if (!vols.length && !(prev && (edCount(prev) || Object.values(prev.ed || {}).some(o => (o.want || []).length)))){ keepReviews(key, prev); delete shelf.series[key]; }
   else { shelf.series[key] = Object.assign({}, prev || {}, extra || {}, { n: (prev && prev.n) || name, v: [...new Set(vols)].sort((a,b)=>a-b), t: Date.now() }); if (!prev) restoreReviews(key); }
+  { /* a volume that joins the shelf comes off the wishlist (Megan, Dec 25 2026). Only the volumes added now: older hearts, and volumes held only inside an edition, stay. Undo puts them back (prev). */
+    const T = shelf.series[key], had = new Set(prev ? prev.v || [] : []); if (T && T.want && !(extra && extra.want)){ const w = T.want.filter(v => !vols.includes(v) || had.has(v)); if (w.length !== T.want.length){ if (w.length) T.want = w; else delete T.want; } } }
   try { const had = new Set(prev ? prev.v || [] : []), add = vols.filter(v => !had.has(v)); if (add.length){ feedNote(key, shelf.series[key].n, add); finNote(key, was); } } catch(e){}
   save();
   return () => { if (prev){ shelf.series[key] = prev; if (shelf.other && shelf.other[key] && shelf.other[key].rm) delete shelf.other[key]; } else delete shelf.series[key]; save(); };

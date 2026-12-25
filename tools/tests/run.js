@@ -147,6 +147,11 @@ const cloudShelf=async S=>{let b='';for(let i=0;i<8;i++){const v=S.parts['shelf'
   put('fb',seq(1,22),{Collector:{v:[12]}}); ok(finState('fb')===1,'covered = finished'); setVols('fb',seq(1,23),'FB'); ok(finT&&finT.k==='fb'&&finT.again&&finT.to===2,'the single Vol 23 is noticed'); finT=null; setVols('fb',seq(1,23),'FB'); ok(!finT,'not said twice');
   put('fb',seq(1,22)); setVols('fb',seq(1,23),'FB'); ok(finT&&!finT.again,'ordinary finish'); put('fb',seq(1,22)); edAdd('fb','FB','Collector',[12]); ok(finT&&finT.to===1,'an edition finishes it');
   put('fb',seq(1,20)); setVols('fb',seq(1,20).concat(23),'FB'); ok(!finT,'a gap left is not finished'); put('fb',seq(1,22)); edAdd('fb','FB','Collector',[12],{want:true}); ok(!finT,'a wish is not a book'); const u=(put('fb',seq(1,22)),setVols('fb',seq(1,23),'FB')); u(); ok(finState('fb')===0,'undo');
+  // hearts: a volume that is added comes off the wishlist; older hearts and volumes only inside an edition keep theirs; undo brings it back
+  { const W=()=>shelf.series.fb.want; put('fb',[1,2,19],{Collector:{v:[12]}},{want:[19,20,21,23]}); let u=setVols('fb',[1,2,19,20],'FB'); assert.deepStrictEqual(W(),[19,21,23]); pass++; u(); assert.deepStrictEqual(W(),[19,20,21,23]); assert.deepStrictEqual(shelf.series.fb.v,[1,2,19]); pass++;
+    setVols('fb',[1,2],'FB'); assert.deepStrictEqual(W(),[19,20,21,23]); pass++;                                             // taking a volume off touches no heart
+    edAdd('fb','FB','Collector',[10]); assert.deepStrictEqual(W(),[19,20,21,23]); pass++;                                     // an edition holding Vol 19-20 is not the single
+    put('fb',[1],null,{want:[2]}); const cloud=J(shelf); setVols('fb',[1,2],'FB'); ok(!('want' in shelf.series.fb),'last heart gone'); const m=combine({series:J(shelf.series)},cloud); ok(!(m.series.fb.want||[]).includes(2)&&m.series.fb.v.includes(2),'does not come back from the account copy'); }
   put('zz',[1]); SNAP=null; setVols('zz',[1,2],'zz'); ok(!finT,'quiet before the shop data loads');
   shelf=oldShelf; SNAP=oldSnap; live.clear(); }
 return pass;
