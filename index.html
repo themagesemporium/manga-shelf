@@ -2848,7 +2848,7 @@ function sheetClick(e){
   else if (t.hasAttribute('data-detclose')){ detV = null; renderSeries(key); }
   else if (t.hasAttribute('data-pvnodate')){ const d = $('#pvDate'); if (d) d.value = ''; }
   else if (t.dataset.pvstar){ const box = $('#pvStars'); const k = +t.dataset.pvstar; const cur = +box.dataset.val; const nv = cur === k ? 0 : k; box.dataset.val = nv; box.querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.pvstar <= nv)); }
-  else if (t.dataset.pvsave){ const v = +t.dataset.pvsave; const prevS = JSON.parse(JSON.stringify(s)); const prevLog = JSON.parse(JSON.stringify(shelf.log || {})), prevRl = JSON.parse(JSON.stringify(shelf.rl || {}));
+  else if (t.dataset.pvsave){ const v = +t.dataset.pvsave; const was = finState(key); const prevS = JSON.parse(JSON.stringify(s)); const prevLog = JSON.parse(JSON.stringify(shelf.log || {})), prevRl = JSON.parse(JSON.stringify(shelf.rl || {}));
     const own = $('#pvOwn').checked, rd = $('#pvRead').checked, day = $('#pvDate').value, want = $('#pvWant').checked, sell = $('#pvSell').checked, ld = $('#pvLoan').value, who = $('#pvWho').value.trim(), c = $('#pvCond').value, tx = $('#pvNote').value.trim();
     if (ld && !who){ toast('Type a name for the loan'); $('#pvWho').focus(); return; }
     const tog = (arr, on) => { const a = (arr||[]).filter(x => x !== v); if (on) a.push(v); a.sort((x,y)=>x-y); return a.length ? a : undefined; };
@@ -2863,7 +2863,7 @@ function sheetClick(e){
     const ln = Object.assign({}, s.ln); if (ld) ln[v] = { d: ld, w: who, at: (ln[v] && ln[v].d === ld && ln[v].w === who) ? ln[v].at : dayKey() }; else delete ln[v]; if (Object.keys(ln).length) s.ln = ln; else delete s.ln;
     const cn = Object.assign({}, s.cn); if (c || tx) cn[v] = Object.assign({}, c ? { c } : {}, tx ? { t: tx } : {}); else delete cn[v]; if (Object.keys(cn).length) s.cn = cn; else delete s.cn;
     detV = null; delete s.tmp; if (!s.v.length && !(s.want||[]).length){ shelf.series[key] = s; }
-    save(); if (shelf.alert && want) syncAlerts(); if (shelf.share) shareReview(key);
+    finNote(key, was); save(); if (shelf.alert && want) syncAlerts(); if (shelf.share) shareReview(key);
     toast(`Vol ${v} saved`, () => { shelf.series[key] = prevS; shelf.log = prevLog; shelf.rl = prevRl; save(); }); }
   else if (t.dataset.editnote){ const o = (s.cn||{})[t.dataset.editnote] || {}; cnCond = o.c || ''; cnNote = o.t || ''; renderSeries(key); const el = $('#cnNote'); if (el) el.focus(); }
   else if (t.dataset.unnote){ detV = null; const v = t.dataset.unnote; const cn = Object.assign({}, s.cn); delete cn[v]; const undo = patchSeries(key, { cn: Object.keys(cn).length ? cn : null }); toast(`Vol ${v} note removed`, undo); }
