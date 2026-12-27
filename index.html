@@ -2137,7 +2137,7 @@ function renderStart(){ const el = $('#startCard'), rk = $('#rank'); if (!el) re
     else if (!startHas()) toast('Add a book first, then Finds can show what you’re missing.'); else { const f = document.querySelector('.tabs [data-tab="finds"]'); if (f) f.click(); } });
   const h = $('#startHide'); if (h) h.onclick = () => { st.x = 1; ls.set('mme-start', st); track('start-hidden'); renderStart(); }; }
 function startFinds(){ try { if (!startOn()) return; const st = startState(); if (st.x || st.f || !startHas()) return; st.f = 1; ls.set('mme-start', st); renderStart(); } catch(e){} }
-function startWelcome(){ try { if (!startOn() || mode === 'loading') return; const st = startState(); if (st.x || st.w || (acct && acct.at) || Object.keys(shelf.series).length) return;
+function startWelcome(){ try { if (!startOn() || mode === 'loading' || ls.get('mme-padd')) return; const st = startState(); if (st.x || st.w || (acct && acct.at) || Object.keys(shelf.series).length) return;
     if ($('#sheet').classList.contains('on') || location.hash || /[?&](code|state|display)\b/.test(location.search)) return;   // something else is on screen, or they arrived by a special link: try next visit
     st.w = 1; ls.set('mme-start', st); track('welcome-shown');
     openSheet(`<div class="welc"><h2>Welcome to My Manga Emporium</h2><p class="sub" style="margin:0">Your manga shelf in your pocket. Three quick steps and you’re set.</p>
@@ -3665,7 +3665,7 @@ function inboxData(){ const S = shelf.series || {};
   let un = null; if (SNAP){ un = Object.keys(S).filter(k => !langOf(k) && !snapEntry(k)).map(k => [S[k].n, (S[k].v || []).length, (S[k].want || []).length]).slice(0, 80);
     Object.entries(shelf.other || {}).filter(([k, o]) => k.startsWith('x_') && o && o.n).forEach(([k, o]) => un.length < 100 && un.push([o.n, 0, 0, 'read'])); }
   return { at: Date.now(), n: Object.keys(S).length, fb: (shelf.fb || []).slice(-20), seen: shelf.msgSeen || null, notes, un, er: ERRS.length ? ERRS.map(e => ({ m: e.m, s: e.s, at: e.at, n: e.n, v: e.v, ua: e.ua })) : null }; }
-async function acctSync(){ if (!acct || !acct.at || acctBusy) return; acctBusy = true; $('#sync').textContent = 'Syncing with your account…';
+async function acctSync(){ if (!acct || !acct.at || acctBusy) return; acctBusy = true; mergeAsk = null; $('#sync').textContent = 'Syncing with your account…';
   try { const cloud = await acctPull(); try { if (shelf.rmv && shelf.rmo !== acct.cid){ delete shelf.rmv; delete shelf.rmo; } goneMine(); } catch(e){} const local = shelfBody(); const nl = shelfCount(local), nc = shelfCount(cloud); const dirty = ls.get('mme-dirty');
     if (!nc){ acctBusy = false; if (nl) await acctPush(); }
     else if (!nl || (!dirty && !acct.fresh)){ applyBody(cloud); acctBusy = false; }
@@ -3676,11 +3676,12 @@ async function acctSync(){ if (!acct || !acct.at || acctBusy) return; acctBusy =
     acctOrders().catch(() => {}); acctShip().then(() => { if (!$('#tab-reading').classList.contains('hidden')) renderReadTab(); }).catch(() => {}); liveLoad().then(() => livePush(true)); liveFromHash();
   } catch(e){ acctBusy = false; $('#sync').textContent = 'Saved on this device · account sync paused'; acctMsg = 'Couldn’t reach your account: ' + e.message; }
   renderAll(); renderFinds(); if (current) renderSeries(current); renderAcct(); }
-function askMerge(local, cloud){ openSheet(`<h2>You have two shelves</h2><p>Your store account already has a saved shelf, and this device has one too. Which should we keep?</p>
+let mergeAsk = null, acctUp = false; /* the two-shelves question, until it's answered; acctUp: login checked and the account sync started (Dec 27 2026, for the website's Add to shelf button) */
+function askMerge(local, cloud){ mergeAsk = { cloud }; openSheet(`<h2>You have two shelves</h2><p>Your store account already has a saved shelf, and this device has one too. Which should we keep?</p>
   <div class="srow" style="cursor:default"><span>Saved in your account<small>${shelfCount(cloud)} series${cloud.at ? ' · ' + new Date(cloud.at).toLocaleDateString() : ''}</small></span></div>
   <div class="srow" style="cursor:default"><span>On this device<small>${shelfCount(local)} series</small></span></div>
   <div class="row2" style="flex-wrap:wrap"><button class="btn" data-mrg="both">Combine both (recommended)</button><button class="btn ghost" data-mrg="cloud">Use my account’s shelf</button><button class="btn ghost" data-mrg="local">Use this device’s shelf</button></div>`);
-  $('#sheetBody').querySelectorAll('[data-mrg]').forEach(b => b.onclick = async () => { const w = b.dataset.mrg; const prev = JSON.parse(JSON.stringify(shelf));
+  $('#sheetBody').querySelectorAll('[data-mrg]').forEach(b => b.onclick = async () => { mergeAsk = null; const w = b.dataset.mrg; const prev = JSON.parse(JSON.stringify(shelf));
     applyBody(w === 'cloud' ? cloud : w === 'local' ? local : combine(local, cloud)); closeSheet(); renderAll(); renderFinds();
     try { await acctPush(); $('#sync').textContent = `${Object.keys(shelf.series).length} series · saved to your account`; } catch(e){ acctMsg = 'Couldn’t save to your account: ' + e.message; }
     renderAcct(); toast(w === 'both' ? 'Shelves combined' : 'Shelf chosen', () => { shelf = prev; save(); }); }); }
@@ -3733,7 +3734,7 @@ function renderAcct(){ const el = $('#acctBox'); if (!el) return; const hb = $('
   const o = $('#acctOutBtn'); if (o) o.onclick = async () => { if (ls.get('mme-dirty')) { try { await acctPush(); } catch(e){} } const idt = acct && acct.idt; acctOut(false); if (idt) location.href = ACCT.logout + '?' + new URLSearchParams({ id_token_hint: idt, post_logout_redirect_uri: redirectUri() }); }; }
 let acctBooted = false;
 async function acctBoot(){ if (window.claude || acctBooted) return; acctBooted = true; try { const c = await fetch('config.json', { cache: 'no-store' }); if (c.ok){ const j = await c.json(); if (j && j.acct) ACCT.client = j.acct; if (j && j.friends) FRIENDS_API = j.friends; if (j && j.wl1) WL1 = true; } } catch(e){}
-  if (!ACCT.client){ renderAcct(); return; } await acctCallback(); renderAcct(); try { renderStart(); setTimeout(startWelcome, 500); } catch(e){} if (acct && acct.at) acctSync(); else liveFromHash();
+  if (!ACCT.client){ renderAcct(); acctUp = true; return; } await acctCallback(); renderAcct(); try { renderStart(); setTimeout(startWelcome, 500); } catch(e){} if (acct && acct.at) acctSync(); else liveFromHash(); acctUp = true;
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && acct && acct.at && !ls.get('mme-dirty')) acctSync(); else if (document.visibilityState === 'hidden' && acct && ls.get('mme-dirty')){ clearTimeout(acctT); acctSave(); } }); }
 /* ---------- share card (Instagram story size): same look as the old My Collection card; colors follow the top genre ---------- */
 function cardData(){ const C = collectorNumbers(); let r = 0; while (r+1 < RANKS.length && (C.ever || C.books) >= RANKS[r+1][0]) r++;
@@ -4108,6 +4109,81 @@ function friendAdd(pk){ if (!pk || pk.app !== 'mme-friend' || !pk.s) { toast('Th
   toast(`👯 Added ${pk.name || 'your friend'}’s shelf (${Object.keys(pk.s).length} series)`); listView = 'friends'; const tb = document.querySelector('[data-tab="lists"]'); if (tb) tb.click(); renderLists(); }
 async function friendFromHash(){ const m = location.hash.match(/#f=([A-Za-z0-9_-]+)/); if (!m) return; history.replaceState(null, '', location.pathname);
   try { let b = m[1].replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '='; const pk = JSON.parse(await unGzB64(b)); setTimeout(() => { const nm = pk.name || 'your friend'; openSheet(`<h2>👯 Would you like to view ${esc(nm)}’s collection?</h2><p>${esc(nm)} sent you a copy of their shelf (${Object.keys(pk.s || {}).length} series). It’ll show up in your Friends so you can compare.</p><div class="row2"><button class="btn" id="invYes">Yes, add it</button><button class="btn ghost" id="invNo">No thanks</button></div>`); $('#invYes').onclick = () => { closeSheet(); friendAdd(pk); }; $('#invNo').onclick = () => { closeSheet(); toast('Invitation declined'); }; }, 600); } catch(e){ toast('That friend link didn’t open. Ask them to send it again.'); } }
+/* ---------- "Add to shelf" button on the website's product pages (Rhenda's idea; Megan, Dec 27 2026) ----------
+   The website never touches a shelf. Its button only opens the app with #add=<product ids>&t=<title>&s=<series>&v=<vol>..., and the app adds the book itself, the same way
+   a scan does, after the reader taps Add. So saving, combining, XP, wishlist hearts and Undo all work as they always have, and nothing already on a shelf can change.
+   The request waits in mme-padd (this device, 30 minutes) until the shop data is in and the account's shelf has loaded, so it also survives logging in.
+   ids: one listing, or every book of a set. b: ISBN (partner manga only have that). t / s / v / l / e / eo / n: used when the shop data doesn't know the listing yet. i: the cover, h: the page to go back to. */
+const PAD_TTL = 30 * 60e3; let padT = null, padAt = 0;
+function padParse(hash){ if (!/^#add=/.test(hash)) return null; const q = new URLSearchParams(hash.slice(1)), g = (k, n) => String(q.get(k) || '').trim().slice(0, n);
+  const b = g('b', 40).replace(/\D/g, '').slice(0, 13), i = g('i', 300), h = g('h', 255);
+  const p = { ids: g('add', 6000).split(',').filter(x => /^\d{5,20}$/.test(x)).slice(0, 250), t: g('t', 250), s: g('s', 200), v: g('v', 8), ln: q.get('ln') === '1' ? 1 : 0, l: g('l', 20).toLowerCase(), e: g('e', 20), eo: g('eo', 200), n: g('n', 8),
+    set: q.get('set') === '1' ? 1 : 0, b: /^97[89]\d{10}$/.test(b) ? b : '', i: /^(files|products)\/[\w.%\-]+(\?v=\d+)?$/.test(i) ? i : '', h: /^[^\s\/?#]+$/.test(h) ? h : '', at: Date.now() };
+  return p.ids.length || p.b || p.s ? p : null; }
+/* which books the button meant: [{ key, name, ed, vol, own, inEd }]; miss = books of a set the app can't place */
+function padBooks(p){ const out = [], seen = new Set(); let miss = 0;
+  const put = (key, name, ed, vol) => { vol = +vol; if (!(vol >= 0) || isNaN(vol)) return; const id = key + '|' + (ed || '') + '|' + vol; if (seen.has(id)) return; seen.add(id); const S = shelf.series[key], E = ed && S && S.ed && S.ed[ed];
+    const own = ed ? !!(E && (E.v || []).map(Number).includes(vol)) : !!(S && (S.v || []).map(Number).includes(vol)); out.push({ key, name, ed: ed || '', vol, own, inEd: !ed && !own && !!S && edCov(key).has(vol) }); };
+  const hit = h => { const e = SNAP.s[h[0]]; if (!e) return false; const k = edShelfKey(h[0]); put(k, shelf.series[k] ? shelf.series[k].n : e.n + (e.ln && !/light novel/i.test(e.n) ? ' (Light Novel)' : ''), h[2], h[1]); return true; };
+  const eng = !p.l || p.l === 'english';
+  p.ids.forEach(id => { const h = SNAP && snapPid.get(id); if (!h || !hit(h)) miss++; });
+  if (p.set){ /* a set's title is what the buyer sees ("Vol 1-11 Set"); its list of books can be behind, so the title wins when the set is plain volumes of one series */
+    const m = p.t.match(/^(.*?)\s+vols?\.?\s*(\d+)\s*[-–]\s*(\d+)\b/i); if (m && +m[3] >= +m[2] && +m[3] - +m[2] < 150 && !out.some(x => x.ed) && new Set(out.map(x => x.key)).size <= 1){
+      const ln = /light novel/i.test(m[1]) ? 1 : 0, nm = m[1].replace(/\s+(oversized|light novel|manga)\b/ig, '').trim(); const R = out.length ? out[0] : padSeries(nm, ln);
+      out.length = 0; seen.clear(); miss = 0; for (let v = +m[2]; v <= +m[3]; v++) put(R.key, R.name, '', v); }
+    return { books: out, miss }; }
+  if (out.length) return { books: out, miss: 0 };
+  if (p.b && SNAP && eng){ const h = snapBar.get(p.b); if (h && hit(h)) return { books: out, miss: 0 }; }
+  if (!p.s) return { books: out, miss };
+  if (!eng){ const T = padSeries(p.s, 0, p.l); put(T.key, T.name, '', p.v || 1); }
+  else if (p.e && p.e !== 'Single' && p.eo && ED_TYPES.includes(p.e) && +p.n){ const k = edKeyFor(p.eo, !!p.ln); put(k, edNameFor(k, p.eo, !!p.ln), p.e, p.n); }
+  else { const T = padSeries(p.s, p.ln); put(T.key, T.name, '', p.v || 1); }
+  return { books: out, miss: 0 }; }
+/* a series by name: the entry already on the shelf, else the shop's, else a new one. Other languages keep their own entry ("One Piece (Japanese edition)"). */
+function padSeries(n, ln, lang){ if (lang && lang !== 'english'){ const base = baseName(n), L = lang[0].toUpperCase() + lang.slice(1), k = handleize(base) + '-' + lang, name = base + ' (' + L + ' edition)';
+    const ex = shelf.series[k] ? k : Object.keys(shelf.series).find(x => shelf.series[x].n.toLowerCase() === name.toLowerCase()); return { key: ex || k, name: ex ? shelf.series[ex].n : name }; }
+  return aiResolve(n, !!ln); }
+function padAdd(books){ const G = {}, undo = []; books.filter(b => !b.own).forEach(b => { const g = G[b.key + '|' + b.ed] || (G[b.key + '|' + b.ed] = { key: b.key, name: b.name, ed: b.ed, v: [] }); g.v.push(b.vol); });
+  Object.values(G).forEach(g => undo.push(g.ed ? edAdd(g.key, g.name, g.ed, g.v) : setVols(g.key, (shelf.series[g.key] ? shelf.series[g.key].v || [] : []).concat(g.v), g.name)));
+  return undo.length ? () => undo.slice().reverse().forEach(f => f()) : null; }
+function padFromHash(){ if (window.claude) return; const p = padParse(location.hash); if (!p) return; history.replaceState(null, '', location.pathname + location.search); ls.set('mme-padd', p); track('site-add-open');
+  padAt = Date.now(); openSheet('<h2>Add to your shelf</h2><p class="sub" id="padWait"><span class="spin"></span>&nbsp; Finding your book…</p>'); padRun(); }
+/* wait for the account's shelf (and for "You have two shelves" to be answered) and the shop data, then show the book */
+async function padRun(){ clearTimeout(padT); const p = ls.get('mme-padd'); if (!p) return; if (!(Date.now() - p.at < PAD_TTL)){ ls.set('mme-padd', null); return; } if (!padAt) padAt = Date.now();
+  const asking = mergeAsk && $('#sheet').classList.contains('on') && $('#sheetBody [data-mrg]'); if (!SNAP) loadSnap().catch(() => {});
+  if (!acctUp || acctBusy || asking || (!SNAP && Date.now() - padAt < 20e3)){ if (asking) padAt = Date.now(); padT = setTimeout(padRun, 200); return; }
+  ls.set('mme-padd', null); padAt = 0; if (p.go && acct && acct.at) padDo(p); else padSheet(p); }
+const padWhat = B => { const G = {}; B.forEach(b => { const k = b.name + (b.ed ? ' · ' + b.ed : ''); (G[k] = G[k] || { v: [], ed: b.ed }).v.push(b.vol); }); return Object.entries(G).map(([n, g]) => `<b>${esc(n)}${g.ed ? '' : ' ·'} ${g.ed ? '' : 'Vol '}${esc(compactVols(g.v.sort((a, b) => a - b)))}</b>`).join('<br>'); };
+const padImg = (p, B) => { let u = p.i ? CDN + p.i + (p.i.includes('?') ? '&' : '?') + 'width=240' : ''; if (!u && SNAP && B[0]){ const h = snapEntry(B[0].key); const im = h && (h[1].i || []).find(x => x[4]); if (im) u = snapImg(im[4]); } return u ? `<img src="${esc(u)}" alt="" onerror="this.remove()">` : '<div style="font-size:30px">📗</div>'; };
+const padBox = (cls, p, B, big, sub) => `<div class="verdict ${cls}">${padImg(p, B)}<div class="big">${big}</div><div>${padWhat(B)}</div>${sub ? `<div style="font-size:14px;margin-top:4px">${sub}</div>` : ''}</div>`;
+const padRow = h => `<div class="row2" style="justify-content:center;flex-wrap:wrap">${h}</div>`;
+function padSheet(p){ const { books, miss } = padBooks(p); const fresh = books.filter(b => !b.own), have = books.length - fresh.length, inn = !!(acct && acct.at);
+  if (!books.length){ padLookup(p); return; }
+  if (!fresh.length){ track('site-add-have'); openSheet(padBox('own', p, books, '✅ Already on your shelf', books.length > 1 ? 'You have every volume in this set.' : '') + padRow('<button class="btn" id="padSee">See it on my shelf</button><button class="btn ghost" id="padBack">Keep shopping</button>')); padWire(p, books); return; }
+  const n = fresh.length, notes = [];
+  if (have) notes.push(`You already have ${have} of these ${books.length}, so we’ll just add the rest.`); if (miss) notes.push(`${miss} ${miss === 1 ? 'book' : 'books'} in this set ${miss === 1 ? 'isn’t' : 'aren’t'} in the app yet. You can add ${miss === 1 ? 'it' : 'them'} by hand.`);
+  if (n === 1 && fresh[0].inEd) notes.push('You have this volume inside a bigger edition already. Add it if you own the single too.');
+  if (!inn) notes.push('Log in with your email and it saves to your account. New here? It’s our free manga shelf tracker, and logging in makes your account.');
+  const add = n > 1 ? `＋ Add ${n} books` : '＋ Add to my shelf';
+  openSheet(padBox('ser', p, fresh, n > 1 ? 'Add these to your shelf?' : 'Add this to your shelf?', notes.join('<br>')) + padRow(inn || !ACCT.client ? `<button class="btn" id="padAdd">${add}</button><button class="btn ghost" id="padBack">Not now</button>` : `<button class="btn" id="padLogin">Log in and add ${n > 1 ? 'them' : 'it'}</button><button class="btn ghost" id="padAdd">Add on this device only</button>`));
+  const a = $('#padAdd'); if (a) a.onclick = () => padDo(p); const l = $('#padLogin'); if (l) l.onclick = () => { ls.set('mme-padd', Object.assign({}, p, { go: 1, at: Date.now() })); track('site-add-login'); acctLogin(); }; padWire(p, fresh); }
+function padDo(p){ if (mergeAsk){ /* they closed "You have two shelves" without choosing: keep both, so saving this book can't drop either one */ const m = mergeAsk; mergeAsk = null; applyBody(combine(shelfBody(), m.cloud)); }
+  const { books } = padBooks(p), fresh = books.filter(b => !b.own); if (!fresh.length){ padSheet(p); return; }
+  const undo = padAdd(books), inn = !!(acct && acct.at); track('site-add'); if (inn && !acctBusy){ clearTimeout(acctT); acctSave(); }
+  openSheet(padBox('own', p, fresh, '✅ On your shelf!', inn ? 'It’s saved to your account.' : 'It’s saved on this device. Log in any time to keep it everywhere.') + padRow('<button class="btn" id="padBack">Keep shopping</button><button class="btn ghost" id="padSee">See it on my shelf</button><button class="btn ghost" id="padUndo">Undo</button>'));
+  $('#padUndo').onclick = () => { undo(); closeSheet(); toast(fresh.length > 1 ? 'Taken off your shelf' : `Took ${fresh[0].name} ${fresh[0].ed ? fresh[0].ed + ' ' : 'Vol '}${fresh[0].vol} back off`); }; padWire(p, fresh); }
+function padWire(p, B){ const s = $('#padSee'); if (s) s.onclick = () => { if (shelf.series[B[0].key]) openSeries(B[0].key); else closeSheet(); };
+  const b = $('#padBack'); if (b) b.onclick = async () => { /* let the save finish first: this can close the tab */ b.disabled = true; for (let i = 0; i < 40 && acct && acct.at && ls.get('mme-dirty') && navigator.onLine; i++) await new Promise(r => setTimeout(r, 100));
+    closeSheet(); try { window.close(); } catch(e){} setTimeout(() => { location.href = STORE + (p.h ? '/products/' + encodeURIComponent(p.h) : ''); }, 250); }; }
+/* not in the shop's book data: use the scanner's own lookup by ISBN, or let them type it in */
+async function padLookup(p){ openSheet('<h2>Add to your shelf</h2><div id="padOut"></div>'); const out = $('#padOut'), back = padRow('<button class="btn ghost" id="padBack">Keep shopping</button>');
+  if (p.b){ const c = await isbnCommunity(p.b); if (!document.contains(out)) return; if (c) commRow(out, p.b, c, back); else await webBookRow(out, p.b, back); }
+  else { out.innerHTML = `<p class="note">We couldn’t match this one by itself. You can type it in and it’ll go on your shelf.</p>` + padRow('<button class="btn" id="padType">✏️ Type it in</button><button class="btn ghost" id="padBack">Keep shopping</button>'); const t = $('#padType'); if (t) t.onclick = () => openAdd('type', { name: p.t.replace(/[,:]?\s*(vol(ume)?s?\.?|#)\s*\d+.*$/i, '').trim(), vols: p.v || '' }); }
+  padWire(p, []); }
+/* Signed out, a shelf lives only on this device. With the app open in two tabs, the older one would write its old copy over a book added in the newer one, so it takes the newer copy as soon as it's saved. (Signed in, the account's own check does this.) */
+window.addEventListener('storage', e => { if (e.key !== 'mme-shelf' || !e.newValue || window.claude || mode !== 'local' || (acct && acct.at)) return;
+  try { const s = JSON.parse(e.newValue); if (!s || !s.series) return; shelf = s; rmBase = rmOn() ? rmSnap() : null; xpLast = null; if (current && !shelf.series[current]) closeSheet(); renderAll(); renderFinds(); if (current) renderSeries(current); } catch(err){} });
+window.addEventListener('hashchange', padFromHash);
 function friendKey(fk, f){ if (shelf.series[fk]) return fk; const n = normName(f.n); return Object.keys(shelf.series).find(k => normName(shelf.series[k].n) === n) || null; }
 function holdsHTML(){ const it = holds.items; const by = {}; it.forEach(x => { (by[x.s] = by[x.s] || []).push(x); });
   const tot = it.reduce((a, x) => a + (+x.p || 0), 0);
@@ -4378,6 +4454,7 @@ renderAcct();
 cartChip();
 boot();
 friendFromHash();
+padFromHash(); if (ls.get('mme-padd') && !window.claude) padRun();
 /* ---------- ✨ AI helpers (Nov 2026): shelf scan, the Librarian, monthly wrap. Calls go through the friends worker (/ai/...), which holds the API key. ---------- */
 const aiNeedLogin = () => { toast('Log in first (Account) to use this'); try { openAcct(); } catch(e){} };
 async function aiApi(feat, body){ if (!FRIENDS_API) throw new Error('Not available right now'); if (!acct || !acct.at){ aiNeedLogin(); throw new Error('Log in first'); } try { return await fapi('/ai/' + feat, body); } catch(e){ if (/not found/i.test(e.message)) throw new Error('This is coming very soon ✨ Check back in a little while!'); throw e; } }
