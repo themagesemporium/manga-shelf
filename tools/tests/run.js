@@ -12,7 +12,7 @@ const HTML=fs.readFileSync(ROOT+'index.html','utf8');
 // 1. the app script parses
 { const a=HTML.indexOf('<script>\n(() => {'); assert(a>0,'app script not found'); const b=HTML.indexOf('>',a)+1, e=HTML.indexOf('</script>',b); new Function(HTML.slice(b,e)); }
 function grab(starts){ const L=HTML.split('\n'); return starts.map(st=>{ const idx=L.map((l,i)=>l.startsWith(st)?i:-1).filter(i=>i>=0); assert(idx.length===1,'expected exactly one line starting with: '+st+' (found '+idx.length+')'); let j=idx[0]+1; while(j<L.length&&(L[j].startsWith('  ')||L[j].startsWith('\t'))) j++; if(L[j]==='}'||L[j]==='};') j++; return L.slice(idx[0],j).join('\n'); }).join('\n'); }
-const SRC=grab(['let DG = true;','const mfq = ','const dgErr = ','const PARTS = 8','async function acctPull(','function shelfBody(','async function acctPush(','function shelfCount(','const mergeOpen = ','async function mergeKeep(','function applyBody(','function rmSnap(','function rmTrack(','function rmMerge(','function rmApply(','function keepBoth(','function combine(a, b)','function setVols(','function removeSeries(','function goneFix(','function goneMine(','function edCount(','function edAdd(','function keepReviews(','function restoreReviews(','const normName = ','function isLN(','function ints(','function everDone(','function info(','const ED_KNOWN = ','function edKnown(','function edStop(','function edRange(','const edSpan = ','function edRaw(','function edCov(','let finT = null;','function finState(','function finNote(']);
+const SRC=grab(['let DG = true;','const mfq = ','const dgErr = ','const PARTS = 8','const SK = ','async function acctPull(','function shelfBody(','async function acctPush(','function shelfCount(','const mergeOpen = ','async function mergeKeep(','function applyBody(','function rmSnap(','function rmTrack(','function rmMerge(','function rmApply(','function keepBoth(','function combine(a, b)','function setVols(','function removeSeries(','function goneFix(','function goneMine(','function edCount(','function edAdd(','function keepReviews(','function restoreReviews(','const normName = ','function isLN(','function ints(','function everDone(','function info(','const ED_KNOWN = ','function edKnown(','function edStop(','function edRange(','const edSpan = ','function edRaw(','function edCov(','let finT = null;','function finState(','function finNote(']);
 // ---- stand-ins for the rest of the app
 const store={}; const ls={get:k=>k in store?JSON.parse(store[k]):null,set:(k,v)=>{store[k]=JSON.stringify(v)}};
 let shelf={series:{}}, rmBase=null, acct=null, shopMsgs,boxes,holds,mergeAsk=null,storeWish=null,SNAP=null,current=null,acctChg=0,acctT=null, RMFLAG=null;
@@ -21,8 +21,8 @@ const gzB64=async s=>zlib.gzipSync(Buffer.from(s)).toString('base64'), unGzB64=a
 const inboxData=()=>({}),siteMirror=()=>[],livePush=()=>{},wishPush=async()=>{},track=()=>{},renderAll=()=>{},renderFinds=()=>{},renderSeries=()=>{},msgUI=()=>{},staffDevice=()=>{},langMigrate=()=>{},edMigrate=()=>{},acctSave=()=>{},feedNote=()=>{};
 const live=new Map(); function snapEntry(k){ return SNAP&&SNAP.s[k]?[k,SNAP.s[k]]:null; }   // the shop's data, for the edition tests
 const save=()=>{goneFix();rmTrack();};   // the parts of the real save() that change the shelf
-let acctGql;
-eval(SRC.replace(/^let DG/m,'var DG').replace(/^const (mfq|dgErr|PARTS)/gm,'var $1').replace(/^let finT/m,'var finT').replace(/^const (normName|ED_KNOWN|edSpan)/gm,'var $1')+'\n'+fs.readFileSync(__dirname+'/combine-v1.js','utf8').replace('function combineV1(','function combineOld(')+`
+let acctGql; let PROF=null; const profCheck=()=>{};   // no family profile open: the account's own shelf
+eval(SRC.replace(/^let DG/m,'var DG').replace(/^const (mfq|dgErr|PARTS|SK)/gm,'var $1').replace(/^let finT/m,'var finT').replace(/^const (normName|ED_KNOWN|edSpan)/gm,'var $1')+'\n'+fs.readFileSync(__dirname+'/combine-v1.js','utf8').replace('function combineV1(','function combineOld(')+`
 ;globalThis.T={getDG:()=>DG,setDG:v=>{DG=v}};`);
 let pass=0; const ok=(c,m)=>{assert(c,m);pass++;};
 const J=x=>JSON.parse(JSON.stringify(x));
@@ -168,8 +168,10 @@ const C={ // fake customers
  'gid://shopify/Customer/5':{mme:{},bak:{}},                                                                                                           // not an app user
  'gid://shopify/Customer/6':{mme:{shelf0:['"EEE"','2026-11-28T10:00:00Z']},bak:{[`d${day}_at`]:JSON.stringify({at:'2026-11-21T03:00:00.000Z',n:3}),[`d${day}_1`]:'"x"',[`d${day}_2`]:'"y"'}}, // shorter than last week's copy
 };
+const P={}; // customers with family profiles: id -> {list, kid parts}
 window._api=async(q,v)=>{
- if(/customers\(first/.test(q)) return {data:{customers:{pageInfo:{hasNextPage:false},nodes:Object.entries(C).map(([id,c])=>({id,m0:c.mme.shelf0?{value:c.mme.shelf0[0],updatedAt:c.mme.shelf0[1]}:null,bk:c.bak[`d${day}_at`]?{value:c.bak[`d${day}_at`]}:null}))}}};
+ if(/^query\(\$id:ID!\)\{customer\(id:\$id\)\{k1_0/.test(q)){ const p=P[v.id],o={bak:{nodes:Object.keys(C[v.id].bak).map(k=>({namespace:'mme_bak',key:k}))}}; for(const k of [1,2,3,4]){ for(const i of [0,1]) o[`k${k}_${i}`]=p.kid[`kid${k}_${i}`]||null; const b=C[v.id].bak[`k${k}_d${day}_at`]; o['b'+k]=b?{value:b}:null; } return {data:{customer:o}}; }
+ if(/customers\(first/.test(q)) return {data:{customers:{pageInfo:{hasNextPage:false},nodes:Object.entries(C).map(([id,c])=>({id,m0:c.mme.shelf0?{value:c.mme.shelf0[0],updatedAt:c.mme.shelf0[1]}:null,bk:c.bak[`d${day}_at`]?{value:c.bak[`d${day}_at`]}:null,pf:P[id]?{value:JSON.stringify(P[id].list)}:null}))}}};
  if(/metafields\(namespace:"mme_bak"/.test(q)) return {data:{customer:{metafields:{nodes:Object.keys(C[v.id].bak).map(k=>({namespace:'mme_bak',key:k}))}}}};
  if(/^query\(\$id/.test(q)){const c=C[v.id],o={};for(let i=0;i<8;i++){const m=c.mme['shelf'+i];o['m'+i]=m?{value:m[0],type:'json'}:null;}o.old=c.bak[`d${day}_at`]?{value:c.bak[`d${day}_at`]}:null;return {data:{customer:o}};}
  if(/metafieldsDelete/.test(q)){v.m.forEach(x=>{delete C[x.ownerId].bak[x.key]});return {data:{metafieldsDelete:{userErrors:[]}}};}
@@ -184,8 +186,12 @@ const backupTests=async()=>{ const B=await _sbRun();
  // source shelves untouched
  assert(C['gid://shopify/Customer/1'].mme.shelf0[0]==='"AAA"');
  const B2=await _sbRun(); assert(B2.copied===0&&B2.skipped===4,'second run same day copies nothing');
+ // family profiles: each extra shelf is copied once a day, a removed one's copies go, the account's own copies are untouched
+ { const id='gid://shopify/Customer/2', own=JSON.stringify(C[id].bak); P[id]={list:[{id:'1',n:'A',at:7}],kid:{kid1_0:{value:'"KID"',updatedAt:'2026-12-27T10:00:00Z'},kid1_1:{value:'""',updatedAt:'x'},kid2_0:{value:'""',updatedAt:'x'}}}; C[id].bak[`k2_d1_0`]='"GONE"';
+  let K=await _sbRun(); assert(K.kids===1&&K.kidsPurged===1&&!K.err.length); const b=C[id].bak; assert(b[`k1_d${day}_0`]==='"KID"'&&b[`k1_d${day}_1`]==='null'&&JSON.parse(b[`k1_d${day}_at`]).made===7&&!('k2_d1_0' in b)); for(const [k,v] of Object.entries(JSON.parse(own))) assert(b[k]===v);
+  K=await _sbRun(); assert(K.kids===0,'once a day'); P[id].list=[{id:'1',n:'B',at:9}]; K=await _sbRun(); assert(K.kids===1&&JSON.parse(b[`k1_d${day}_at`]).made===9,'a new profile in the same slot starts over'); delete P[id]; }
  // a permission error stops quietly
- const real=window._api; window._api=async(q,v)=>{ if(/metafieldsSet/.test(q)) throw new Error('Shopify refused: access denied'); return real(q,v); }; C['gid://shopify/Customer/1'].bak={}; const B3=await _sbRun(); assert(B3.err.length===1&&B3.fin); return 3;
+ const real=window._api; window._api=async(q,v)=>{ if(/metafieldsSet/.test(q)) throw new Error('Shopify refused: access denied'); return real(q,v); }; C['gid://shopify/Customer/1'].bak={}; const B3=await _sbRun(); assert(B3.err.length===1&&B3.fin); return 4;
 };
 
 // ---- bingo cards: 2026 cards never change, and there is no Borrowed square from January 2027 on (Megan, Dec 26 2026)
