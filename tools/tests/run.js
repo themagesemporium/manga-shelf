@@ -188,6 +188,15 @@ const backupTests=async()=>{ const B=await _sbRun();
  const real=window._api; window._api=async(q,v)=>{ if(/metafieldsSet/.test(q)) throw new Error('Shopify refused: access denied'); return real(q,v); }; C['gid://shopify/Customer/1'].bak={}; const B3=await _sbRun(); assert(B3.err.length===1&&B3.fin); return 3;
 };
 
+// ---- bingo cards: 2026 cards never change, and there is no Borrowed square from January 2027 on (Megan, Dec 26 2026)
+const bingoTests=()=>{ const RD=Date, src=grab(['function dayKey(','function loanOf(','function seeded(','function serMeta(']) + '\n' + grab(['const BINGO_POOL']) + '\n];\n' + grab(['function monthChal(']);
+ const mkF=new Function('Date','shelf','SNAP','snapEntry','isLN','save','setTimeout',src+'\n;return monthChal();');
+ const card=(y,m)=>{ class D extends RD{ constructor(...a){ if(a.length) super(...a); else super(y,m,15,12); } } return mkF(D,{series:{}},null,()=>null,()=>false,()=>{},()=>{}).sq.map(x=>x[0]); };
+ const dec=card(2026,11); assert.deepStrictEqual(dec,DEC26,'December 2026 card changed');
+ for(let k=0;k<24;k++){ const c=card(2027+(k/12|0),k%12); assert(c.length===25&&c[12]==='FREE ⭐'&&new Set(c).size===25&&!c.some(x=>/borrow/i.test(x)),'bad card '+k); }
+ return 2; };
+const DEC26=["Drama","Horror","Series of 20+ vols","Mystery","A one-shot","Vol 10 or later","A Vol 1","Started this month","Shojo","A finished series","Sports","A light novel","FREE ⭐","Spice 3+ 🌶️","Action","3 vols in one day","Seinen","Romance","Series of 3 or fewer","A final volume","Historical","Sci-Fi","Has an anime","Borrowed (library or friend)","Psychological"];
+
 // ---- 5. app error report
 const aeNow=Date.now(); let aeSaved=null;
 const aeIb=er=>({value:JSON.stringify({at:1,n:3,er})});
@@ -195,4 +204,4 @@ const AEC=[{id:'1',ib:aeIb([{m:'Boom',s:'at a < at b',at:aeNow-1000,n:3,v:'v:abc
 const aeApi=async(q,v)=>{ if(/customers\(first/.test(q)) return {data:{customers:{pageInfo:{hasNextPage:false},nodes:AEC}}}; if(/shop\{id\}/.test(q)) return {data:{shop:{id:'gid://shopify/Shop/1'}}}; if(/metafieldsSet/.test(q)){aeSaved=v.m[0];return {data:{metafieldsSet:{userErrors:[]}}};} throw new Error('unexpected'); };
 const errorReportTests=async()=>{ window._api=aeApi; (0,eval)(fs.readFileSync(ROOT+'tools/app-errors.js','utf8')); const E=await _aeRun(); const val=JSON.parse(aeSaved.value); assert(aeSaved.namespace==='mme_app'&&aeSaved.key==='app_errors'); assert(E.distinct===2&&E.readers===3&&val.list[0].m==='Boom'&&val.list[0].users===2&&val.list[0].n===4&&val.list[0].ua.length===2&&val.list.length===2,'error report adds up wrong'); return 2; };
 
-savingTests.then(async n=>{ const m=await backupTests(); const e=await errorReportTests(); console.log('All tests passed ('+(n+m+e+1)+' checks).'); }).catch(e=>{ console.error('TEST FAILED:',e&&e.stack||e); process.exit(1); });
+savingTests.then(async n=>{ const m=await backupTests(); const e=await errorReportTests(); const g=bingoTests(); console.log('All tests passed ('+(n+m+e+g+1)+' checks).'); }).catch(e=>{ console.error('TEST FAILED:',e&&e.stack||e); process.exit(1); });

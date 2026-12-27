@@ -1101,7 +1101,9 @@ function monthChal(){
   if (mk >= '2026-12'){ const ds = Object.keys(L).filter(d => d.slice(0, 7) === mk && L[d] > 0).sort(); let run = 0, best = 0, prev = null; ds.forEach(k => { const t = new Date(k + 'T12:00:00'); run = prev && Math.round((t - prev) / 864e5) === 1 ? run + 1 : 1; best = Math.max(best, run); prev = t; }); POOL.push(['⚡ Streak week', 'Read 7 days in a row this month.', best, 7], ['📆 Every weekend', 'Read on 4 different weekend days this month.', ds.filter(k => [0, 6].includes(new Date(k + 'T12:00:00').getDay())).length, 4]); }
   const order = POOL.map((p, i) => [rnd(), i]).sort((a, b) => a[0] - b[0]).slice(0, 3).map(x => POOL[x[1]]);
   const list = order.map(([t, d, n, goal]) => ({ t, d, n: Math.min(n, goal), goal, done: n >= goal }));
-  const sq = BINGO_POOL.map((p, i) => [rnd(), i]).sort((a, b) => a[0] - b[0]).slice(0, 24).map(x => BINGO_POOL[x[1]]);
+  // no Borrowed square from January 2027 on (Megan, Dec 26 2026); December 2026 and earlier keep the full list so their cards don't reshuffle
+  const BP = mk >= '2027-01' ? BINGO_POOL.filter(p => !/^Borrowed/.test(p[0])) : BINGO_POOL;
+  const sq = BP.map((p, i) => [rnd(), i]).sort((a, b) => a[0] - b[0]).slice(0, 24).map(x => BP[x[1]]);
   sq.splice(12, 0, ['FREE ⭐', null]);
   // each volume read can fill only one square (best possible matching), so a Bingo needs 5 different reads
   const uniq = []; const seenR = new Set(); reads.forEach(r => { const id = r.key + '|' + r.v; if (!seenR.has(id) && known(r.key)){ seenR.add(id); uniq.push(r); } });
