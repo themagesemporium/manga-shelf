@@ -222,6 +222,7 @@ const siteAddTests=()=>{ const run=new Function('J','assert',`const STORE='',CDN
   { const r=padBooks(L({add:'80001,1111111',set:'1',t:'Bird Vol 1-11 Set'})); ok(r.books.length===11&&r.miss===0&&r.books.every(b=>b.key==='bird'),'set follows its title'); }
   ok(padBooks(L({add:'70008',set:'1',t:'Nora Omnibus Vol 22-24 Set'})).books[0].ed==='Omnibus','a set of omnibuses stays omnibuses');
   ok(padBooks(L({add:'81001',set:'1',t:'Last Light Novel Vol 1-3 Set'})).books.map(b=>b.key+b.vol).join()==='last-ln1,last-ln2,last-ln3','light novel set');
+  ok(padBooks(L({add:'',set:'1',t:'Crossroad Vol 1-7 Set'})).books.map(b=>b.key+b.vol).join()==='crossroad1,crossroad2,crossroad3,crossroad4,crossroad5,crossroad6,crossroad7','a set with no book list still works');
   ok(padBooks(L({add:'1234567',s:'Nora',v:'5',l:'Japanese',b:'9780000000099'})).books[0].key==='nora-japanese','other languages keep their own entry');
   ok(padBooks(L({add:'1234567',b:'978000000009951999'})).books[0].vol===9,'partner manga by ISBN');
   ok(padBooks(L({add:'1234567',t:'Mystery'})).books.length===0,'unknown listing adds nothing');
