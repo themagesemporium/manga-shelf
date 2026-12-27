@@ -204,4 +204,27 @@ const AEC=[{id:'1',ib:aeIb([{m:'Boom',s:'at a < at b',at:aeNow-1000,n:3,v:'v:abc
 const aeApi=async(q,v)=>{ if(/customers\(first/.test(q)) return {data:{customers:{pageInfo:{hasNextPage:false},nodes:AEC}}}; if(/shop\{id\}/.test(q)) return {data:{shop:{id:'gid://shopify/Shop/1'}}}; if(/metafieldsSet/.test(q)){aeSaved=v.m[0];return {data:{metafieldsSet:{userErrors:[]}}};} throw new Error('unexpected'); };
 const errorReportTests=async()=>{ window._api=aeApi; (0,eval)(fs.readFileSync(ROOT+'tools/app-errors.js','utf8')); const E=await _aeRun(); const val=JSON.parse(aeSaved.value); assert(aeSaved.namespace==='mme_app'&&aeSaved.key==='app_errors'); assert(E.distinct===2&&E.readers===3&&val.list[0].m==='Boom'&&val.list[0].users===2&&val.list[0].n===4&&val.list[0].ua.length===2&&val.list.length===2,'error report adds up wrong'); return 2; };
 
-savingTests.then(async n=>{ const m=await backupTests(); const e=await errorReportTests(); const g=bingoTests(); console.log('All tests passed ('+(n+m+e+g+1)+' checks).'); }).catch(e=>{ console.error('TEST FAILED:',e&&e.stack||e); process.exit(1); });
+// ---- the website's "Add to shelf" button (Dec 27 2026): the link is read safely, finds the right book, and adding only ever adds
+const siteAddTests=()=>{ const run=new Function('J','assert',`const STORE='',CDN='',ED_TYPES=['2-in-1','3-in-1','Omnibus','Deluxe','Collector','Box Set','Variant'];
+  let shelf={series:{}}; const SNAP={s:{nora:{n:'Nora',i:[[1],[2],[9]],x:{Omnibus:[[8,0,0,'','','','70008','22-24']]}},bird:{n:'Bird',i:[]},'last-ln':{n:'Last',ln:1,i:[]}},al:{}};
+  const snapPid=new Map([['90001',['nora',1]],['90009',['nora',9]],['70008',['nora',8,'Omnibus']],['80001',['bird',1]],['81001',['last-ln',1]]]),snapBar=new Map([['9780000000099',['nora',9]]]);
+  const edShelfKey=k=>k,edKeyFor=b=>b.toLowerCase(),edNameFor=(k,b)=>b,edCov=k=>new Set(k==='nora'&&shelf.series.nora&&shelf.series.nora.ed?[22,23,24]:[]),baseName=n=>n.trim(),handleize=x=>x.toLowerCase().replace(/[^a-z0-9]+/g,'-'),aiResolve=(n,ln)=>({key:handleize(n)+(ln?'-ln':''),name:n+(ln?' (Light Novel)':'')});
+  const edAdd=(k,n,t,v)=>{const S=shelf.series[k]=shelf.series[k]||{n,v:[]};S.ed=S.ed||{};S.ed[t]=S.ed[t]||{v:[]};const p=S.ed[t].v;S.ed[t].v=p.concat(v);return()=>{S.ed[t].v=p;};},setVols=(k,v,n)=>{const p=shelf.series[k];shelf.series[k]=Object.assign({},p||{n},{v:[...new Set(v)].sort((a,b)=>a-b)});return()=>{if(p)shelf.series[k]=p;else delete shelf.series[k];};};
+  ${grab(['function padParse(','function padBooks(','function padSeries(','function padAdd('])}
+  let n=0; const ok=(c,m)=>{assert(c,'site add: '+m);n++;}; const L=o=>padParse('#'+new URLSearchParams(o));
+  ok(!padParse('#f=abc')&&!padParse('#add=')&&!padParse('#add=<img>'),'other links ignored');
+  { const p=L({add:'90009',i:'https://evil.com/x.png',h:'//evil.com/a',b:'978000000009951999'}); ok(p.i===''&&p.h===''&&p.b==='9780000000099','only shop pictures and pages; partner barcode cut to the ISBN'); }
+  shelf={series:{nora:{n:'Nora',v:[1,2],want:[9],r:[1],st:5,ed:{Omnibus:{v:[8]}}}}}; const before=J(shelf);
+  { const {books}=padBooks(L({add:'90001'})); ok(books.length===1&&books[0].own,'owned volume seen'); ok(padAdd(books)===null,'nothing to add'); assert.deepStrictEqual(shelf,before); }
+  { const {books}=padBooks(L({add:'70008'})); ok(books[0].ed==='Omnibus'&&books[0].own,'owned omnibus seen'); }
+  ok(padBooks(L({add:'1234567',s:'Nora',v:'23.0'})).books[0].inEd,'volume inside an omnibus is flagged');
+  { const {books}=padBooks(L({add:'90009'})); const u=padAdd(books); assert.deepStrictEqual(shelf.series.nora.v,[1,2,9]); assert.deepStrictEqual(shelf.series.nora.ed,before.series.nora.ed); u(); assert.deepStrictEqual(shelf,before); ok(true,'add and undo'); }
+  { const r=padBooks(L({add:'80001,1111111',set:'1',t:'Bird Vol 1-11 Set'})); ok(r.books.length===11&&r.miss===0&&r.books.every(b=>b.key==='bird'),'set follows its title'); }
+  ok(padBooks(L({add:'70008',set:'1',t:'Nora Omnibus Vol 22-24 Set'})).books[0].ed==='Omnibus','a set of omnibuses stays omnibuses');
+  ok(padBooks(L({add:'81001',set:'1',t:'Last Light Novel Vol 1-3 Set'})).books.map(b=>b.key+b.vol).join()==='last-ln1,last-ln2,last-ln3','light novel set');
+  ok(padBooks(L({add:'1234567',s:'Nora',v:'5',l:'Japanese',b:'9780000000099'})).books[0].key==='nora-japanese','other languages keep their own entry');
+  ok(padBooks(L({add:'1234567',b:'978000000009951999'})).books[0].vol===9,'partner manga by ISBN');
+  ok(padBooks(L({add:'1234567',t:'Mystery'})).books.length===0,'unknown listing adds nothing');
+  return n;`); return run(J,assert); };
+
+savingTests.then(async n=>{ const m=await backupTests(); const e=await errorReportTests(); const g=bingoTests(); const w=siteAddTests(); console.log('All tests passed ('+(n+m+e+g+w+1)+' checks).'); }).catch(e=>{ console.error('TEST FAILED:',e&&e.stack||e); process.exit(1); });
