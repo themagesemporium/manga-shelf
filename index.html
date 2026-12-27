@@ -3460,7 +3460,7 @@ async function wishPush(){ if (!WL1 || !acct || !acct.cid) return; let now = wis
   if (r.metafieldsSet.userErrors && r.metafieldsSet.userErrors.length) return; storeWish = val; ls.set('mme-wlsig', wishSig(now));
   const seen = new Set(ls.get('mme-swseen') || []); now.forEach(it => seen.add(handleize(it.s) + (it.ln ? '-ln' : '') + '|' + it.v)); ls.set('mme-swseen', [...seen]);
   try { if (FRIENDS_API) await fapi('/wl/touch', {}); } catch(e){} }
-async function acctPush(tries, plain){ if (!acct || !acct.cid) return; const chg0 = acctChg; const b = await gzB64(JSON.stringify(shelfBody()));
+async function acctPush(tries, plain){ if (!acct || !acct.cid) return; if (mergeAsk || acct.fresh) await mergeKeep(); if (!acct) return; const chg0 = acctChg; const b = await gzB64(JSON.stringify(shelfBody()));
   if (b.length > PARTS * CHUNK) throw new Error('shelf too big to save to your account');
   const mfs = []; for (let i = 0; i < PARTS; i++) mfs.push({ ownerId: acct.cid, namespace: 'mme', key: 'shelf' + i, type: 'json', value: JSON.stringify(b.slice(i * CHUNK, (i + 1) * CHUNK)) });
   try { mfs.push({ ownerId: acct.cid, namespace: 'mme', key: 'inbox', type: 'json', value: JSON.stringify(inboxData()) }); } catch(e){}
@@ -3479,7 +3479,7 @@ async function acctPush(tries, plain){ if (!acct || !acct.cid) return; const chg
   acct.saved = Date.now(); ls.set('mme-acct', acct); if (acctChg === chg0) ls.set('mme-dirty', 0); else { clearTimeout(acctT); acctT = setTimeout(acctSave, 1500); } livePush(); try { await wishPush(); } catch(e){} }
 let acctChg = 0; /* bumped on every change; a push only clears mme-dirty if nothing changed while it was uploading (Nov 20 2026) */
 function acctQueue(){ if (!acct || !acct.at) return; acctChg++; ls.set('mme-dirty', 1); clearTimeout(acctT); acctT = setTimeout(acctSave, 2500); }
-async function acctSave(){ if (acctBusy){ acctQueue(); return; } acctBusy = true;
+async function acctSave(){ if (acctBusy || mergeOpen()){ acctQueue(); return; } acctBusy = true;
   try { await acctPush(); $('#sync').textContent = 'Saved to your account'; } catch(e){ $('#sync').textContent = 'Saved on this device · account sync paused'; acctMsg = 'Couldn’t save to your account: ' + e.message; errNote('Account save failed: ' + (e && e.message || e), e && e.stack); }
   acctBusy = false; renderAcct(); }
 function shelfCount(o){ return o && o.series ? Object.keys(o.series).length : 0; }
@@ -3667,9 +3667,9 @@ function inboxData(){ const S = shelf.series || {};
   return { at: Date.now(), n: Object.keys(S).length, fb: (shelf.fb || []).slice(-20), seen: shelf.msgSeen || null, notes, un, er: ERRS.length ? ERRS.map(e => ({ m: e.m, s: e.s, at: e.at, n: e.n, v: e.v, ua: e.ua })) : null }; }
 async function acctSync(){ if (!acct || !acct.at || acctBusy) return; acctBusy = true; mergeAsk = null; $('#sync').textContent = 'Syncing with your account…';
   try { const cloud = await acctPull(); try { if (shelf.rmv && shelf.rmo !== acct.cid){ delete shelf.rmv; delete shelf.rmo; } goneMine(); } catch(e){} const local = shelfBody(); const nl = shelfCount(local), nc = shelfCount(cloud); const dirty = ls.get('mme-dirty');
-    if (!nc){ acctBusy = false; if (nl) await acctPush(); }
+    if (!nc){ acctBusy = false; delete acct.fresh; if (nl) await acctPush(); }
     else if (!nl || (!dirty && !acct.fresh)){ applyBody(cloud); acctBusy = false; }
-    else if (acct.fresh){ acctBusy = false; delete acct.fresh; ls.set('mme-acct', acct); askMerge(local, cloud); return; }
+    else if (acct.fresh){ acctBusy = false; ls.set('mme-acct', acct); askMerge(local, cloud); return; }   /* fresh stays on until they choose, so closing the question asks again next time instead of dropping a shelf */
     else { applyBody(combine(local, cloud)); acctBusy = false; await acctPush(); }
     delete acct.fresh; ls.set('mme-acct', acct); $('#sync').textContent = `${Object.keys(shelf.series).length} series · saved to your account`; acctMsg = '';
     applyStoreWish();
@@ -3677,11 +3677,16 @@ async function acctSync(){ if (!acct || !acct.at || acctBusy) return; acctBusy =
   } catch(e){ acctBusy = false; $('#sync').textContent = 'Saved on this device · account sync paused'; acctMsg = 'Couldn’t reach your account: ' + e.message; }
   renderAll(); renderFinds(); if (current) renderSeries(current); renderAcct(); }
 let mergeAsk = null, acctUp = false; /* the two-shelves question, until it's answered; acctUp: login checked and the account sync started (Dec 27 2026, for the website's Add to shelf button) */
+/* Closing "You have two shelves" without choosing used to be unsafe (fixed Dec 27 2026): the next change saved this device's shelf over the account's. Until they choose, acct.fresh stays on:
+   the question comes back at the next sync, nothing is saved while it's on screen, and a save that can't wait keeps both shelves first (mergeKeep), so neither one can be lost. */
+const mergeOpen = () => !!(mergeAsk && $('#sheet').classList.contains('on') && $('#sheetBody [data-mrg]'));
+async function mergeKeep(){ if (!acct || !(mergeAsk || acct.fresh)) return; const cloud = mergeAsk ? mergeAsk.cloud : await acctPull(); mergeAsk = null; if (acct){ delete acct.fresh; ls.set('mme-acct', acct); }
+  if (cloud && shelfCount(cloud)){ applyBody(combine(shelfBody(), cloud)); try { renderAll(); renderFinds(); if (current) renderSeries(current); } catch(e){} track('merge-kept-both'); } }
 function askMerge(local, cloud){ mergeAsk = { cloud }; openSheet(`<h2>You have two shelves</h2><p>Your store account already has a saved shelf, and this device has one too. Which should we keep?</p>
   <div class="srow" style="cursor:default"><span>Saved in your account<small>${shelfCount(cloud)} series${cloud.at ? ' · ' + new Date(cloud.at).toLocaleDateString() : ''}</small></span></div>
   <div class="srow" style="cursor:default"><span>On this device<small>${shelfCount(local)} series</small></span></div>
   <div class="row2" style="flex-wrap:wrap"><button class="btn" data-mrg="both">Combine both (recommended)</button><button class="btn ghost" data-mrg="cloud">Use my account’s shelf</button><button class="btn ghost" data-mrg="local">Use this device’s shelf</button></div>`);
-  $('#sheetBody').querySelectorAll('[data-mrg]').forEach(b => b.onclick = async () => { mergeAsk = null; const w = b.dataset.mrg; const prev = JSON.parse(JSON.stringify(shelf));
+  $('#sheetBody').querySelectorAll('[data-mrg]').forEach(b => b.onclick = async () => { mergeAsk = null; if (acct && acct.fresh){ delete acct.fresh; ls.set('mme-acct', acct); } const w = b.dataset.mrg; const prev = JSON.parse(JSON.stringify(shelf));
     applyBody(w === 'cloud' ? cloud : w === 'local' ? local : combine(local, cloud)); closeSheet(); renderAll(); renderFinds();
     try { await acctPush(); $('#sync').textContent = `${Object.keys(shelf.series).length} series · saved to your account`; } catch(e){ acctMsg = 'Couldn’t save to your account: ' + e.message; }
     renderAcct(); toast(w === 'both' ? 'Shelves combined' : 'Shelf chosen', () => { shelf = prev; save(); }); }); }
@@ -3717,7 +3722,7 @@ async function forgetAll(){ const y = $('#forgetYes'); if (y){ y.disabled = true
     closeSheet(); const idt = acct && acct.idt; acctOut(false); renderAll(); renderFinds(); toast('Your app data was deleted');
     if (idt) setTimeout(() => { location.href = ACCT.logout + '?' + new URLSearchParams({ id_token_hint: idt, post_logout_redirect_uri: redirectUri() }); }, 1500); }
   catch(e){ if (y){ y.disabled = false; y.textContent = 'Yes, delete everything'; } toast('Couldn’t delete: ' + e.message); } }
-function acctOut(expired){ acct = null; ls.set('mme-acct', null); holds = null; ls.set('mme-holds', null); acctMsg = expired ? 'Your login expired. Log in again to keep syncing.' : ''; $('#sync').textContent = 'Saved on this device only'; renderAcct(); }
+function acctOut(expired){ acct = null; mergeAsk = null; ls.set('mme-acct', null); holds = null; ls.set('mme-holds', null); acctMsg = expired ? 'Your login expired. Log in again to keep syncing.' : ''; $('#sync').textContent = 'Saved on this device only'; renderAcct(); }
 function renderAcct(){ const el = $('#acctBox'); if (!el) return; const hb = $('#acctHdr'); if (!ACCT.client || window.claude){ el.classList.add('hidden'); if (hb){ hb.classList.remove('hidden'); hb.classList.add('ghost'); hb.textContent = '⤓ Backup'; hb.onclick = () => openAcct('io'); } return; } el.classList.remove('hidden');
   if (hb){ const on = acct && acct.at; hb.classList.remove('hidden'); hb.classList.toggle('ghost', !!on); if (on){ const nm = (shelf.card && shelf.card.name) || acct.name || 'Account'; hb.innerHTML = avHTML(myAv(), nm).replace('class="av', 'class="av av-sm') + ' ' + esc(acct.name || 'Account'); } else hb.textContent = 'Log in'; hb.title = on ? 'Signed in' + (acct.email ? ' as ' + acct.email : '') : 'Log in or back up your shelf';
     hb.onclick = () => openAcct(); }
@@ -4150,7 +4155,7 @@ function padFromHash(){ if (window.claude) return; const p = padParse(location.h
   padAt = Date.now(); openSheet('<h2>Add to your shelf</h2><p class="sub" id="padWait"><span class="spin"></span>&nbsp; Finding your book…</p>'); padRun(); }
 /* wait for the account's shelf (and for "You have two shelves" to be answered) and the shop data, then show the book */
 async function padRun(){ clearTimeout(padT); const p = ls.get('mme-padd'); if (!p) return; if (!(Date.now() - p.at < PAD_TTL)){ ls.set('mme-padd', null); return; } if (!padAt) padAt = Date.now();
-  const asking = mergeAsk && $('#sheet').classList.contains('on') && $('#sheetBody [data-mrg]'); if (!SNAP) loadSnap().catch(() => {});
+  const asking = mergeOpen(); if (!SNAP) loadSnap().catch(() => {});
   if (!acctUp || acctBusy || asking || (!SNAP && Date.now() - padAt < 20e3)){ if (asking) padAt = Date.now(); padT = setTimeout(padRun, 200); return; }
   ls.set('mme-padd', null); padAt = 0; if (p.go && acct && acct.at) padDo(p); else padSheet(p); }
 const padWhat = B => { const G = {}; B.forEach(b => { const k = b.name + (b.ed ? ' · ' + b.ed : ''); (G[k] = G[k] || { v: [], ed: b.ed }).v.push(b.vol); }); return Object.entries(G).map(([n, g]) => `<b>${esc(n)}${g.ed ? '' : ' ·'} ${g.ed ? '' : 'Vol '}${esc(compactVols(g.v.sort((a, b) => a - b)))}</b>`).join('<br>'); };
@@ -4167,7 +4172,7 @@ function padSheet(p){ const { books, miss } = padBooks(p); const fresh = books.f
   const add = n > 1 ? `＋ Add ${n} books` : '＋ Add to my shelf';
   openSheet(padBox('ser', p, fresh, n > 1 ? 'Add these to your shelf?' : 'Add this to your shelf?', notes.join('<br>')) + padRow(inn || !ACCT.client ? `<button class="btn" id="padAdd">${add}</button><button class="btn ghost" id="padBack">Not now</button>` : `<button class="btn" id="padLogin">Log in and add ${n > 1 ? 'them' : 'it'}</button><button class="btn ghost" id="padAdd">Add on this device only</button>`));
   const a = $('#padAdd'); if (a) a.onclick = () => padDo(p); const l = $('#padLogin'); if (l) l.onclick = () => { ls.set('mme-padd', Object.assign({}, p, { go: 1, at: Date.now() })); track('site-add-login'); acctLogin(); }; padWire(p, fresh); }
-function padDo(p){ if (mergeAsk){ /* they closed "You have two shelves" without choosing: keep both, so saving this book can't drop either one */ const m = mergeAsk; mergeAsk = null; applyBody(combine(shelfBody(), m.cloud)); }
+async function padDo(p){ if (mergeAsk) await mergeKeep(); /* they closed "You have two shelves" without choosing */
   const { books } = padBooks(p), fresh = books.filter(b => !b.own); if (!fresh.length){ padSheet(p); return; }
   const undo = padAdd(books), inn = !!(acct && acct.at); track('site-add'); if (inn && !acctBusy){ clearTimeout(acctT); acctSave(); }
   openSheet(padBox('own', p, fresh, '✅ On your shelf!', inn ? 'It’s saved to your account.' : 'It’s saved on this device. Log in any time to keep it everywhere.') + padRow('<button class="btn" id="padBack">Keep shopping</button><button class="btn ghost" id="padSee">See it on my shelf</button><button class="btn ghost" id="padUndo">Undo</button>'));
