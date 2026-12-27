@@ -688,7 +688,8 @@ let BADGES = [];   // {key:{n, v:[numbers], h?, t?}}
 const SHOP_CH = [
   { m: '2026-10', l: 'October 2026', name: 'Spooky Reader', i: '🎃', t: 'genre', g: 'horror', n: 3, d: 'Get 3 horror books from the shop in October 2026' },
   { m: '2026-11', l: 'November 2026', name: 'Series Starter', i: '🧭', t: 'vol1', n: 3, d: 'Start 3 new series (any 3 Vol 1s) from the shop in November 2026' },
-  { m: '2026-12', l: 'December 2026', name: 'Holiday Haul', i: '🎁', t: 'books', n: 10, d: 'Get 10 manga or light novels from the shop in December 2026' }
+  { m: '2026-12', l: 'December 2026', name: 'Holiday Haul', i: '🎁', t: 'books', n: 10, d: 'Get 10 manga or light novels from the shop in December 2026' },
+  { m: '2027-01', l: 'January 2027', name: 'Fresh Start', i: '🎉', t: 'books', n: 5, d: 'Get 5 manga or light novels from the shop in January 2027' }
 ];
 const shopMonth = d => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit' }).format(new Date(d)).slice(0, 7); } catch(e){ return String(d || '').slice(0, 7); } };
 let docRef = null, mcp = null, mode = 'loading', dbRef = null, myId = null;
