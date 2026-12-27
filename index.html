@@ -4119,7 +4119,7 @@ function padParse(hash){ if (!/^#add=/.test(hash)) return null; const q = new UR
   const b = g('b', 40).replace(/\D/g, '').slice(0, 13), i = g('i', 300), h = g('h', 255);
   const p = { ids: g('add', 6000).split(',').filter(x => /^\d{5,20}$/.test(x)).slice(0, 250), t: g('t', 250), s: g('s', 200), v: g('v', 8), ln: q.get('ln') === '1' ? 1 : 0, l: g('l', 20).toLowerCase(), e: g('e', 20), eo: g('eo', 200), n: g('n', 8),
     set: q.get('set') === '1' ? 1 : 0, b: /^97[89]\d{10}$/.test(b) ? b : '', i: /^(files|products)\/[\w.%\-]+(\?v=\d+)?$/.test(i) ? i : '', h: /^[^\s\/?#]+$/.test(h) ? h : '', at: Date.now() };
-  return p.ids.length || p.b || p.s ? p : null; }
+  return p.ids.length || p.b || p.s || (p.set && p.t) ? p : null; }
 /* which books the button meant: [{ key, name, ed, vol, own, inEd }]; miss = books of a set the app can't place */
 function padBooks(p){ const out = [], seen = new Set(); let miss = 0;
   const put = (key, name, ed, vol) => { vol = +vol; if (!(vol >= 0) || isNaN(vol)) return; const id = key + '|' + (ed || '') + '|' + vol; if (seen.has(id)) return; seen.add(id); const S = shelf.series[key], E = ed && S && S.ed && S.ed[ed];
