@@ -25,7 +25,7 @@ window._laRun = async (opt = {}) => {
     /* Dec 27 2026: Marketplace Connect reads the Amazon condition from custom.amazon_condition. Only Amazon's own codes work; anything else shows as Not set. */
     if (opt.fix){
       const T = p.tags.map(t => t.toLowerCase());
-      const ac = /ex library/i.test(p.title) || T.includes('ebay-acceptable') ? 'used_acceptable' : T.includes('cond-new') || T.includes('brand new') || /brand new|sealed|pre-?order/i.test(p.title) ? 'new_new' : T.includes('cond-verygood') ? 'used_very_good' : 'used_good';
+      const ac = /ex library/i.test(p.title) || T.includes('ebay-acceptable') ? 'used_acceptable' : T.includes('cond-new') || T.includes('brand new') || /brand new|sealed(?! dvd)|pre-?order/i.test(p.title) ? 'new_new' : T.includes('cond-verygood') ? 'used_very_good' : 'used_good';
       if (g(p, 'amazon_condition') !== ac){ const r = await _api(`mutation($m:[MetafieldsSetInput!]!){metafieldsSet(metafields:$m){userErrors{message}}}`, { m: [{ ownerId: p.id, namespace: 'custom', key: 'amazon_condition', value: ac }] }); if (r.data && !r.data.metafieldsSet.userErrors.length) LA.fixed++; else LA.err.push('amazon condition ' + p.title); }
     }
     if (!p.vendor || /mage/i.test(p.vendor)) prob.push('vendor (publisher)');
