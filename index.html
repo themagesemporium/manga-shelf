@@ -467,6 +467,10 @@ html.cm #rank .bar,html.cm #rankNext,html.cm #lvlBox,html.cm #badges,html.cm .ac
 html:has(#sheet.on),html:has(#sheet.on) body,html:has(.vpop) body{overflow:hidden}.vpop,.vpopc{overscroll-behavior:contain}
 .av{width:28px;height:28px;border-radius:50%;object-fit:cover;display:inline-grid;place-items:center;background:var(--surface-2);font-size:17px;line-height:1;vertical-align:middle;overflow:hidden;flex:none}.av.lg{width:56px;height:56px;font-size:32px}.av.av-sm{width:22px;height:22px;font-size:14px;margin:-3px 2px -3px -4px;background:#fff}.avl{font-weight:800;font-size:14px;color:var(--accent)}.av.lg.avl{font-size:24px}.avgrid{display:flex;flex-wrap:wrap;gap:8px}.avopt{background:none;border:2px solid transparent;border-radius:50%;padding:2px;cursor:pointer}.avopt:hover,.avopt:focus-visible{border-color:var(--accent)}
 .note{font-size:13px;color:var(--muted);background:var(--surface-2);border-radius:12px;padding:10px 12px}
+/* iPhones zoom the whole page in when you tap a box whose text is under 16px, and stay zoomed: the page then runs off the right edge (Megan, Dec 28 2026) */
+@media (hover:none) and (pointer:coarse){input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),select,textarea{font-size:16px!important}}
+.redit label{display:block;font-weight:700;font-size:13.5px;margin:10px 0 0}.redit input{display:block;width:100%;min-width:0;min-height:44px;margin-top:4px;font:inherit;font-size:16px;font-weight:400;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);-webkit-appearance:none;appearance:none}.redit input:disabled{opacity:.65}
+.redit .two{display:flex;gap:8px}.redit .two label{flex:1 1 0;min-width:0}
 .row2{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 
 /* fab + toast */
@@ -1082,6 +1086,68 @@ function logRead(n, key, vols, day){ if (!n) return; const L = shelf.log || (she
   if (key && vols && vols.length){ const R = shelf.rl || (shelf.rl = {}); let a = R[k] || [];
     if (n > 0) vols.forEach(x => { const t = key + '|' + x; if (!a.includes(t)) a.push(t); }); else a = a.filter(t => !vols.some(x => t === key + '|' + x));
     if (a.length) R[k] = a; else delete R[k]; } }
+/* ---------- Edit a logged read: its day, title, volume, stars and review (Megan, Dec 28 2026) ----------
+   A read is one line in shelf.rl[day] ('key|vol') plus one in the day's count (shelf.log[day]); the read tick is in the series' r list, the review in its vr.
+   readMove() carries all of it, so counts, reviews and ticks are the same before and after.
+   shelf.ach.mvd = {'day#key|vol': when} remembers where a read was moved away from, so combining with an older copy from another device can't bring it back twice.
+   shelf.ach.keep = {rd, day, wk}: fixing a date or title never costs XP, so the highest count reached stays the floor in xpCalc(). */
+const goodDay = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') && d >= '1950-01-01' && d <= dayKey() && !isNaN(new Date(d + 'T12:00:00'));
+const dayName = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, Object.assign({ month: 'long', day: 'numeric' }, d.slice(0, 4) === dayKey().slice(0, 4) ? {} : { year: 'numeric' }));
+function mvdNote(id){ const A = shelf.ach || (shelf.ach = {}), M = A.mvd || (A.mvd = {}); M[id] = Math.floor(Date.now() / 1000); const cut = M[id] - 90 * 86400; Object.keys(M).forEach(k => { if (M[k] < cut) delete M[k]; }); }
+/* Move one logged line. False = nothing moved (it isn't there any more, or that day already has the same volume). */
+function readMove(day, tok, day2, tok2){ const R = shelf.rl || (shelf.rl = {}), L = shelf.log || (shelf.log = {}); if (!(R[day] || []).includes(tok) || (day === day2 && tok === tok2) || (R[day2] || []).includes(tok2)) return false;
+  if (day === day2) R[day] = R[day].map(t => t === tok ? tok2 : t);
+  else { R[day] = R[day].filter(t => t !== tok); if (!R[day].length) delete R[day]; const n = Math.max((L[day] || 0) - 1, (R[day] || []).length); if (n > 0) L[day] = n; else delete L[day];
+    R[day2] = (R[day2] || []).concat(tok2); L[day2] = Math.max((L[day2] || 0) + 1, R[day2].length); }
+  mvdNote(day + '#' + tok); return true; }
+const xpCounts = () => { const o = {}; try { xpCalc().parts.forEach(p => { if (p[0] === 'rd' || p[0] === 'day' || p[0] === 'wk') o[p[0]] = p[2]; }); } catch(e){} return o; };
+function xpKeep(was){ const now = xpCounts(); Object.keys(was).forEach(k => { if ((now[k] || 0) < was[k]){ const A = shelf.ach || (shelf.ach = {}); (A.keep || (A.keep = {}))[k] = was[k]; } }); }
+/* What a typed title means: a series on the shelf, one the shop lists, or something else you read. */
+function readTarget(raw){ raw = String(raw || '').trim(); const nm = raw.toLowerCase(); const S = shelf.series; const same = Object.keys(S).find(x => S[x].n.toLowerCase() === nm); if (same) return { k: same, on: true, n: S[same].n };
+  const k = Object.keys(S).find(x => S[x].n.toLowerCase().includes(nm)); if (k && confirmOwnMatch(k, nm)) return { k, on: true, n: S[k].n };
+  const sk = SNAP ? (fixFind(raw, /light novel/i.test(raw)) || spellFind(raw, /light novel/i.test(raw))) : null; const own = sk && Object.keys(S).find(x => { const h = snapEntry(x); return h && h[0] === sk; }); if (own) return { k: own, on: true, n: S[own].n };
+  return { k: sk || ('x_' + handleize(raw).replace(/-/g, '_')), on: false, n: sk ? SNAP.s[sk].n : raw }; } // matched to the shop's series: cover, genres and Bingo squares work
+const readName = k => (shelf.series[k] || (shelf.other || {})[k] || (SNAP && SNAP.s[k]) || {}).n || k;
+/* A read logged from an omnibus or other edition: the line holds the first volume inside it, so its title and volume are changed from the series page. */
+function readFromEd(k, v){ const s = shelf.series[k]; if (!s || typeof v !== 'number') return ''; for (const [et, E] of Object.entries(s.ed || {})) for (const n of (E.r || [])){ const rg = edRange(k, et, n); if (rg && rg[0] === v && rg[1] > rg[0]) return et + ' ' + n; } return ''; }
+/* The change itself. o = {title, vol, day, st, t}. Gives back {err} or {msg, undo}. */
+function readEdit(day, tok, o){ const i = tok.lastIndexOf('|'), k = tok.slice(0, i), vs = tok.slice(i + 1), v = vs === '' || isNaN(+vs) ? vs : +vs; const cp = x => x == null ? undefined : JSON.parse(JSON.stringify(x));
+  if (!((shelf.rl || {})[day] || []).includes(tok)) return { err: 'That book isn’t logged on this day any more' };
+  if (!goodDay(o.day)) return { err: o.day > dayKey() ? 'Pick today or an earlier day' : 'Pick the day you read it' };
+  const title = String(o.title || '').trim(), vt = String(o.vol == null ? '' : o.vol).trim().replace(/^vol(?:ume)?\.?\s*/i, ''); if (!title) return { err: 'Type the title' };
+  let v2 = v; if (vt !== vs){ if (!/^\d+(\.\d+)?$/.test(vt) || !(+vt > 0)) return { err: 'Type one volume number (1 for a one-shot)' }; v2 = +vt; }
+  const T = title === readName(k) ? { k, on: !!shelf.series[k], n: title } : readTarget(title); const tok2 = T.k + '|' + v2, moved = tok2 !== tok;
+  if (moved && readFromEd(k, v)) return { err: 'This was read as part of an omnibus. Open the series to change which book it was' };
+  if ((moved || o.day !== day) && ((shelf.rl[o.day]) || []).includes(tok2)) return { err: `${T.n}${v2 !== '' ? ' Vol ' + v2 : ''} is already logged on ${dayName(o.day)}` };
+  const S = shelf.series, O = shelf.other || (shelf.other = {}); const keys = [...new Set([k, T.k])]; const prev = { s: keys.map(x => cp(S[x])), o: keys.map(x => cp(O[x])), rl: cp(shelf.rl), log: cp(shelf.log || {}), keep: cp((shelf.ach || {}).keep) }; const was = xpCounts();
+  const from = S[k] || O[k] || (O[k] = { n: readName(k) }), to = S[T.k] || O[T.k] || (O[T.k] = { n: T.n }); if (!S[T.k] && /^x_/.test(T.k)) to.n = T.n;
+  readMove(day, tok, o.day, tok2); const again = moved && Object.values(shelf.rl).some(l => l.includes(tok)); /* the same volume is also logged on another day */
+  if (moved){ const had = (from.r || []).includes(v); if (had && !again){ from.r = from.r.filter(x => x !== v); if (!from.r.length) delete from.r; }
+    if (typeof v2 === 'number' && (S[T.k] || had)) to.r = [...new Set((to.r || []).concat(v2))].sort((a, b) => a - b); }
+  /* the review goes along with the read; one that's already on the other volume is never replaced */
+  let note = ''; { const st = +o.st || 0, t = String(o.t || '').trim(), r0 = (from.vr || {})[v], r2 = moved ? (to.vr || {})[v2] : null, has = r => !!(r && (r.st || r.t));
+    const put = (x, vol, base) => { const vr = Object.assign({}, x.vr); if (st || t) vr[vol] = Object.assign({}, base, { st: st || undefined, t: t || undefined, d: (base || {}).d || dayKey() }); else delete vr[vol]; if (Object.keys(vr).length) x.vr = vr; else delete x.vr; x.t = x.t || Date.now(); };
+    if (!moved || (has(r0) && (has(r2) || again))){ if (st !== ((r0 || {}).st || 0) || t !== ((r0 || {}).t || '')) put(from, v, r0); if (moved) note = `. Your review stayed with Vol ${v}`; }
+    else if (has(r2)){ if (st || t) to.vr = Object.assign({}, to.vr, { [v2]: Object.assign({}, r2, { st: r2.st || st || undefined, t: [r2.t, t !== r2.t ? t : ''].filter(Boolean).join('\n\n') || undefined }) }); }
+    else { put(to, v2, r0); if (from.vr && from !== to || from.vr && v !== v2){ const vr = Object.assign({}, from.vr); delete vr[v]; if (Object.keys(vr).length) from.vr = vr; else delete from.vr; } } }
+  /* a title that was only there because of this line goes away with it */
+  if (T.k !== k){ const left = Object.values(shelf.rl).some(l => l.some(t => t.slice(0, t.lastIndexOf('|')) === k)); if (!left){ if (S[k]){ if (stubEmpty(S[k])) delete S[k]; } else if (O[k] && !Object.keys(O[k].vr || {}).length && !['st', 'rv', 'r', 'ln', 'm', 'fin'].some(f => O[k][f] != null)) delete O[k]; } }
+  xpKeep(was);
+  return { k: T.k, msg: (moved ? `Changed to ${T.n}${v2 !== '' ? ' Vol ' + v2 : ''}` : 'Saved') + (o.day !== day ? (moved ? ', read ' : `: ${T.n}${v2 !== '' ? ' Vol ' + v2 : ''}, read `) + dayName(o.day) : '') + note,
+    undo: () => { keys.forEach((x, j) => { if (prev.s[j]) S[x] = prev.s[j]; else delete S[x]; const Q = shelf.other || (shelf.other = {}); if (prev.o[j]) Q[x] = prev.o[j]; else delete Q[x]; }); shelf.rl = prev.rl; shelf.log = prev.log; const A = shelf.ach || (shelf.ach = {}); if (prev.keep) A.keep = prev.keep; else delete A.keep; if (moved || o.day !== day) mvdNote(o.day + '#' + tok2); } }; }
+function openRead(day, tok){ const i = tok.lastIndexOf('|'), k = tok.slice(0, i), vs = tok.slice(i + 1), v = vs === '' || isNaN(+vs) ? vs : +vs; const s = shelf.series[k] || (shelf.other || {})[k] || {}; const r = (s.vr || {})[v] || {}; const ed = readFromEd(k, v), nm = readName(k); current = null; let st = r.st || 0;
+  openSheet(`<h2>${esc(nm)}${vs !== '' ? ' · Vol ' + esc(vs) : ''}</h2>${shelf.series[k] ? '' : '<p class="sub" style="margin:0">Not on your shelf, but your read and review are still saved.</p>'}
+    <div class="redit"><label>Title<input id="reT" value="${esc(nm)}" list="reSl" autocomplete="off"${ed ? ' disabled' : ''}></label><datalist id="reSl">${Object.values(shelf.series).map(x => `<option value="${esc(x.n)}">`).join('')}</datalist>
+    <div class="two"><label>Volume<input id="reV" value="${esc(vs)}" inputmode="decimal" autocomplete="off"${ed ? ' disabled' : ''}></label><label>Date read<input type="date" id="reD" max="${dayKey()}" value="${esc(day)}"></label></div>
+    ${ed ? `<p class="sub" style="margin:6px 0 0">You read this as ${esc(ed)}. To change which book it was, open the series.</p>` : ''}
+    <label for="reR">Your rating and review</label></div>
+    <div class="stars" role="radiogroup" aria-label="Rating">${[1,2,3,4,5].map(n => `<button type="button" data-rest="${n}" class="${st >= n ? 'on' : ''}" aria-label="${n} star${n > 1 ? 's' : ''}">★</button>`).join('')}</div>
+    <textarea class="rv" id="reR" rows="3" placeholder="What did you think?">${esc(r.t || '')}</textarea><div class="row2" style="margin-top:8px"><button class="btn" id="reSave">Save</button><button class="btn ghost" data-close>Cancel</button></div>`);
+  document.querySelectorAll('[data-rest]').forEach(b => b.onclick = () => { const n = +b.dataset.rest; st = st === n ? 0 : n; document.querySelectorAll('[data-rest]').forEach(x => x.classList.toggle('on', +x.dataset.rest <= st)); });
+  $('#reSave').onclick = () => { const d2 = $('#reD').value; const x = readEdit(day, tok, { title: $('#reT').value, vol: $('#reV').value, day: d2, st, t: $('#reR').value }); if (x.err){ toast(x.err); return; }
+    calDay = d2; calM = new Date(+d2.slice(0, 4), +d2.slice(5, 7) - 1, 1); closeSheet(); save(); if (shelf.share) [...new Set([k, x.k])].forEach(q => shelf.series[q] && shareReview(q)); track('cal-edit'); toast(x.msg, () => { x.undo(); calDay = day; calM = new Date(+day.slice(0, 4), +day.slice(5, 7) - 1, 1); save(); }); }; }
+document.addEventListener('click', e => { const b = e.target.closest('[data-redit]'); if (!b || e.target.closest('[data-unlog]')) return; if (calDay) openRead(calDay, b.dataset.redit); });
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.srow[data-redit]')){ e.preventDefault(); if (calDay) openRead(calDay, e.target.dataset.redit); } });
 /* ---------- paid membership (groundwork; nothing is locked yet) ----------
    Megan sets the customer metafield custom.app_member_until (a date) in Shopify; acctPull reads it into acct.paid.
    To put a feature behind the paid plan later, flip its entry in PAID_LOCKS to true and wrap the feature with canUse('name'). */
@@ -1230,8 +1296,9 @@ function xpCalc(){ const P = []; const add = (k, label, n, each, cap) => { const
   const fixes = Object.values(byDay).reduce((a, o) => a + o.fix, 0), msgDays = Object.values(byDay).reduce((a, o) => a + o.msg, 0);
   let ach = 0; try { ach = (BADGES || []).filter(b => b[2] >= b[3] && !/Level Up|Rising Star|Holo Hunter|Legendary|Mythic Card/.test(b[0])).length; } catch(e){}
   const fr = Object.keys(shelf.friends || {}).length;
-  add('own', 'Books you’ve owned', own, 2); add('rd', 'Volumes read', rd, 5); add('st', 'Star ratings', stars, 3); add('rv', 'Reviews (20+ words)', revs, 15);
-  add('done', 'Series completed', done, 50); add('want', 'Wishlist adds', want, 1, 200); add('day', 'Reading days', days.length, 5); add('wk', '7-day reading streaks', weeks, 25);
+  const KP = (shelf.ach || {}).keep || {}; /* fixing a read's date or title never costs XP (see readEdit) */
+  add('own', 'Books you’ve owned', own, 2); add('rd', 'Volumes read', Math.max(rd, KP.rd || 0), 5); add('st', 'Star ratings', stars, 3); add('rv', 'Reviews (20+ words)', revs, 15);
+  add('done', 'Series completed', done, 50); add('want', 'Wishlist adds', want, 1, 200); add('day', 'Reading days', Math.max(days.length, KP.day || 0), 5); add('wk', '7-day reading streaks', Math.max(weeks, KP.wk || 0), 25);
   /* Monthly challenges and Bingo pay XP every month, with the achievements as a bonus on top (Megan, Nov 22 2026).
      Months finished before per-challenge tracking existed (in ach.chm with no ach.chc entries) count as all 3. */
   { const A = shelf.ach || {}; const chc = A.chc || []; const withC = new Set(chc.map(x => String(x).slice(0, 7)));
@@ -1486,10 +1553,10 @@ function renderReadTab(){
     dayHTML = `<div class="st-sec"><h3>${new Date(calDay+'T12:00:00').toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</h3>
     ${ard.map(a => `<div class="srow" style="cursor:default"><span>${a.ic} ${esc(a.t)}<small>${esc(a.sub)}</small></span></div>`).join('')}
     ${rel.map(p => `<div class="srow" style="cursor:default"><span>📦 ${esc(p.title)}<small>Comes out this day · $${p.price.toFixed(2)}</small></span><a class="btn gold sm" href="${STORE}/products/${encodeURIComponent(p.handle)}" target="_blank" rel="noopener">Pre-order</a></div>`).join('')}
-    ${items.map(t => { const [k,v] = t.split('|'); const s = shelf.series[k] || (shelf.other||{})[k]; const on = !!shelf.series[k] && !isNaN(+v); const r = on && (s.vr||{})[+v]; const st = r && r.st ? '★'.repeat(r.st) : '';
-      return `<div class="srow"${on ? ` data-calrev="${esc(t)}" role="button" tabindex="0" aria-label="${esc(s.n)} Vol ${esc(v)}: ${r && (r.st || r.t) ? 'see your review' : 'leave a review'}"` : s ? ` data-orev="${esc(t)}" role="button" tabindex="0" aria-label="Review ${esc(s.n)}"` : ' style="cursor:default"'}><span>📖 ${esc(s ? s.n : k)}<small>Vol ${esc(v)}${!shelf.series[k] ? ' · not on your shelf · ✍️ Tap to review' : on ? (st ? ' · ' + st : r && r.t ? ' · reviewed' : ' · ✍️ Tap to review') : ''}</small></span><button class="btn ghost sm" data-unlog="${esc(t)}">Remove</button></div>`; }).join('')}
+    ${items.length ? '<div data-readday>' : ''}${items.map(t => { const [k,v] = t.split('|'); const s = shelf.series[k] || (shelf.other||{})[k]; const on = !!shelf.series[k] && !isNaN(+v); const r = on && (s.vr||{})[+v]; const st = r && r.st ? '★'.repeat(r.st) : '';
+      return `<div class="srow"${on ? ` data-calrev="${esc(t)}" role="button" tabindex="0" aria-label="${esc(s.n)} Vol ${esc(v)}: ${r && (r.st || r.t) ? 'see your review' : 'leave a review'}"` : ` data-redit="${esc(t)}" role="button" tabindex="0" aria-label="Edit ${esc(readName(k))}"`}><span>📖 ${esc(readName(k))}<small>Vol ${esc(v)}${!shelf.series[k] ? ' · not on your shelf · ✍️ Tap to review' : on ? (st ? ' · ' + st : r && r.t ? ' · reviewed' : ' · ✍️ Tap to review') : ''}</small></span><span style="display:flex;gap:6px;flex:none;align-self:center"><button class="btn ghost sm" data-redit="${esc(t)}" aria-label="Edit ${esc(readName(k))} Vol ${esc(v)}">Edit</button><button class="btn ghost sm" data-unlog="${esc(t)}">Remove</button></span></div>`; }).join('')}${items.length ? '</div>' : ''}
     ${!items.length && !rel.length && !ard.length ?`<p class="sub" style="margin:0">${n ? `${n} read (details weren't saved for this day)` : 'Nothing read this day yet.'}</p>` : ''}
-    ${past ? `<div class="locrow" style="margin-top:12px"> <input id="logSer" list="logSl" placeholder="Title (yours or not)" autocomplete="off" style="flex:2"><input id="logVol" placeholder="Vol, e.g. 3 or 3-5" inputmode="numeric" style="flex:1"></div><datalist id="logSl">${Object.values(shelf.series).map(s => `<option value="${esc(s.n)}">`).join('')}</datalist><div class="row2"><button class="btn sm" data-logday="${calDay}">Log as read this day</button></div>` : ''}</div>`; }
+    ${past ? `<div class="locrow" style="margin-top:12px"> <input id="logSer" list="logSl" placeholder="Title (yours or not)" autocomplete="off" style="flex:2"><input id="logVol" placeholder="Vol 3 or 3-5" inputmode="numeric" style="flex:1"></div><datalist id="logSl">${Object.values(shelf.series).map(s => `<option value="${esc(s.n)}">`).join('')}</datalist><div class="row2"><button class="btn sm" data-logday="${calDay}">Log as read this day</button></div>` : ''}</div>`; }
   el.innerHTML = `
   <div class="st-sec"><div class="facts">
     ${fact(`🔥 ${st.cur} ${st.cur===1?'day':'days'}`, 'current streak')}
@@ -1519,17 +1586,14 @@ $('#readBody') && null;
 document.addEventListener('click', e => {
   const c = e.target.closest('[data-cal]'); if (c){ calM = new Date(calM.getFullYear(), calM.getMonth() + (+c.dataset.cal), 1); calDay = null; renderReadTab(); return; }
   const d = e.target.closest('[data-day]'); if (d){ calDay = calDay === d.dataset.day ? null : d.dataset.day; renderReadTab(); return; }
-  const cr = e.target.closest('[data-calrev]'); if (cr && !e.target.closest('[data-unlog]')){ const [k, v] = cr.dataset.calrev.split('|'); if (shelf.series[k]){ openSeries(k); detV = +v; renderSeries(k); setTimeout(() => { const t = $('#pvRv'); if (t) t.scrollIntoView({ block: 'center' }); }, 60); track('cal-review'); } return; }
+  const cr = e.target.closest('[data-calrev]'); if (cr && !e.target.closest('[data-unlog],[data-redit]')){ const [k, v] = cr.dataset.calrev.split('|'); if (shelf.series[k]){ openSeries(k); detV = +v; detDay = cr.closest('[data-readday]') ? calDay : null; renderSeries(k); setTimeout(() => { const t = $('#pvRv'); if (t) t.scrollIntoView({ block: 'center' }); }, 60); track('cal-review'); } return; }
   const ul = e.target.closest('[data-unlog]'); if (ul){ const [k, v] = ul.dataset.unlog.split('|'); const day = calDay; logRead(-1, k, [isNaN(+v) ? v : +v], day); const s = shelf.series[k]; if (s && s.r){ const r = s.r.filter(x => String(x) !== v); if (r.length) s.r = r; else delete s.r; } save(); toast(`Removed Vol ${v} from ${day}`); return; }
-  const lg = e.target.closest('[data-logday]'); if (lg){ const day = lg.dataset.logday; const nm = $('#logSer').value.trim().toLowerCase(); let k = Object.keys(shelf.series).find(x => shelf.series[x].n.toLowerCase() === nm) || Object.keys(shelf.series).find(x => shelf.series[x].n.toLowerCase().includes(nm));
+  const lg = e.target.closest('[data-logday]'); if (lg){ const day = lg.dataset.logday; const nm = $('#logSer').value.trim().toLowerCase();
     const vols = parseVols($('#logVol').value).filter(v => Number.isInteger(v) && v > 0);
     if (!nm){ toast('Type what you read'); return; } if (!vols.length){ toast('Type a volume number (1 for a one-shot)'); return; }
-    let s;
-    if (!k || shelf.series[k].n.toLowerCase() !== nm && !Object.keys(shelf.series).some(x => shelf.series[x].n.toLowerCase() === nm) && !confirmOwnMatch(k, nm)){
-      const raw = $('#logSer').value.trim(); const sk = SNAP ? (fixFind(raw, /light novel/i.test(raw)) || spellFind(raw, /light novel/i.test(raw))) : null; const own = sk && Object.keys(shelf.series).find(x => { const h = snapEntry(x); return h && h[0] === sk; });
-      if (own){ k = own; s = shelf.series[k]; const r = new Set(s.r || []); vols.forEach(v => r.add(v)); s.r = [...r].sort((a,b)=>a-b); }
-      else { k = sk || ('x_' + handleize(raw).replace(/-/g,'_')); const O = shelf.other || (shelf.other = {}); O[k] = O[k] || { n: sk ? SNAP.s[sk].n : raw }; s = O[k]; } // matched to the shop's series: cover, genres and Bingo squares work
-    } else { s = shelf.series[k]; const r = new Set(s.r || []); vols.forEach(v => r.add(v)); s.r = [...r].sort((a,b)=>a-b); }
+    const T = readTarget($('#logSer').value); const k = T.k; let s;
+    if (T.on){ s = shelf.series[k]; const r = new Set(s.r || []); vols.forEach(v => r.add(v)); s.r = [...r].sort((a,b)=>a-b); }
+    else { const O = shelf.other || (shelf.other = {}); O[k] = O[k] || { n: T.n }; s = O[k]; }
     const R = shelf.rl || (shelf.rl = {}); const already = vols.filter(v => !(R[day]||[]).includes(k+'|'+v)); if (already.length) logRead(already.length, k, already, day);
     save(); toast(`Logged ${s.n} Vol ${vols.join(', ')} on ${day}${!shelf.series[k] ? ' (not on your shelf)' : ''}`); return; }
   const g = e.target.closest('[data-goal]'); if (g){ const v = parseInt($('#goalIn').value, 10); const yr = String(new Date().getFullYear()); shelf.goal = Object.assign({}, shelf.goal); if (v > 0) shelf.goal[yr] = v; else delete shelf.goal[yr]; save(); toast(v > 0 ? `Goal set: ${v} volumes in ${yr}` : 'Goal cleared'); return; }
@@ -2587,8 +2651,8 @@ function errText(e){
 }
 
 /* ---------- series detail ---------- */
-let detV = null, current = null, tapMode = null, loanDir = 'out', loanWho = '', cnCond = '', cnNote = '';
-function openSeries(key){ detV = null; tapMode = null; current = key; renderSeries(key); loadAbout(key); loadInfo(key); $('#scrim').classList.add('on'); $('#sheet').classList.add('on'); $('#sheet').scrollTop = 0;
+let detV = null, detDay = null, current = null, tapMode = null, loanDir = 'out', loanWho = '', cnCond = '', cnNote = '';
+function openSeries(key){ detV = null; detDay = null; tapMode = null; current = key; renderSeries(key); loadAbout(key); loadInfo(key); $('#scrim').classList.add('on'); $('#sheet').classList.add('on'); $('#sheet').scrollTop = 0;
   if (!langOf(key) && mcp){ const c = live.get(key); if (!c || Date.now() - c.at > 6*3600e3) loadLive(key); } }
 let liveState = {};
 function collHandle(key){ const s = shelf.series[key]; if (s.h) return s.h; return 'series-' + key.replace(/-ln$/, '-light-novel'); }
@@ -2719,6 +2783,8 @@ function volBadges(s, v, own, stock){ let h = ''; const L = loanOf(s, v);
   else if ((s.sell||[]).includes(v)) h += '<i class="bd bl" style="background:#2f9e5f">$</i>';
   if (stock && !own) h += '<i class="dot"></i>';
   return h; }
+/* the date shown on a volume's page: the calendar day you came from, or else the latest read */
+const pvDay = days => days.includes(detDay) ? detDay : days.length ? days[days.length - 1] : '';
 function volDetailHTML(key, v){ const s = shelf.series[key]; if (!s) return ''; const own = s.v.includes(v); const R = shelf.rl || {};
   const days = Object.keys(R).filter(d => (R[d]||[]).includes(key + '|' + v)).sort(); const L = loanOf(s, v); const n = (s.cn||{})[v] || {};
   const it = (live.get(key) || { items: [] }).items.find(p => p.vol === v); const fmt = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
@@ -2727,7 +2793,7 @@ function volDetailHTML(key, v){ const s = shelf.series[key]; if (!s) return ''; 
   ${it ? `<p class="sub" style="margin:0 0 6px">At the shop: $${(it.price||0).toFixed(2)} · ${it.inv > 0 ? 'in stock' : 'sold out'}</p>` : ''}
   ${ck('pvOwn', own, '■ Owned')}
   ${ck('pvRead', rd, '✓ Read' + (days.length ? ' <small class="sub">(' + days.map(fmt).join(', ') + ')</small>' : ''))}
-  <div class="locrow" style="margin:0 0 4px;align-items:center"><span class="sub" style="margin:0;white-space:nowrap">Read on</span><input type="date" id="pvDate" max="${dayKey()}" value="${days.length ? days[days.length-1] : ''}"><button class="btn ghost sm" type="button" data-pvnodate>No date</button></div><p class="sub" style="margin:0 0 4px">Leave the date empty to mark it read without a date.</p>
+  <div class="locrow" style="margin:0 0 4px;align-items:center"><span class="sub" style="margin:0;white-space:nowrap">Read on</span><input type="date" id="pvDate" max="${dayKey()}" data-was="${pvDay(days)}" value="${pvDay(days)}"><button class="btn ghost sm" type="button" data-pvnodate>No date</button></div><p class="sub" style="margin:0 0 4px">Leave the date empty to mark it read without a date.</p>
   ${ck('pvWant', (s.want||[]).includes(v), '♥ On my wishlist')}
   ${ck('pvSell', (s.sell||[]).includes(v), '$ On my sell list')}
   <div class="locrow" style="margin:8px 0 0"><select id="pvLoan" aria-label="Loan" style="flex:1"><option value="">Not on loan</option><option value="out"${L && L.d==='out'?' selected':''}>↗ Lent to…</option><option value="in"${L && L.d==='in'?' selected':''}>↙ Borrowed from…</option></select><input id="pvWho" placeholder="Name" value="${esc(L ? L.w : '')}" list="whol2" style="flex:1"><datalist id="whol2">${loanNames().map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>
@@ -2889,7 +2955,7 @@ function sheetClick(e){
     s.v = own ? [...new Set(s.v.concat(v))].sort((x,y)=>x-y) : s.v.filter(x => x !== v);
     const wasRead = (s.r||[]).includes(v); s.r = tog(s.r, rd); if (!s.r) delete s.r;
     const R = shelf.rl || (shelf.rl = {}); const had = Object.keys(R).filter(d => (R[d]||[]).includes(key + '|' + v));
-    if (rd && day && !had.includes(day)){ had.forEach(d => logRead(-1, key, [v], d)); logRead(1, key, [v], day); }
+    if (rd && day && !had.includes(day)){ const from = $('#pvDate').dataset.was; if (had.includes(from)){ const xw = xpCounts(); readMove(from, key + '|' + v, day, key + '|' + v); xpKeep(xw); } else logRead(1, key, [v], day); } /* a volume read more than once keeps its other dates */
     else if (rd && !day){ had.forEach(d => logRead(-1, key, [v], d)); }
     else if (!rd && wasRead){ had.forEach(d => logRead(-1, key, [v], d)); }
     { const vst = +$('#pvStars').dataset.val || 0, vtx = $('#pvRv').value.trim(); const vr = Object.assign({}, s.vr); if (vst || vtx){ const old = vr[v] || {}; const same = (old.st||0) === vst && (old.t||'') === vtx; vr[v] = Object.assign({}, vst ? { st: vst } : {}, vtx ? { t: vtx } : {}, { d: same && old.d ? old.d : new Date().toLocaleDateString('en-CA') }); } else delete vr[v]; if (Object.keys(vr).length) s.vr = vr; else delete s.vr; }
@@ -3542,6 +3608,12 @@ function keepBoth(x, y){ if (x == null) return y; if (y == null) return x; if (A
   if (typeof x === 'number' && typeof y === 'number') return Math.max(x, y);
   if (typeof x === 'string' && typeof y === 'string' && x.length === y.length && /^[01]+$/.test(x) && /^[01]+$/.test(y)) return [...x].map((c, i) => c === '1' || y[i] === '1' ? '1' : '0').join('');
   return x; }
+/* Reads the other copy has moved to another day or book since (ach.mvd) and this copy still has in the old place: left out, so nothing counts twice.
+   A copy that knows about the move and has the line anyway got it back on purpose, so it stays. */
+function mvdDrop(X, Y){ const m = (Y.ach || {}).mvd || {}, mine = (X.ach || {}).mvd || {}; const o = { log: X.log || {}, rl: X.rl || {}, gone: [] };
+  Object.keys(m).forEach(id => { if (mine[id]) return; const i = id.indexOf('#'), d = id.slice(0, i), t = id.slice(i + 1); if (!(o.rl[d] || []).includes(t) || ((Y.rl || {})[d] || []).includes(t)) return;
+    if (!o.gone.length){ o.log = Object.assign({}, o.log); o.rl = Object.assign({}, o.rl); } o.gone.push(t); o.rl[d] = o.rl[d].filter(x => x !== t); if (!o.rl[d].length) delete o.rl[d]; const n = Math.max((o.log[d] || 0) - 1, (o.rl[d] || []).length); if (n > 0) o.log[d] = n; else delete o.log[d]; });
+  return o; }
 function combine(a, b){ const out = JSON.parse(JSON.stringify(a)); const uni = (x, y) => [...new Set((x||[]).concat(y||[]))].sort((p,q)=>p-q);
   /* things only the other copy has must survive a combine (Nov 28 2026: unlocked skins, challenge history, card frame, Collector-only mode, order totals and the friend feed were dropped) */
   try { out.ach = keepBoth(a.ach || {}, JSON.parse(JSON.stringify(b.ach || {}))); ['card','xpm','orders','feed','cm'].forEach(f => { if (out[f] == null && b[f] != null) out[f] = JSON.parse(JSON.stringify(b[f])); });
@@ -3556,9 +3628,11 @@ function combine(a, b){ const out = JSON.parse(JSON.stringify(a)); const uni = (
     if (S.ed && !T.ed) T.ed = S.ed; if (S.ux && (!T.ux || (S.ux.at || 0) > (T.ux.at || 0))) T.ux = S.ux; if (S.ib) T.ib = Object.assign({}, S.ib, T.ib || {}); if (S.cvm && !T.cvm){ T.c = S.c; T.cvm = S.cvm; }
     if (S.ed && T.ed) Object.entries(S.ed).forEach(([t, E]) => { const D = T.ed[t]; if (!D){ T.ed[t] = E; return; } if (E.per && !D.per) D.per = E.per; D.v = uni(D.v, E.v); if (E.want) D.want = uni(D.want, E.want).filter(v => !D.v.includes(v)); if (E.r) D.r = uni(D.r, E.r); if (E.c) D.c = Object.assign({}, E.c, D.c || {}); });
     ['ln','cn','vr'].forEach(f => { if (S[f]) T[f] = Object.assign({}, S[f], T[f] || {}); }); Object.keys(S).forEach(f => { if (T[f] == null) T[f] = S[f]; }); });
-  ['log'].forEach(f => { out[f] = Object.assign({}, b[f] || {}); Object.entries(a[f] || {}).forEach(([d, n]) => { out[f][d] = Math.max(n, out[f][d] || 0); }); });
-  out.rl = Object.assign({}, b.rl || {}); Object.entries(a.rl || {}).forEach(([d, l]) => { out.rl[d] = [...new Set((out.rl[d] || []).concat(l))]; });
+  const A2 = mvdDrop(a, b), B2 = mvdDrop(b, a);
+  out.log = Object.assign({}, B2.log); Object.entries(A2.log).forEach(([d, n]) => { out.log[d] = Math.max(n, out.log[d] || 0); });
+  out.rl = Object.assign({}, B2.rl); Object.entries(A2.rl).forEach(([d, l]) => { out.rl[d] = [...new Set((out.rl[d] || []).concat(l))]; });
   out.other = Object.assign({}, b.other || {}, a.other || {}); out.goal = Object.assign({}, b.goal || {}, a.goal || {}); out.friends = Object.assign({}, b.friends || {}, a.friends || {}); out.wst = Object.assign({}, b.wst || {}, a.wst || {}); out.rec = Object.assign({}, b.rec || {}, a.rec || {}); { const va = a.visit || {}, vb = b.visit || {}; out.visit = (va.n || 0) >= (vb.n || 0) ? (a.visit || null) : b.visit; } out.recBuy = Object.assign({}, b.recBuy || {}, a.recBuy || {});
+  [[A2, b], [B2, a]].forEach(([X, Y]) => X.gone.forEach(t => { if (Object.values(out.rl).some(l => l.includes(t))) return; const i = t.lastIndexOf('|'), k = t.slice(0, i), v = +t.slice(i + 1); [['series', out.series], ['other', out.other]].forEach(([f, o]) => { const T = o && o[k], y = (Y[f] || {})[k]; if (T && T.r && y && !(y.r || []).includes(v)){ T.r = T.r.filter(x => x !== v); if (!T.r.length) delete T.r; } }); }));
   try { const R = rmMerge(a.rmv, b.rmv); if (Object.keys(R).length){ if (rmOn()) rmApply(out, R); out.rmv = Object.keys(R).length ? R : null; } } catch(e){}
   return out; }
 function shopChallenges(all){ const out = {}, v1 = {};
