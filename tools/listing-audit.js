@@ -6,7 +6,7 @@
 window._laRun = async (opt = {}) => {
   const LA = window._LA = { st: 'load', n: 0, fixed: 0, rows: [], fin: false, err: [] };
   const SER = ['author', 'genre', 'genres', 'themes', 'audience', 'age_rating', 'series_volumes', 'series_status', 'has_anime', 'anime_title', 'spice_level', 'content_notes', 'language', 'original_status', 'original_volumes', 'color_type'];
-  const MFQ = ['series', 'volume', 'original_publication_year', 'condition', ...SER].map(k => `${k.replace(/_/g, '')}:metafield(namespace:"custom",key:"${k}"){value type}`).join(' ');
+  const MFQ = ['series', 'volume', 'original_publication_year', 'condition', 'amazon_condition', ...SER].map(k => `${k.replace(/_/g, '')}:metafield(namespace:"custom",key:"${k}"){value type}`).join(' ');
   const g = (p, k) => { const m = p[k.replace(/_/g, '')]; return m && m.value != null && m.value !== '' && m.value !== '[]' ? m.value : null; };
   const handleize = s => String(s).toLowerCase().replace(/['’]/g, '-').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
   let list = [], a = null;
@@ -22,6 +22,12 @@ window._laRun = async (opt = {}) => {
     if (!p.productType) prob.push('product type');
     /* Megan, Nov 25: every one of her own books carries 'Mage Books' (Collective private list pulls by this tag) */
     if (opt.fix && !p.tags.includes('Mage Books') && /^(Manga|Light Novel|Manhwa|Manhua|Graphic Novels?|OEL)$/.test(p.productType || '') && !/mystery|blind date|advent calendar/i.test(p.title)){ const r = await _api(`mutation($id:ID!){tagsAdd(id:$id,tags:["Mage Books"]){userErrors{message}}}`, { id: p.id }); if (r.data) LA.fixed++; }
+    /* Dec 27 2026: Marketplace Connect reads the Amazon condition from custom.amazon_condition. Only Amazon's own codes work; anything else shows as Not set. */
+    if (opt.fix){
+      const T = p.tags.map(t => t.toLowerCase());
+      const ac = /ex library/i.test(p.title) || T.includes('ebay-acceptable') ? 'used_acceptable' : T.includes('cond-new') || T.includes('brand new') || /brand new|sealed|pre-?order/i.test(p.title) ? 'new_new' : T.includes('cond-verygood') ? 'used_very_good' : 'used_good';
+      if (g(p, 'amazon_condition') !== ac){ const r = await _api(`mutation($m:[MetafieldsSetInput!]!){metafieldsSet(metafields:$m){userErrors{message}}}`, { m: [{ ownerId: p.id, namespace: 'custom', key: 'amazon_condition', value: ac }] }); if (r.data && !r.data.metafieldsSet.userErrors.length) LA.fixed++; else LA.err.push('amazon condition ' + p.title); }
+    }
     if (!p.vendor || /mage/i.test(p.vendor)) prob.push('vendor (publisher)');
     const v = p.variants.nodes[0] || {};
     if (!v.barcode) prob.push('ISBN/barcode');
