@@ -262,4 +262,12 @@ const siteAddTests=()=>{ const run=new Function('J','assert',`const STORE='',CDN
   ok(padBooks(L({add:'1234567',t:'Mystery'})).books.length===0,'unknown listing adds nothing');
   return n;`); return run(J,assert); };
 
-savingTests.then(async n=>{ const m=await backupTests(); const e=await errorReportTests(); const g=bingoTests(); const w=siteAddTests(); console.log('All tests passed ('+(n+m+e+g+w+1)+' checks).'); }).catch(e=>{ console.error('TEST FAILED:',e&&e.stack||e); process.exit(1); });
+// ---- books in another language stay out of the English series: the website copy of the shelf, and scans, orders and boxes (Dec 29 2026)
+const langTests=()=>{ const F=new Function(`const shelf={series:{'servamp-german':{n:'Servamp (German edition)',v:[11]},'demon-slayer-spanish':{n:'Demon Slayer (Spanish edition)',v:[1,12]},'fruits-basket':{n:'Fruits Basket',v:[1,2]},'fruits-basket-spanish':{n:'Fruits Basket (Spanish edition)',v:[19]},'love-hina-bilingual':{n:'Love Hina (Bilingual Japanese/English edition)',v:[1]}}};
+  const acct={cid:'x'},snapNorm=new Map(); const SNAP={s:{servamp:{n:'Servamp'},'demon-slayer':{n:'Demon Slayer'},'fruits-basket':{n:'Fruits Basket'},'love-hina':{n:'Love Hina'}}};
+  ${grab(['const handleize = ','function langOf(','function langFromName(','function isLN(','function ints(','const normName = ','const snapKey = ','function snapEntry(','const AL0 = ','function baseName(','function siteMirror(','function shelfKeyFor('])}
+  return {siteMirror,shelfKeyFor};`)(); const m=F.siteMirror(), o=JSON.parse(m[0].value); let n=0; const ok=(c,x)=>{assert(c,'languages: '+x);n++;};
+  ok(!o.owned.servamp&&o.owned['servamp-german'].v.join()==='11'&&!o.owned['demon-slayer'],'no English entry made from a foreign copy'); ok(o.owned['fruits-basket'].v.join()==='1,2'&&o.owned['fruits-basket-spanish'].v.join()==='19','both editions kept apart');
+  ok(o.owned['love-hina'].v.join()==='1','bilingual stays with English'); ok(o.tb===7,'book count unchanged'); ok(F.shelfKeyFor('servamp')===null&&F.shelfKeyFor('fruits-basket')==='fruits-basket'&&F.shelfKeyFor('servamp-german')==='servamp-german','an English copy never lands on the foreign entry'); return n; };
+
+savingTests.then(async n=>{ const m=await backupTests(); const e=await errorReportTests(); const g=bingoTests(); const w=siteAddTests()+langTests(); console.log('All tests passed ('+(n+m+e+g+w+1)+' checks).'); }).catch(e=>{ console.error('TEST FAILED:',e&&e.stack||e); process.exit(1); });

@@ -2465,7 +2465,7 @@ function useSnap(S){ SNAP = S;
 /* reads logged for books not on the shelf (keys x_...) get linked to the shop's series once the name matches, so they show a cover and count for genre Bingo squares */
 function linkOtherReads(){ const O = shelf.other || {}; let ch = 0;
   Object.keys(O).filter(k => k.startsWith('x_')).forEach(k => { const sk = fixFind(O[k].n, /light novel/i.test(O[k].n)) || spellFind(O[k].n, /light novel/i.test(O[k].n)); if (!sk) return;
-    const to = Object.keys(shelf.series).find(x => { const h = snapEntry(x); return h && h[0] === sk; }) || sk;
+    const to = shelfKeyFor(sk) || sk;
     Object.keys(shelf.rl || {}).forEach(d => { shelf.rl[d] = [...new Set(shelf.rl[d].map(t => t.startsWith(k + '|') ? to + t.slice(k.length) : t))]; });
     if (shelf.series[to]){ const S = shelf.series[to]; if (O[k].vr) S.vr = Object.assign({}, O[k].vr, S.vr || {}); }
     else { const T = O[to] || (O[to] = { n: SNAP.s[sk].n }); if (O[k].vr) T.vr = Object.assign({}, O[k].vr, T.vr || {}); if (O[k].st && !T.st) T.st = O[k].st; if (O[k].rv && !T.rv) T.rv = O[k].rv; }
@@ -3537,7 +3537,7 @@ function applyStoreWish(){ if (!storeWish || !Array.isArray(storeWish.items)) re
 function shelfBody(){ return { app: 'my-manga-emporium', v: 1, at: Date.now(), series: shelf.series, log: shelf.log || {}, rl: shelf.rl || {}, other: shelf.other || {}, goal: shelf.goal || {}, ach: shelf.ach || {}, share: !!shelf.share, orders: shelf.orders || null, card: shelf.card || null, xpm: shelf.xpm || null, rec: shelf.rec || null, recBuy: shelf.recBuy || null, visit: shelf.visit || null, friends: shelf.friends || null, wst: shelf.wst || null, feed: shelf.feed || null, gone: shelf.gone || null, fb: shelf.fb || null, msgSeen: shelf.msgSeen || null, boxIn: shelf.boxIn || null, eo: shelf.eo || null, dnf: shelf.dnf && shelf.dnf.length ? shelf.dnf : null, cm: shelf.cm ? 1 : null, rmv: shelf.rmv && Object.keys(shelf.rmv).length && acct && acct.cid && shelf.rmo === acct.cid ? shelf.rmv : null }; }
 // copy of the shelf in the website's format (custom.collection / collection_2) so the store's collection bar and "In your collection" badges match the app
 function siteMirror(){ const owned = {}; let tb = 0;
-  Object.entries(shelf.series).forEach(([k, s]) => { const hit = SNAP ? snapEntry(k) : null; const key = hit ? hit[0] : k; const vs = ints(s);
+  Object.entries(shelf.series).forEach(([k, s]) => { const hit = SNAP && !langOf(k) ? snapEntry(k) : null; /* other-language editions keep their own entry, so the website never counts them as the English series (Megan, Dec 29 2026) */ const key = hit ? hit[0] : k; const vs = ints(s);
     tb += s.v.length; const o = owned[key] = owned[key] || { n: hit ? hit[1].n : s.n, v: [] }; vs.forEach(v => { const t = String(Math.floor(v)); if (!o.v.includes(t)) o.v.push(t); }); });
   const ent = Object.entries(owned).sort((a, b) => b[1].v.length - a[1].v.length); const A = {}, B = {}; let sa = 0, sb = 0;
   ent.forEach(([k, o]) => { const z = k.length + JSON.stringify(o).length + 4; if (sa + z < 120000){ A[k] = o; sa += z; } else if (sb + z < 120000){ B[k] = o; sb += z; } });
@@ -3656,7 +3656,7 @@ async function acctOrders(force){
   const since = o.upto || ''; let added = 0; const prev = JSON.parse(JSON.stringify(shelf.series));
   all.forEach(od => { if (since && od.processedAt <= since) return; (od.lineItems.nodes || []).forEach(li => {
     const pid = li.productId ? li.productId.split('/').pop() : ''; const hit = snapPid.get(pid) || (li.sku && snapBar.get(String(li.sku).replace(/\D/g,'')));
-    if (!hit) return; const [k, vol, et] = hit; const e = SNAP.s[k]; let key = Object.keys(shelf.series).find(x => { const h = snapEntry(x); return h && h[0] === k; }) || k;
+    if (!hit) return; const [k, vol, et] = hit; const e = SNAP.s[k]; let key = shelfKeyFor(k) || k;
     const S = shelf.series[key] = shelf.series[key] || { n: e.n, v: [], t: Date.now() };
     if (et){ S.ed = S.ed || {}; const E = S.ed[et] = S.ed[et] || { v: [] }; if (!E.v.includes(vol)){ E.v.push(vol); E.v.sort((a,b)=>a-b); added++; if (E.want) E.want = E.want.filter(x => x !== vol); } return; } if (!S.v.includes(vol)){ S.v.push(vol); S.v.sort((a,b)=>a-b); added++; if (S.want) S.want = S.want.filter(x => x !== vol); } }); });
   const paid = all.filter(x => +x.totalPrice.amount > 0);
@@ -3712,7 +3712,7 @@ function arrivals(){ const inn = shelf.boxIn || {}, out = [];
   return out.sort((a, b) => a.d.localeCompare(b.d)); }
 function boxAdd(it){ const hit = it.p && snapPid.get(String(it.p)); let k, vol, et;
   if (hit){ [k, vol, et] = hit; } else { k = it.k || normName(it.n); vol = +it.v || 1; }
-  const e = SNAP && SNAP.s[k]; const key = Object.keys(shelf.series).find(x => { const h = snapEntry(x); return h && h[0] === k; }) || k;
+  const e = SNAP && SNAP.s[k]; const key = shelfKeyFor(k) || k;
   const S = shelf.series[key] = shelf.series[key] || { n: e ? e.n : it.n, v: [], t: Date.now() };
   if (et){ S.ed = S.ed || {}; const E = S.ed[et] = S.ed[et] || { v: [] }; if (!E.v.includes(vol)){ E.v.push(vol); E.v.sort((a, b) => a - b); } if (E.want) E.want = E.want.filter(x => x !== vol); return { n: S.n + ' ' + et, v: vol, k: key }; }
   if (!S.v.includes(vol)){ S.v.push(vol); S.v.sort((a, b) => a - b); } if (S.want) S.want = S.want.filter(x => x !== vol); return { n: S.n, v: vol, k: key }; }
@@ -4078,7 +4078,7 @@ document.addEventListener('keydown', e => { if (e.key !== 'Enter' || !e.target |
 /* ---------- scan mode: point the camera at a barcode, get a big answer ---------- */
 let scanStream = null, scanReader = null, scanBusy = false;
 function isbn13(code){ code = String(code).replace(/[^0-9Xx]/g, ''); if (code.length === 10){ const x = '978' + code.slice(0, 9); let t = 0; for (let i = 0; i < 12; i++) t += (+x[i]) * (i % 2 ? 3 : 1); return x + ((10 - t % 10) % 10); } return code; }
-function shelfKeyFor(snapK){ return Object.keys(shelf.series).find(k => { if (k === snapK) return true; const h = snapEntry(k); return h && h[0] === snapK; }) || null; }
+function shelfKeyFor(snapK){ return Object.keys(shelf.series).find(k => { if (k === snapK) return true; if (langOf(k)) return false; /* a German Servamp isn't your English Servamp (Megan, Dec 29 2026) */ const h = snapEntry(k); return h && h[0] === snapK; }) || null; }
 async function openScan(){ await loadSnap().catch(() => {});
   openSheet(`<h2>📷 Scan a book</h2><p class="sub" style="margin:0 0 8px">Point the camera at the barcode on the back. Then add it, mark it read, wishlist it, put it on your sell list, or open its page to rate and review it.</p>
     <div class="scanv" id="scanBox"><video id="scanVid" playsinline muted autoplay></video><i></i></div>
@@ -4673,7 +4673,7 @@ function libShelf(){ const S = Object.values(shelf.series || {}); const own = S.
 function libFacts(){ try { if (!SNAP || !SNAP.s) return [];
   const nrm = n => String(n || '').toLowerCase().replace(/\((manga|english|paperback|light novel)\)/g, ' ').replace(/[’']/g, '').replace(/&/g, 'and').replace(/[^a-z0-9]+/g, ' ').trim().replace(/^(the|a|an) /, '');
   const text = ' ' + libHist.filter(h => h.r === 'me').slice(-3).map(h => nrm(h.t)).join(' ') + ' '; const hits = []; const seen = new Set();
-  const mineOf = {}; Object.keys(shelf.series).forEach(k => { const h = snapEntry(k); if (h) mineOf[h[0]] = k; });
+  const mineOf = {}; Object.keys(shelf.series).forEach(k => { if (langOf(k)) return; const h = snapEntry(k); if (h) mineOf[h[0]] = k; });
   const tryName = (name, sk, e, mk) => { const nm = nrm(name).replace(/ light novel$/, ''); if (nm.length < 4 || seen.has(sk || mk) || !text.includes(' ' + nm + ' ')) return; seen.add(sk || mk); hits.push({ nm, e, mk, name }); };
   Object.entries(SNAP.s).forEach(([k, e]) => tryName(e.n, k, e, mineOf[k]));
   Object.keys(shelf.series).forEach(k => { if (!snapEntry(k)) tryName(shelf.series[k].n, '', null, k); });
