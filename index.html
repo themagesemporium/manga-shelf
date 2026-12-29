@@ -428,8 +428,8 @@ textarea.rv{width:100%;min-height:80px;border:1px solid var(--line);background:v
 .ui2 .toast{bottom:calc(142px + env(safe-area-inset-bottom))}
 .ui2 #rkTog{display:block;position:absolute;right:10px;top:10px;z-index:2;border:1px solid rgba(255,255,255,.55);background:rgba(255,255,255,.18);color:inherit;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;min-height:32px}
 .ui2 .rank.rk-min{padding:12px 14px}
-.ui2 .rank.rk-min > *:not(#rankName):not(.bar):not(.stats):not(#rkTog){display:none!important}
-.ui2 .rank.rk-min #rankName{font-size:16px!important;line-height:1.25;margin:0 0 8px;padding-right:84px;white-space:normal!important;overflow:visible}
+.ui2 .rank.rk-min > *:not(#rankName):not(.bar):not(#rankNext):not(.stats):not(#rkTog),.ui2 .rank.rk-min #rankNext .mo{display:none!important}
+.ui2 .rank.rk-min #rankName{font-size:16px!important;line-height:26px;margin:0 0 8px;padding-right:84px;white-space:normal!important;overflow:visible}
 .ui2 .rank.rk-min .stats{margin-top:10px}
 .ui2 .rank.rk-min .stat{padding:6px 4px}.ui2 .rank.rk-min .stat b{font-size:17px}
 .ui2 .rank:not(.rk-min) .lbl{padding-right:84px}
@@ -969,12 +969,8 @@ function renderStats(){
   keys.forEach(k => { const i = info(k); books += i.s.v.length + edCount(i.s); if (i.own.length >= 2 && !i.gaps.length) runs++; if (!langOf(k)) gaps += i.gaps.length; const l = langOf(k); if (l) langs.add(l); if (isLN(k,i.s)) ln++; longest = Math.max(longest, i.own.length); });
   complete = everDone();
   let bkE = books; try { bkE = Math.max(books, everBooks()); } catch(e){}
-  let r = 0; while (r+1 < RANKS.length && bkE >= RANKS[r+1][0]) r++;
-  /* header text (class · level · rank) is written by renderLevel only, so the old-style rank never flashes first */
-  const nx = RANKS[r+1];
-  $('#rankBar').style.width = nx ? Math.round((bkE - RANKS[r][0]) / (nx[0] - RANKS[r][0]) * 100) + '%' : '100%';
+  /* the header (class, level, XP bar, rank) is written by renderLevel only, so an old or half-counted one never flashes first */
   const rl = n => setTimeout(() => { try { renderLevel(); } catch(e){ if (n < 40) rl(n + 1); } }, n ? 50 : 0); rl(0);
-  /* rank line under the bar: renderLevel */
   $('#sBooks').textContent = books; $('#sSeries').textContent = keys.filter(ownedSer).length; /* series you own a book of; wishlist-only ones don't count (Megan, Nov 29 2026) */ $('#sRuns').textContent = runs; $('#sGaps').textContent = gaps;
   const C = collectorNumbers(); const o = shelf.orders || {}; const yrs = o.first ? (Date.now() - new Date(o.first)) / (365.25*864e5) : 0;
   const vrN = Object.values(shelf.series).reduce((a, x) => a + Object.keys(x.vr || {}).length, 0), cnN = Object.values(shelf.series).reduce((a, x) => a + Object.keys(x.cn || {}).length, 0);
@@ -1369,21 +1365,25 @@ function statCalc(){ const raw = {}; let C = {}; try { C = collectorNumbers(); }
   const sc = STATS.map(s => Math.max(1, s[4].filter(t => raw[s[0]] >= t).length));
   let top = 0; sc.forEach((v, i) => { if (v > sc[top]) top = i; }); return { raw, sc, cls: STATS[top][5], top }; }
 function sheetHTML(sc, cls, light){ return `<div style="font-size:13.5px">${STATS.map((s, i) => `<div style="display:grid;grid-template-columns:118px 1fr 26px;gap:8px;align-items:center;margin:3px 0"><span>${s[1]} ${esc(s[2])}</span><span style="height:8px;border-radius:4px;background:${light ? 'rgba(0,0,0,.08)' : 'rgba(255,255,255,.25)'};overflow:hidden"><i style="display:block;height:100%;width:${Math.round(sc[i] / 20 * 100)}%;background:#ffc93c"></i></span><b style="text-align:right">${sc[i]}</b></div>`).join('')}</div>`; }
-/* Combined header (preview): "Rogue · Lv 19" with "Master Thief rank" under it, the rank bar (books) and XP bar together;
-   tapping either bar opens the character panel (stats, frame, share, XP breakdown). */
+/* Header: "Rogue · Lv 19", then the XP bar and XP line (#rankBar, #rankNext), which always show, even in the small header (Megan, Dec 29 2026: "the one that should
+   always be visible should be your XP"). The book rank ("Master Thief") and its bar sit under it in #lvlBox, after a tap on More.
+   Tapping either bar opens the character panel (stats, frame, share, XP breakdown). */
+/* The saved header from before Dec 29 2026 had the two bars the other way round: turn it once, so the old one doesn't show while the store data loads. */
+function lvCacheFix(c){ if (!c || !c.hd || c.x) return c; const m = /width:(\d+%)[\s\S]*?class="next">([\s\S]*?) <span/.exec(c.box || ''); return { hd: c.hd.replace(/ · [^·]* Rank$/, ''), fs: '', nx: m ? m[2] : '', box: '', rb: m ? m[1] : '0', x: 1 }; }
 let lvOpen = false;
 function renderLevel(){ const el = $('#lvlBox'); if (!el) return; applyCM(); if (!xpOn()){ el.innerHTML = ''; $('#rankName').textContent = '📚 ' + ((shelf.card && shelf.card.name) ? shelf.card.name + '’s collection' : 'My collection'); $('#rankName').style.fontSize = ''; $('#rankNext').innerHTML = ''; return; }
   /* Until the store data has loaded, finished-series and stats can't be counted yet, so show the last known header instead of a lower, wrong one */
-  if (!SNAP){ const c = ls.get('mme-lvcache'); if (c && c.hd){ $('#rankName').textContent = c.hd; $('#rankName').style.fontSize = c.fs || ''; $('#rankName').style.whiteSpace = 'nowrap'; $('#rankNext').innerHTML = c.nx || ''; if (!el.innerHTML) el.innerHTML = c.box || ''; if (c.rb != null && $('#rankBar')) $('#rankBar').style.width = c.rb; return; } }
+  if (!SNAP){ const c = lvCacheFix(ls.get('mme-lvcache')); if (c && c.hd){ $('#rankName').textContent = c.hd; $('#rankName').style.fontSize = c.fs || ''; $('#rankName').style.whiteSpace = 'nowrap'; $('#rankNext').innerHTML = c.nx || ''; if (!el.innerHTML) el.innerHTML = c.box || ''; if (c.rb != null && $('#rankBar')) $('#rankBar').style.width = c.rb; return; } }
   try { dailyVisit(); } catch(e){} const X = xpCalc(); if (xpLast == null) xpLast = { xp: X.xp, lv: X.lv }; const S = statCalc(), cls = myClass(S), a = xpNeed(X.lv), b = xpNeed(X.lv + 1), fr = frameOf(X.lv), nf = XP_FRAMES.find(x => x[0] > X.lv), mo = xpMonth(X.xp);
   let books = 0; try { const C0 = collectorNumbers(); books = C0.ever || C0.books; } catch(e){} let r0 = 0; while (r0 + 1 < RANKS.length && books >= RANKS[r0 + 1][0]) r0++; const nx = RANKS[r0 + 1];
   const rank = rankName(r0, cls), sec = $('#rank'); { const A = shelf.ach = shelf.ach || {}; A.cls = A.cls || []; if (SNAP && !A.cls.includes(cls)){ A.cls = A.cls.concat(cls); setTimeout(save, 0); } }
   if (sec){ const lbl = sec.querySelector('.lbl'); if (lbl) lbl.textContent = 'Your character';
-    const hd = `${cls} · Lv ${X.lv} · ${rank} Rank`; $('#rankName').textContent = hd; $('#rankName').style.fontSize = hd.length > 22 ? Math.max(15, Math.min(24, Math.floor(620 / hd.length))) + 'px' : ''; $('#rankName').style.whiteSpace = 'nowrap'; $('#rankName').style.overflow = 'hidden'; $('#rankName').style.textOverflow = 'ellipsis';
-    $('#rankNext').innerHTML = `📚 <b>${esc(rank)}</b> rank${nx ? ` · ${nx[0] - books} more ${nx[0] - books === 1 ? 'book' : 'books'} to ${esc(rankName(r0 + 1, cls))}` : ' · the highest rank there is'}`;
+    const hd = `${cls} · Lv ${X.lv}`; $('#rankName').textContent = hd; $('#rankName').style.fontSize = hd.length > 22 ? Math.max(15, Math.min(24, Math.floor(620 / hd.length))) + 'px' : ''; $('#rankName').style.whiteSpace = 'nowrap'; $('#rankName').style.overflow = 'hidden'; $('#rankName').style.textOverflow = 'ellipsis';
+    $('#rankBar').style.width = Math.floor((X.xp - a) / (b - a) * 100) + '%';
+    $('#rankNext').innerHTML = `⭐ ${X.xp.toLocaleString()} XP${mo ? `<span class="mo"> (+${mo.toLocaleString()} this month)</span>` : ''} · ${(b - X.xp).toLocaleString()} to Lv ${X.lv + 1}`;
     [$('#rankBar') && $('#rankBar').parentElement, $('#rankNext'), $('#rankName')].forEach(n => { if (n){ n.setAttribute('data-lvtog', ''); n.style.cursor = 'pointer'; } }); }
-  el.innerHTML = `<div data-lvtog role="button" tabindex="0" aria-expanded="${lvOpen}" style="cursor:pointer;margin-top:8px"><div class="bar"><i style="width:${Math.round((X.xp - a) / (b - a) * 100)}%"></i></div>
-    <div class="next">⭐ ${X.xp.toLocaleString()} XP${mo ? ` (+${mo.toLocaleString()} this month)` : ''} · ${(b - X.xp).toLocaleString()} to Lv ${X.lv + 1} <span aria-hidden="true">${lvOpen ? '▴' : '▾'}</span></div></div>
+  el.innerHTML = `<div data-lvtog role="button" tabindex="0" aria-expanded="${lvOpen}" style="cursor:pointer;margin-top:8px"><div class="bar"><i style="width:${nx ? Math.round((books - RANKS[r0][0]) / (nx[0] - RANKS[r0][0]) * 100) : 100}%"></i></div>
+    <div class="next">📚 <b>${esc(rank)}</b> rank${nx ? ` · ${(nx[0] - books).toLocaleString()} more ${nx[0] - books === 1 ? 'book' : 'books'} to ${esc(rankName(r0 + 1, cls))}` : ' · the highest rank there is'} <span aria-hidden="true">${lvOpen ? '▴' : '▾'}</span></div></div>
     <div id="lvlPanel"${lvOpen ? '' : ' hidden'} style="margin-top:10px">${UI2 ? '<div style="display:flex;gap:8px;margin:0 0 12px"><button class="btn sm" data-sharechar style="flex:1;margin:0">📸 See and share my card</button><button class="btn ghost sm" data-ui2close style="flex:none;width:auto;margin:0">✕ Close</button></div>' : ''}
     <div style="display:flex;align-items:center;gap:10px;margin:0 0 8px">${avHTML(myAv(), (shelf.card && shelf.card.name) || (acct && acct.name) || 'You', true, myFrameLv(X.lv))}<span style="flex:1">${fr ? `Frame: <b>${esc((frameOf(myFrameLv(X.lv)) || ['', 'None'])[1])}</b>` : 'Your first frame unlocks at Level 5'}${nf ? `<br><small style="opacity:.85">${esc(nf[1])} frame at Lv ${nf[0]}</small>` : ''}</span><button class="btn ghost sm" data-avpick style="width:auto;margin:0">Change avatar</button></div>
     <h4 style="margin:6px 0 4px">🎲 Character stats</h4>${sheetHTML(S.sc, cls)}
@@ -1401,7 +1401,7 @@ function dailyVisit(){ if (!SNAP) return; const d = dayKey(); const V = shelf.vi
   shelf.visit = { last: d, n: (V.n || 0) + 1, cur, best: Math.max(V.best || 0, cur), wk }; xpLast = null; save();
   setTimeout(() => { const el = document.createElement('div'); el.className = 'xppop' + (cur % 7 === 0 ? ' up' : ''); el.setAttribute('role', 'status');
     el.textContent = cur % 7 === 0 ? `🎁 ${cur}-day streak! +30 XP` : `🎁 Daily bonus +5 XP${cur > 1 ? ` · 🔥 ${cur} days in a row` : ''}`; document.body.appendChild(el); setTimeout(() => el.classList.add('go'), 20); setTimeout(() => el.remove(), 3200); try { renderLevel(); } catch(e){} }, 900); }
-function lvCacheSave(){ try { if (!SNAP) return; ls.set('mme-lvcache', { hd: $('#rankName').textContent, fs: $('#rankName').style.fontSize, nx: $('#rankNext').innerHTML, box: lvOpen ? '' : $('#lvlBox').innerHTML, rb: $('#rankBar') ? $('#rankBar').style.width : null }); } catch(e){} }
+function lvCacheSave(){ try { if (!SNAP) return; ls.set('mme-lvcache', { hd: $('#rankName').textContent, fs: $('#rankName').style.fontSize, nx: $('#rankNext').innerHTML, box: lvOpen ? '' : $('#lvlBox').innerHTML, rb: $('#rankBar') ? $('#rankBar').style.width : null, x: 1 }); } catch(e){} }
 document.addEventListener('click', e => { const t = e.target.closest('[data-lvtog]'); if (!t || !xpOn() || e.target.closest('#lvlPanel')) return; lvOpen = !lvOpen; renderLevel(); });
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('#lvlBox [data-lvtog]')){ e.preventDefault(); lvOpen = !lvOpen; renderLevel(); } });
 function streaks(){
@@ -2391,6 +2391,7 @@ function xpPing(){ clearTimeout(xpT); xpT = setTimeout(() => { if (!SNAP) return
       const X = xpCalc(), gain = xpLast != null && X.xp > xpLast.xp && (X.xp - xpLast.xp <= 300 || X.lv > xpLast.lv); if (gain || F){ const d = gain ? X.xp - xpLast.xp : 0, up = gain && X.lv > xpLast.lv;
       const el = document.createElement('div'); el.className = 'xppop' + (up || F ? ' up' : '') + (F ? ' fin' : ''); el.setAttribute('role', 'status'); el.textContent = (F ? `🎉 ${shelf.series[F.k].n} is complete!` + (up ? ' ' : '') : '') + (F && !up ? (d && !F.again && xpOn() ? ` +${d} XP` : '') : F && !xpOn() ? '' : up ? `⭐ Level up! You're Level ${X.lv}` + (frameOf(X.lv) && frameOf(X.lv)[0] === X.lv ? ` · ${frameOf(X.lv)[1]} frame unlocked!` : '') : `+${d} XP`);
       document.body.appendChild(el); setTimeout(() => el.classList.add('go'), 20); setTimeout(() => el.remove(), up || F ? 4200 : 1900); try { renderLevel(); } catch(e){} }
+      else if (xpLast && X.xp !== xpLast.xp) try { renderLevel(); } catch(e){}
     xpLast = { xp: X.xp, lv: X.lv }; } catch(e){} }, 400); }
 /* Open a volume's page (owned / read / date / wishlist / review…) from the scanner or a search result, even for a series that
    isn't on the shelf yet: a temporary entry (tmp) holds it and is dropped when the sheet closes if nothing was set. */
