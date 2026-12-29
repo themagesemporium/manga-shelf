@@ -221,6 +221,8 @@ h1,h2,h3{font-family:var(--display);font-weight:700;letter-spacing:-.01em;margin
 .aisr{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)}.aisr input[type=checkbox]{width:22px;height:22px;margin-top:6px}.aisn,.aisv{width:100%;margin:0 0 4px}
 .st-sec{background:var(--surface);border-radius:16px;box-shadow:var(--shadow);padding:14px 16px;margin:0 0 12px}
 .st-sec h3{margin:0 0 8px;font-size:16px;font-family:var(--display)}
+/* Reading > This month: small boxes, three across (Megan, Dec 29 2026) */
+.facts.mini{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.facts.mini .fact{padding:7px 5px;border-radius:10px;text-align:center}.facts.mini .fact b{font-size:16px;line-height:1.3}.facts.mini .fact small{display:block;font-size:12px;line-height:1.25}
 .facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .fact{background:var(--surface-2);border-radius:12px;padding:10px 12px;min-width:0}
 .fact b{display:block;font-size:20px;font-family:var(--display);overflow-wrap:anywhere}.fact small{color:var(--muted);font-size:12.5px}
@@ -395,7 +397,11 @@ textarea.rv{width:100%;min-height:80px;border:1px solid var(--line);background:v
 /* preview, Nov 29 2026: four tabs (Lists folded into Shelf and Finds), Finds as covers, bigger section titles */
 .ui2 .tabs [data-tab="lists"]{display:none}.ui2 #listNav{display:none}.ui2-off{display:none!important}
 .ui2 #findSeg{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-16px;padding-right:16px}.ui2 #findSeg::-webkit-scrollbar{display:none}.ui2 #findSeg button{flex:none;white-space:nowrap;padding:7px 13px;font-size:14px}
-.ui2 #findsNote{display:none}.ui2 #findCtl{flex-wrap:wrap}.ui2 #findCtl select{flex:1 1 30%;min-width:0}
+.ui2 #findsNote{display:none}
+/* Menus fit their words (Megan, Dec 29 2026: "you can't read them all because they're too big"). Text in boxes has to stay 16px on iPhones (see the zoom note at .redit),
+   so three across cut every menu off. Two across, shorter words, and Check again shares the last row. */
+.ui2 #findCtl{display:grid!important;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}.ui2 #findCtl .btn{padding:8px 10px;border-radius:12px;min-height:40px}#findProg:empty{display:none}
+.ui2 .tools select{-webkit-appearance:none;appearance:none;min-width:0;min-height:40px;line-height:1.25;padding:8px 24px 8px 8px;text-overflow:ellipsis;background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%239589a8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5'/%3E%3C/svg%3E") no-repeat right 8px center}
 .ui2h{font:700 21px var(--display);margin:20px 2px 8px;display:flex;align-items:baseline;gap:8px;color:var(--ink)}.ui2h small{font:400 13px Figtree,sans-serif;color:var(--muted)}.ui2h:first-child{margin-top:4px}
 .ui2 details[data-fold]>summary,.ui2 #readBody details>summary,.ui2 #statsBody details>summary{font-family:var(--display);font-size:17px!important}
 .fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:16px 14px;grid-auto-flow:dense;align-items:start;padding:4px 4px 0}
@@ -432,7 +438,7 @@ textarea.rv{width:100%;min-height:80px;border:1px solid var(--line);background:v
 .ui2 #tab-shelf > .tools:not(.open) select{display:none}
 .ui2 #tab-shelf > .tools #q{flex:1 1 0!important;min-width:0;order:1}
 .ui2 #tab-shelf > .tools #toolsTog{order:2;padding:10px 12px;white-space:nowrap}
-.ui2 #tab-shelf > .tools select{order:3}
+.ui2 #tab-shelf > .tools select{order:3}.ui2 #tab-shelf > .tools.open{display:grid;gap:8px 6px;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}.ui2 #tab-shelf > .tools.open #toolsTog{padding:10px 6px}.ui2 #tab-shelf > .tools.open #q{grid-area:1/1}.ui2 #tab-shelf > .tools.open #toolsTog{grid-area:1/2}.ui2 #tab-shelf > .tools.open #sort{grid-area:2/1}.ui2 #tab-shelf > .tools.open #view{grid-area:2/2}.ui2 #tab-shelf > .tools.open #sfilt{grid-area:3/1/4/3}
 .ui2 #tab-shelf > [data-scanmode]{padding:8px 12px!important;margin-bottom:8px!important}
 .ui2 #shelfSeg{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;margin-right:-16px;padding-right:16px}
 .ui2 #shelfSeg::-webkit-scrollbar{display:none}.ui2 #shelfSeg button{flex:none;white-space:nowrap}
@@ -565,7 +571,7 @@ html:has(#sheet.on),html:has(#sheet.on) body,html:has(.vpop) body{overflow:hidde
         <option value="genre">Sort: By genre</option>
       </select>
       <select id="sfilt" aria-label="Show only"><option value="">Show: Everything</option></select>
-      <select id="view" aria-label="Change the view"><option value="shelf">View: Bookshelf</option><option value="full">View: Full cards</option><option value="compact">View: Compact list</option><option value="spine">View: Spine bookcase</option></select>
+      <select id="view" aria-label="Change the view"><option value="shelf">View: Bookshelf</option><option value="full">View: Full cards</option><option value="compact">View: Compact</option><option value="spine">View: Spines</option></select>
     </div>
     <div class="seg2" id="shelfSeg" role="group" aria-label="Show"><button data-sf="all" aria-pressed="true">All</button><button data-sf="done" aria-pressed="false">Complete</button><button data-sf="open" aria-pressed="false">Incomplete</button><button data-sf="recs" aria-pressed="false">For you</button><button data-sf="hl" aria-pressed="false">Holds &amp; loans</button></div>
     <div class="count" id="count"></div>
@@ -579,8 +585,8 @@ html:has(#sheet.on),html:has(#sheet.on) body,html:has(.vpop) body{overflow:hidde
     <div class="seg2" id="findSeg" role="group" aria-label="Show"><button data-fs="miss" aria-pressed="true">📚 Missing volumes</button><button data-fs="recs" aria-pressed="false">✨ Recommended for you</button></div><div style="margin-top:10px"><div class="st-sec" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px"><div style="min-width:0"><h3 style="margin:0;font-size:15px">✨ Ask the Librarian</h3><p class="sub" style="margin:2px 0 0">Tell it what you’re in the mood for and it picks from what’s in stock</p></div><button class="btn sm" data-golib>Ask</button></div></div>
     <div id="findsMiss">
     <p class="note" id="findsNote">Volumes missing from your series that The Mage's Emporium has in stock right now. Your whole shelf is checked automatically when you open the app.</p>
-    <div class="tools" id="findCtl" style="display:flex;gap:8px;margin:0 0 4px"><select id="findShow" aria-label="Show"><option value="stock">In the shop now</option><option value="all">All my missing volumes</option></select><select id="findSort" aria-label="Sort"><option value="shop">Available in shop first</option><option value="az">Series A–Z</option><option value="price">Lowest price first</option></select></div>
-    <div class="row2"><button class="btn" id="findBtn">Check again</button><span id="findProg" class="sub" style="align-self:center;margin:0"></span></div>
+    <div class="tools" id="findCtl" style="display:flex;gap:8px;margin:0 0 4px"><select id="findShow" aria-label="Show"><option value="stock">In the shop now</option><option value="all">All missing volumes</option></select><select id="findSort" aria-label="Sort"><option value="shop">In shop first</option><option value="az">Series A–Z</option><option value="price">Lowest price</option></select><button class="btn" id="findBtn">Check again</button></div>
+    <p id="findProg" class="sub" style="margin:6px 2px 0"></p>
     <div class="list" id="finds" style="margin-top:14px"></div>
     </div>
     <div id="findsRecs" class="hidden">
@@ -1135,8 +1141,25 @@ function readEdit(day, tok, o){ const i = tok.lastIndexOf('|'), k = tok.slice(0,
   xpKeep(was);
   return { k: T.k, msg: (moved ? `Changed to ${T.n}${v2 !== '' ? ' Vol ' + v2 : ''}` : 'Saved') + (o.day !== day ? (moved ? ', read ' : `: ${T.n}${v2 !== '' ? ' Vol ' + v2 : ''}, read `) + dayName(o.day) : '') + note,
     undo: () => { keys.forEach((x, j) => { if (prev.s[j]) S[x] = prev.s[j]; else delete S[x]; const Q = shelf.other || (shelf.other = {}); if (prev.o[j]) Q[x] = prev.o[j]; else delete Q[x]; }); shelf.rl = prev.rl; shelf.log = prev.log; const A = shelf.ach || (shelf.ach = {}); if (prev.keep) A.keep = prev.keep; else delete A.keep; if (moved || o.day !== day) mvdNote(o.day + '#' + tok2); } }; }
+/* ---------- From a read to the book's own page (Megan, Dec 29 2026) ----------
+   Books you read but don't own live in shelf.other and had no page to open. readPage() gives them one: a stand-in series (s.fo) with the saved stars, reviews and reads on it.
+   foBack() puts it back in shelf.other when the page closes, or, once you own, want or note something in it, keeps it on the shelf like any other series.
+   s.fo.a = volumes shown as read only because the calendar has them; they aren't written back, so just looking changes nothing. */
+const foKept = s => (s.v || []).length || (s.want || []).length || (s.sell || []).length || Object.keys(s.ed || {}).length || Object.keys(s.cn || {}).length;
+function foBack(k, stay){ const s = shelf.series[k]; if (!s || !s.fo) return; const O = shelf.other || (shelf.other = {}), F = s.fo;
+  if (foKept(s)){ delete s.fo; delete s.tmp; delete O[k]; return; }
+  const o = Object.assign({}, O[k] || F.o || { n: s.n }), r = (s.r || []).filter(v => !F.a.includes(v)); ['st', 'rv', 'vr', 'ln'].forEach(f => { if (s[f] && (typeof s[f] !== 'object' || Object.keys(s[f]).length)) o[f] = s[f]; else delete o[f]; }); if (r.length) o.r = r; else delete o.r;
+  if (O[k] || F.o || ['st', 'rv', 'vr', 'ln', 'r'].some(f => o[f] != null)) O[k] = JSON.parse(JSON.stringify(o)); if (stay) F.sv = 1; /* something was saved while the page was open: closing it saves once more, without the stand-in */ else delete shelf.series[k]; }
+function readPage(k, v, day){ if (!shelf.series[k]){ const o = (shelf.other || {})[k], c = o ? JSON.parse(JSON.stringify(o)) : null, had = (c && c.r) || []; const a = [...new Set(Object.values(shelf.rl || {}).flat().filter(t => t.slice(0, t.lastIndexOf('|')) === k).map(t => +t.slice(t.lastIndexOf('|') + 1)))].filter(x => x > 0 && !had.includes(x));
+    const s = shelf.series[k] = { n: readName(k), v: [], t: Date.now(), tmp: 1, fo: { o: c, a } }; ['st', 'rv', 'vr', 'ln'].forEach(f => { if (c && c[f] != null) s[f] = JSON.parse(JSON.stringify(c[f])); }); if (had.length || a.length) s.r = had.concat(a).sort((x, y) => x - y);
+    s.hi = Math.max(0, ...(s.r || []).filter(Number.isInteger)); const h = langOf(k) ? null : snapEntry(k); /* the shop's volumes, stock and cover, as applySnap() does for series on the shelf */
+    if (h){ const items = snapItems(h[1]); s.mk = h[0]; if (!live.get(k)) live.set(k, { at: Date.now(), v2: 1, items, total: h[1].t || 0, snap: SNAP.at }); const it = items.find(p => p.img && (s.r || []).includes(p.vol)) || items.find(p => p.img); if (it) s.c = it.img; } }
+  openSeries(k); if (typeof v === 'number' && v > 0){ detV = v; detDay = day || null; renderSeries(k); } }
+/* The two buttons on a read or review sheet. chk() = has anything been typed there that isn't saved yet? */
+const pageBtns = (k, v, vol) => `<div class="row2" style="margin:10px 0 2px">${vol && typeof v === 'number' && v > 0 ? `<button type="button" class="btn sm" data-gopage="vol">Vol ${esc(v)} page ›</button>` : ''}<button type="button" class="btn ghost sm" data-gopage="ser">Series page ›</button></div>`;
+function pageWire(k, v, day, chk){ document.querySelectorAll('#sheetBody [data-gopage]').forEach(b => b.onclick = e => { e.stopPropagation(); if (chk()){ toast('Save your changes first, or tap Cancel'); return; } track('read-page'); readPage(k, b.dataset.gopage === 'vol' ? v : null, day); }); }
 function openRead(day, tok){ const i = tok.lastIndexOf('|'), k = tok.slice(0, i), vs = tok.slice(i + 1), v = vs === '' || isNaN(+vs) ? vs : +vs; const s = shelf.series[k] || (shelf.other || {})[k] || {}; const r = (s.vr || {})[v] || {}; const ed = readFromEd(k, v), nm = readName(k); current = null; let st = r.st || 0;
-  openSheet(`<h2>${esc(nm)}${vs !== '' ? ' · Vol ' + esc(vs) : ''}</h2>${shelf.series[k] ? '' : '<p class="sub" style="margin:0">Not on your shelf, but your read and review are still saved.</p>'}
+  openSheet(`<h2>${esc(nm)}${vs !== '' ? ' · Vol ' + esc(vs) : ''}</h2>${shelf.series[k] ? '' : '<p class="sub" style="margin:0">Not on your shelf, but your read and review are still saved.</p>'}${pageBtns(k, v, !ed)}
     <div class="redit"><label>Title<input id="reT" value="${esc(nm)}" list="reSl" autocomplete="off"${ed ? ' disabled' : ''}></label><datalist id="reSl">${Object.values(shelf.series).map(x => `<option value="${esc(x.n)}">`).join('')}</datalist>
     <div class="two"><label>Volume<input id="reV" value="${esc(vs)}" inputmode="decimal" autocomplete="off"${ed ? ' disabled' : ''}></label><label>Date read<input type="date" id="reD" max="${dayKey()}" value="${esc(day)}"></label></div>
     ${ed ? `<p class="sub" style="margin:6px 0 0">You read this as ${esc(ed)}. To change which book it was, open the series.</p>` : ''}
@@ -1144,6 +1167,7 @@ function openRead(day, tok){ const i = tok.lastIndexOf('|'), k = tok.slice(0, i)
     <div class="stars" role="radiogroup" aria-label="Rating">${[1,2,3,4,5].map(n => `<button type="button" data-rest="${n}" class="${st >= n ? 'on' : ''}" aria-label="${n} star${n > 1 ? 's' : ''}">★</button>`).join('')}</div>
     <textarea class="rv" id="reR" rows="3" placeholder="What did you think?">${esc(r.t || '')}</textarea><div class="row2" style="margin-top:8px"><button class="btn" id="reSave">Save</button><button class="btn ghost" data-close>Cancel</button></div>`);
   document.querySelectorAll('[data-rest]').forEach(b => b.onclick = () => { const n = +b.dataset.rest; st = st === n ? 0 : n; document.querySelectorAll('[data-rest]').forEach(x => x.classList.toggle('on', +x.dataset.rest <= st)); });
+  pageWire(k, v, day, () => $('#reT').value !== nm || $('#reV').value !== vs || $('#reD').value !== day || $('#reR').value !== (r.t || '') || st !== (r.st || 0));
   $('#reSave').onclick = () => { const d2 = $('#reD').value; const x = readEdit(day, tok, { title: $('#reT').value, vol: $('#reV').value, day: d2, st, t: $('#reR').value }); if (x.err){ toast(x.err); return; }
     calDay = d2; calM = new Date(+d2.slice(0, 4), +d2.slice(5, 7) - 1, 1); closeSheet(); save(); if (shelf.share) [...new Set([k, x.k])].forEach(q => shelf.series[q] && shareReview(q)); track('cal-edit'); toast(x.msg, () => { x.undo(); calDay = day; calM = new Date(+day.slice(0, 4), +day.slice(5, 7) - 1, 1); save(); }); }; }
 document.addEventListener('click', e => { const b = e.target.closest('[data-redit]'); if (!b || e.target.closest('[data-unlog]')) return; if (calDay) openRead(calDay, b.dataset.redit); });
@@ -1282,7 +1306,7 @@ function xpCalc(){ const P = []; const add = (k, label, n, each, cap) => { const
   let own = 0, rd = 0, stars = 0, revs = 0, done = 0, want = 0;
   /* Megan, Nov 12: books keep their points after they leave the shelf (sold to the shop, cleared out), so own counts every volume ever owned (shelf.eo). */
   const EO = shelf.eo = shelf.eo || {}; let edN = 0;
-  Object.keys(shelf.series).forEach(k => { const s = shelf.series[k]; const iv = ints(s); if (iv.length){ const had = EO[k] || []; if (iv.some(v => !had.includes(v))) EO[k] = [...new Set(had.concat(iv))].sort((a, b) => a - b); } edN += (typeof edCount === 'function' ? edCount(s) : 0); rd += (s.r || []).length;
+  Object.keys(shelf.series).forEach(k => { const s = shelf.series[k]; const iv = ints(s); if (iv.length){ const had = EO[k] || []; if (iv.some(v => !had.includes(v))) EO[k] = [...new Set(had.concat(iv))].sort((a, b) => a - b); } edN += (typeof edCount === 'function' ? edCount(s) : 0); rd += (s.fo ? (s.r || []).filter(v => !s.fo.a.includes(v)) : s.r || []).length;
     Object.values(s.ed || {}).forEach(E => { rd += (E.r || []).length; }); want += (s.want || []).length;
     if (s.st) stars++; if (wordsN(s.rv) >= 20) revs++; Object.values(s.vr || {}).forEach(r => { if (r && r.st) stars++; if (r && wordsN(r.t) >= 20) revs++; });
     });
@@ -1489,10 +1513,11 @@ document.addEventListener('toggle', e => { const d = e.target; if (!d || !d.matc
 function otherReview(t){ const i = t.lastIndexOf('|'); const k = t.slice(0, i), vv = t.slice(i + 1); const v = isNaN(+vv) ? vv : +vv;
   if (shelf.series[k] && typeof v === 'number'){ openSeries(k); detV = v; renderSeries(k); setTimeout(() => { const x = $('#pvRv'); if (x){ x.scrollIntoView({ block: 'center' }); x.focus(); } }, 60); return; }
   const s = shelf.series[k] || (shelf.other || {})[k]; if (!s) return; const r = (s.vr || {})[v] || {}; let st = r.st || 0; current = null;
-  openSheet(`<h2>${esc(s.n)}${v !== '' ? ' · Vol ' + esc(v) : ''}</h2><p class="sub" style="margin:0 0 8px">${shelf.series[k] ? '' : 'Not on your shelf, but your review is still saved. '}Your rating and review:</p>
+  openSheet(`<h2>${esc(s.n)}${v !== '' ? ' · Vol ' + esc(v) : ''}</h2><p class="sub" style="margin:0 0 8px">${shelf.series[k] ? '' : 'Not on your shelf, but your review is still saved. '}Your rating and review:</p>${pageBtns(k, v, true)}
     <div class="stars" role="radiogroup" aria-label="Rating">${[1,2,3,4,5].map(n => `<button data-orst="${n}" class="${st >= n ? 'on' : ''}" aria-label="${n} star${n > 1 ? 's' : ''}">★</button>`).join('')}</div>
     <textarea class="rv" id="orv" rows="4" placeholder="What did you think?">${esc(r.t || '')}</textarea><div class="row2" style="margin-top:8px"><button class="btn" id="orSave">Save review</button><button class="btn ghost" data-close>Close</button></div>`);
   document.querySelectorAll('[data-orst]').forEach(b => b.onclick = () => { st = +b.dataset.orst; document.querySelectorAll('[data-orst]').forEach(x => x.classList.toggle('on', +x.dataset.orst <= st)); });
+  pageWire(k, v, null, () => $('#orv').value !== (r.t || '') || st !== (r.st || 0));
   $('#orSave').onclick = () => { const T = $('#orv').value.trim(); s.vr = Object.assign({}, s.vr || {}); if (!st && !T) delete s.vr[v]; else s.vr[v] = Object.assign({}, r, { st: st || undefined, t: T || undefined, d: r.d || dayKey() }); s.t = s.t || Date.now(); save(); closeSheet(); try { renderReadTab(); } catch(e){} toast('Review saved'); }; }
 document.addEventListener('click', e => { const o = e.target.closest('[data-orev]'); if (!o || e.target.closest('[data-unlog]')) return; otherReview(o.dataset.orev); });
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-orev]')){ e.preventDefault(); otherReview(e.target.dataset.orev); } });
@@ -1558,12 +1583,13 @@ function renderReadTab(){
     ${!items.length && !rel.length && !ard.length ?`<p class="sub" style="margin:0">${n ? `${n} read (details weren't saved for this day)` : 'Nothing read this day yet.'}</p>` : ''}
     ${past ? `<div class="locrow" style="margin-top:12px"> <input id="logSer" list="logSl" placeholder="Title (yours or not)" autocomplete="off" style="flex:2"><input id="logVol" placeholder="Vol 3 or 3-5" inputmode="numeric" style="flex:1"></div><datalist id="logSl">${Object.values(shelf.series).map(s => `<option value="${esc(s.n)}">`).join('')}</datalist><div class="row2"><button class="btn sm" data-logday="${calDay}">Log as read this day</button></div>` : ''}</div>`; }
   el.innerHTML = `
-  <div class="st-sec"><div class="facts">
+  <div class="st-sec" style="padding:8px"><div class="facts mini">
     ${fact(`🔥 ${st.cur} ${st.cur===1?'day':'days'}`, 'current streak')}
     ${fact(`${st.best} ${st.best===1?'day':'days'}`, 'longest streak')}
-    ${fact(`${month} / ${year}`, 'read this month / this year')}
-    ${fact(readN.toLocaleString(), `read · ${books ? Math.round(readN/books*100) : 0}% of your shelf`)}
-    ${fact('≈' + estPages(String(new Date().getFullYear())).toLocaleString(), 'pages read this year')}
+    ${fact(month.toLocaleString(), 'read this month')}
+    ${fact(year.toLocaleString(), 'read this year')}
+    ${fact(`${readN.toLocaleString()} (${books ? Math.round(readN/books*100) : 0}%)`, 'of shelf read')}
+    ${fact('≈' + estPages(String(new Date().getFullYear())).toLocaleString(), 'pages this year')}
   </div></div>
   <div class="st-sec" style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div><h3 style="margin:0">🎉 Your ${yr} in review</h3><p class="sub" style="margin:2px 0 0">Your year in manga, all in one place</p></div><button class="btn gold sm" data-yir="${yr}">Open</button></div>${new Date().getMonth() === 0 ? `\n  <div class="st-sec" style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div><h3 style="margin:0">🎉 Your ${+yr - 1} in review</h3><p class="sub" style="margin:2px 0 0">Last year in manga, here through January</p></div><button class="btn gold sm" data-yir="${+yr - 1}">Open</button></div>` : ''}
   <div class="st-sec"><h3>${yr} reading goal</h3>
@@ -2290,7 +2316,7 @@ function ui2Init(){ if (!UI2) return;
       const mk = (k, t, before) => { const b = document.createElement('button'); b.dataset.fs = k; b.setAttribute('aria-pressed', 'false'); b.textContent = t; fs.insertBefore(b, before || null); return b; }; mk('want', '♥ Wishlist', fs.querySelector('[data-fs="recs"]')); mk('soon', 'Coming soon');
       const tf = $('#tab-finds'); ['findsWant', 'findsSoon'].forEach(id => { const d = document.createElement('div'); d.id = id; d.className = 'hidden'; tf.appendChild(d); });
       const lc = tf.querySelector('[data-golib]'); if (lc && lc.closest('.st-sec')) lc.closest('.st-sec').parentElement.classList.add('ui2-off');
-      const fc = $('#findCtl'); if (fc){ const sel = document.createElement('select'); sel.id = 'findView'; sel.setAttribute('aria-label', 'View'); sel.innerHTML = '<option value="grid">View: Covers</option><option value="list">View: List</option>'; sel.value = ls.get('mme-fview') === 'list' ? 'list' : 'grid'; sel.onchange = () => { findView = sel.value; ls.set('mme-fview', findView); track('finds-view-' + findView); renderFinds(); }; fc.appendChild(sel); } }
+      const fc = $('#findCtl'); if (fc){ const sel = document.createElement('select'); sel.id = 'findView'; sel.setAttribute('aria-label', 'View'); sel.innerHTML = '<option value="grid">View: Covers</option><option value="list">View: List</option>'; sel.value = ls.get('mme-fview') === 'list' ? 'list' : 'grid'; sel.onchange = () => { findView = sel.value; ls.set('mme-fview', findView); track('finds-view-' + findView); renderFinds(); }; fc.insertBefore(sel, $('#findBtn')); } }
     /* Shelf: the sell list is a filter chip, next to Holds & loans */
     const ss = $('#shelfSeg'); if (ss && !ss.querySelector('[data-sf="sell"]')){ const b = document.createElement('button'); b.dataset.sf = 'sell'; b.setAttribute('aria-pressed', 'false'); b.textContent = 'Sell list'; ss.appendChild(b);
       const host = document.createElement('div'); host.id = 'ui2ShelfLists'; host.className = 'hidden'; $('#list').after(host);
@@ -2339,7 +2365,7 @@ document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { if (b
 /* ---------- sheet + toast ---------- */
 function parkAcct(){ const hold = $('#acctHold'); ['#acctBox','#ioBox','#photoBox'].forEach(id => { const n = $('#sheetBody').querySelector(id); if (n && hold) hold.appendChild(n); }); }
 function openSheet(html){ try { stopCam(); } catch(e){} parkAcct(); $('#sheetBody').innerHTML = html; $('#scrim').classList.add('on'); $('#sheet').classList.add('on'); $('#sheet').scrollTop = 0; }
-function closeSheet(){ try { stopCam(); } catch(e){} parkAcct(); { const was = current; current = null; if (was && shelf.series[was] && shelf.series[was].tmp){ dropStubs(null); renderAll(); } } $('#scrim').classList.remove('on'); $('#sheet').classList.remove('on'); current = null; }
+function closeSheet(){ try { stopCam(); } catch(e){} parkAcct(); { current = null; const L = Object.values(shelf.series).filter(s => s && (s.tmp || s.fo)); if (L.length){ const sv = L.some(s => s.fo && s.fo.sv); if (sv) save(); else { dropStubs(null); renderAll(); } } } $('#scrim').classList.remove('on'); $('#sheet').classList.remove('on'); current = null; }
 document.addEventListener('click', e => { const r = e.target.closest('[data-vrk]'); if (!r) return; e.stopPropagation(); const k = r.dataset.vrk; if (shelf.series[k]) openSeries(k); }, true);
 $('#scrim').onclick = closeSheet;
 $('#xbtn').onclick = closeSheet;
@@ -2369,7 +2395,7 @@ function xpPing(){ clearTimeout(xpT); xpT = setTimeout(() => { if (!SNAP) return
 /* Open a volume's page (owned / read / date / wishlist / review…) from the scanner or a search result, even for a series that
    isn't on the shelf yet: a temporary entry (tmp) holds it and is dropped when the sheet closes if nothing was set. */
 const stubEmpty = s => !(s.v || []).length && !(s.want || []).length && !(s.r || []).length && !Object.keys(s.vr || {}).length && !s.st && !s.rv && !s.ed && !Object.keys(s.cn || {}).length && !Object.keys(s.ln || {}).length && !(s.sell || []).length;
-function dropStubs(keep){ Object.keys(shelf.series).forEach(k => { const s = shelf.series[k]; if (!s || !s.tmp || k === keep) return; if (stubEmpty(s)) delete shelf.series[k]; else delete s.tmp; }); }
+function dropStubs(keep){ Object.keys(shelf.series).forEach(k => { const s = shelf.series[k]; if (!s || !(s.tmp || s.fo)) return; if (s.fo){ foBack(k, k === keep); return; } if (k === keep) return; if (stubEmpty(s)) delete shelf.series[k]; else delete s.tmp; }); }
 function openVolPage(key, name, vol){ try { stopCam(); } catch(e){} if (!shelf.series[key]) shelf.series[key] = { n: name, v: [], t: Date.now(), tmp: 1 }; openSeries(key); detV = vol; renderSeries(key); }
 function save(){ xpPing(); dropStubs(current); try { goneFix(); rmTrack(); } catch(e){}
   try { renderAll(); if (current) renderSeries(current); } catch(e){ console.error(e); }
@@ -2789,7 +2815,7 @@ function volDetailHTML(key, v){ const s = shelf.series[key]; if (!s) return ''; 
   const days = Object.keys(R).filter(d => (R[d]||[]).includes(key + '|' + v)).sort(); const L = loanOf(s, v); const n = (s.cn||{})[v] || {};
   const it = (live.get(key) || { items: [] }).items.find(p => p.vol === v); const fmt = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
   const rd = (s.r||[]).includes(v); const ck = (id, on, label, dis) => `<label class="toggle" style="margin:6px 0"><input type="checkbox" id="${id}"${on?' checked':''}${dis?' disabled':''}><span>${label}</span></label>`;
-  return `<div class="vpop" data-detclose><div class="st-sec vpopc" role="dialog" aria-label="Vol ${v} details"><button class="iconbtn vpx" data-detclose aria-label="Close">✕</button><h3 style="margin:0 0 4px;padding-right:40px">${esc(s.n)} · Vol ${v}</h3>
+  return `<div class="vpop" data-detclose><div class="st-sec vpopc" role="dialog" aria-label="Vol ${v} details"><button class="iconbtn vpx" data-detclose aria-label="Close">✕</button><h3 style="margin:0 0 4px;padding-right:40px">${esc(s.n)} · Vol ${v}</h3>${detDay ? '<div class="row2" style="margin:6px 0 8px"><button type="button" class="btn ghost sm" data-detclose>Series page ›</button></div>' : ''}
   ${it ? `<p class="sub" style="margin:0 0 6px">At the shop: $${(it.price||0).toFixed(2)} · ${it.inv > 0 ? 'in stock' : 'sold out'}</p>` : ''}
   ${ck('pvOwn', own, '■ Owned')}
   ${ck('pvRead', rd, '✓ Read' + (days.length ? ' <small class="sub">(' + days.map(fmt).join(', ') + ')</small>' : ''))}
@@ -2831,6 +2857,7 @@ function renderSeries(key){
     ${(() => { const x = SNAP && (() => { try { return fixMap().get(key); } catch(e){ return null; } })(); return x ? `<div class="fixwrap" style="margin:0 0 12px"><h4>⚠️ Please check this one</h4>${fixRowHTML(x)}</div>` : ''; })()}
     <div class="shead">${coverHTML(key)}<div><h2>${esc(s.n)}</h2>
     <p class="sub" style="margin-bottom:0">${i.own.length} owned${edCount(s) ? ` (with ${edCount(s)} ${edCount(s) === 1 ? 'edition' : 'editions'})` : ''}${i.total ? ` of ${i.total}` : ''}${i.gaps.length ? ` · missing ${i.gaps.length > 12 ? i.gaps.length + ' volumes' : 'Vol ' + i.gaps.join(', ')}` : ''}${i.complete ? ' · complete!' : ''}</p>${lang ? '' : `<p class="sub" style="margin:2px 0 0">Worth <b class="worth">${money(worthOf(key))}</b> at shop prices${worthOf(key).est ? ' (estimate)' : ''}</p>`}</div></div>
+    ${s.fo ? '<p class="note" style="margin:10px 0 0">Not on your shelf. To add it, tap a volume and check Owned, or tap Own below and pick your volumes.</p>' : ''}
     <div class="seg" style="margin-top:12px" role="radiogroup" aria-label="What tapping a volume does"><button data-mode="own" aria-selected="${tapMode==='own'}">Own<i class="mi" style="color:var(--accent)">■</i></button><button data-mode="read" aria-selected="${tapMode==='read'}">Read<i class="mi" style="color:#2f9e5f">✓</i></button><button data-mode="loan" aria-selected="${tapMode==='loan'}">Loan<i class="mi" style="color:var(--accent)">↗ ↙</i></button><button data-mode="want" aria-selected="${tapMode==='want'}">Want<i class="mi" style="color:#d9417a">♥</i></button><button data-mode="sell" aria-selected="${tapMode==='sell'}">Sell<i class="mi" style="color:#2f9e5f">$</i></button><button data-mode="note" aria-selected="${tapMode==='note'}">Note<i class="mi" style="color:#8a6d3b">✎</i></button></div>
     ${tapMode==='note' ? `<div class="loanbar" style="display:block"><select id="cnCond" aria-label="Condition" style="width:100%"><option value="">Condition…</option>${['Like new','Very good','Good','Fair','Worn','Damaged','Ex-library','Signed','First printing'].map(c => `<option${cnCond===c?' selected':''}>${c}</option>`).join('')}</select></div><textarea id="cnNote" class="rv" rows="3" style="min-height:70px;margin-top:8px" placeholder="Notes: where it lives, signed, gift from…, anything">${esc(cnNote)}</textarea><p class="sub" style="margin:6px 0 0"><b>One volume:</b> leave these empty and tap a volume to see and edit everything about it. <b>Many at once:</b> pick a condition and/or write a note here, then tap each volume it applies to.</p>` : ''}
     ${tapMode==='want' ? `<p class="sub" style="margin:8px 0 0">Tap volumes you want to add them to your wishlist. ${i.gaps.length || i.next ? `<button class="btn ghost sm" data-wantall>Want all missing</button>` : ''}</p>` : ''}
@@ -2857,7 +2884,7 @@ function renderSeries(key){
     <div class="row2"><button class="btn sm" data-saverv>Save review</button></div>
     ${(() => { const R = Object.entries(s.vr || {}).filter(([v, r]) => r && (r.st || r.t)).sort((a, b) => a[0] - b[0]); return R.length ? `<h4 style="margin:14px 0 4px">Your volume reviews</h4>${R.map(([v, r]) => `<button class="srow" data-vrev="${esc(v)}" style="width:100%;text-align:left" aria-label="Edit your review of Vol ${esc(v)}"><span>Vol ${esc(v)}${r.st ? ' ' + '★'.repeat(r.st) : ''}<small>${r.t ? esc(String(r.t).slice(0, 90)) + (String(r.t).length > 90 ? '…' : '') : 'Stars only'}</small></span><span class="sub" style="margin:0">Edit ✎</span></button>`).join('')}` : ''; })()}</div>
     <div class="sec"><h4>Grab your missing volumes</h4>${store}</div>
-    <div class="row2" style="margin-top:22px">${i.complete ? (s.fin && !(live.get(key)||{}).total ? `<button class="btn ghost" data-unfin>Not finished after all</button>` : '') : `<button class="btn ghost" data-more>Add volumes past ${n}</button>${!i.total && i.own.length && !i.gaps.length ? `<button class="btn ghost" data-fin>Series is finished at Vol ${i.max}</button>` : ''}`}${i.complete ? '' : `<button class="btn ghost" data-sheetnofind>${(shelf.noFind || {})[key] ? '↺ Show in Finds again' : '🚫 Not collecting the rest'}</button>`}<button class="btn ghost" data-remove>Remove series</button><button class="btn ghost" data-close>Close</button></div>`;
+    <div class="row2" style="margin-top:22px">${i.complete ? (s.fin && !(live.get(key)||{}).total ? `<button class="btn ghost" data-unfin>Not finished after all</button>` : '') : `<button class="btn ghost" data-more>Add volumes past ${n}</button>${!i.total && i.own.length && !i.gaps.length ? `<button class="btn ghost" data-fin>Series is finished at Vol ${i.max}</button>` : ''}`}${i.complete ? '' : `<button class="btn ghost" data-sheetnofind>${(shelf.noFind || {})[key] ? '↺ Show in Finds again' : '🚫 Not collecting the rest'}</button>`}${s.fo ? '' : '<button class="btn ghost" data-remove>Remove series</button>'}<button class="btn ghost" data-close>Close</button></div>`;
   /* Keep a half-typed volume review (and stars) when the sheet re-renders under it, e.g. when series info finishes loading after the calendar opened the pop-up (Megan, Nov 20 2026: calendar reviews were lost). */
   if (pvDraft && detV === pvDraft.v && current === pvDraft.k){ const rv = $('#pvRv'); if (rv && !rv.value) rv.value = pvDraft.t; const sb = $('#pvStars'); if (sb && pvDraft.st && !+sb.dataset.val){ sb.dataset.val = pvDraft.st; sb.querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.pvstar <= pvDraft.st)); } }
 }
@@ -2962,7 +2989,7 @@ function sheetClick(e){
     s.want = tog(s.want, want && !own); if (!s.want) delete s.want; s.sell = tog(s.sell, sell && own); if (!s.sell) delete s.sell;
     const ln = Object.assign({}, s.ln); if (ld) ln[v] = { d: ld, w: who, at: (ln[v] && ln[v].d === ld && ln[v].w === who) ? ln[v].at : dayKey() }; else delete ln[v]; if (Object.keys(ln).length) s.ln = ln; else delete s.ln;
     const cn = Object.assign({}, s.cn); if (c || tx) cn[v] = Object.assign({}, c ? { c } : {}, tx ? { t: tx } : {}); else delete cn[v]; if (Object.keys(cn).length) s.cn = cn; else delete s.cn;
-    detV = null; delete s.tmp; if (!s.v.length && !(s.want||[]).length){ shelf.series[key] = s; }
+    detV = null; if (!s.fo) delete s.tmp; if (!s.v.length && !(s.want||[]).length){ shelf.series[key] = s; }
     finNote(key, was); save(); if (shelf.alert && want) syncAlerts(); if (shelf.share) shareReview(key);
     toast(`Vol ${v} saved`, () => { shelf.series[key] = prevS; shelf.log = prevLog; shelf.rl = prevRl; save(); }); }
   else if (t.dataset.editnote){ const o = (s.cn||{})[t.dataset.editnote] || {}; cnCond = o.c || ''; cnNote = o.t || ''; renderSeries(key); const el = $('#cnNote'); if (el) el.focus(); }
@@ -3239,7 +3266,7 @@ function renderFinds(){
   if (findShow === 'all') return renderMissAll(el);
   findsList = findsList.filter(f => !missHidden(f.k, f.p.vol));
   if (findSort === 'az') findsList.sort((a, b) => a.n.localeCompare(b.n) || a.p.vol - b.p.vol); else if (findSort === 'price') findsList.sort((a, b) => (a.p.price||0) - (b.p.price||0));
-  if (!findsList.length){ el.innerHTML = live.size ? `<div class="empty">Nothing you're missing is in stock among the series checked so far. Switch to “All my missing volumes” to see everything you still need.</div>` : ''; return; }
+  if (!findsList.length){ el.innerHTML = live.size ? `<div class="empty">Nothing you're missing is in stock among the series checked so far. Switch to “All missing volumes” to see everything you still need.</div>` : ''; return; }
   const total = findsList.reduce((s,f) => s + (f.p.price||0), 0);
   const WI = new Set(wantedInStock().map(x => x.p.handle)); if (findSort === 'shop') findsList.sort((a, b) => (WI.has(b.p.handle) - WI.has(a.p.handle)));
   const fRow = f => `<div class="find"><img src="${esc(f.p.img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><div class="t"><b><a href="${STORE}/products/${encodeURIComponent(f.p.handle)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">${esc(f.n)} Vol ${f.p.vol}</a></b><small>${WI.has(f.p.handle) ? '♥ On your wishlist' : f.gap ? 'Fills a gap' : 'Next in the series'}</small></div><span class="price">$${(f.p.price||0).toFixed(2)}</span><button class="btn gold sm" data-cart="${esc(f.p.handle)}">🛒 Add</button>${missBtns(f.k, f.p.vol)}</div>`;
