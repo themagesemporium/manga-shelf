@@ -2571,9 +2571,11 @@ function snapImg(u){ return !u ? '' : (u.startsWith('http') ? u : CDN + u); }
 function snapEntry(key){ if (!SNAP) return null; const s = shelf.series[key]; const ln = s ? isLN(key, s) : /-ln$/.test(key);
   { /* a built-in alias wins over the name-without-parentheses guess: "Sailor Moon (original Mixx/Tokyopop edition)" is the shop's Mixx Edition series, not plain Sailor Moon (Nov 29 2026) */ const a0 = AL0[normName(s ? s.n : key) + (ln ? '|ln' : '')]; if (a0 && SNAP.s[a0]) return [a0, SNAP.s[a0]]; }
   const c = [key, key.replace(/-light-novel$/, '-ln')]; if (s) c.push(snapKey(s.n, ln)); for (const k of c){ if (SNAP.s[k]) return [k, SNAP.s[k]]; }
-  const q = normName(s ? s.n : key) + (ln ? '|ln' : ''); const nk = snapNorm.get(q) || (SNAP.al && SNAP.al[q]) || AL0[q]; if (nk && SNAP.s[nk]) return [nk, SNAP.s[nk]]; return null; }
+  const q = normName(s ? s.n : key) + (ln ? '|ln' : ''); let nk = snapNorm.get(q);
+  if (!nk && s && s.h){ /* added from a series page: when only a guessed name matches, the page it came from wins, so "Sherlock" (A Study in Pink) isn't Sherlock Bones (Megan, Dec 30 2026) */ const hk = String(s.h).replace(/^series-/, '').replace(/-light-novel$/, '-ln'), he = SNAP.s[hk]; if (he && !!he.ln === !!ln && normName(he.n).startsWith(normName(s.n))) return [hk, he, 'h']; }
+  nk = nk || (SNAP.al && SNAP.al[q]) || AL0[q]; if (nk && SNAP.s[nk]) return [nk, SNAP.s[nk]]; return null; }
 // built-in aliases for names the shop keeps as their own series (so the edition rules don't fold them into the main series)
-const AL0 = { sailormooneternaledition: 'pretty-guardian-sailor-moon-eternal-edition', sailormoonoriginalmixxtokyopopedition: 'sailor-moon-mixx-edition', sailormoonmixxtokyopopedition: 'sailor-moon-mixx-edition', sailormoontokyopopedition: 'sailor-moon-mixx-edition', sailormoonmixxedition: 'sailor-moon-mixx-edition' };
+const AL0 = { kakegurui: 'kakegurui-compulsive-gambler', sailormooneternaledition: 'pretty-guardian-sailor-moon-eternal-edition', sailormoonoriginalmixxtokyopopedition: 'sailor-moon-mixx-edition', sailormoonmixxtokyopopedition: 'sailor-moon-mixx-edition', sailormoontokyopopedition: 'sailor-moon-mixx-edition', sailormoonmixxedition: 'sailor-moon-mixx-edition' };
 function snapItems(e){ return (e.i || []).map(x => ({ vol: x[0], price: x[1], inv: x[2], handle: x[3], img: snapImg(x[4]), title: e.n + (e.ln ? ' Light Novel' : '') + ' Vol ' + x[0], ser: e.n, sv: e.t || 0, isbn: x[5] || '' })); }
 async function loadSnap(){
   if (SNAP || snapLoading || Date.now() - snapTried < 60e3) return SNAP; snapLoading = true; snapTried = Date.now();
@@ -2611,10 +2613,11 @@ function linkOtherReads(){ const O = shelf.other || {}; let ch = 0;
 function applySnap(){ if (!SNAP) return; try { linkOtherReads(); } catch(e){} let miss = []; Object.keys(shelf.series).forEach(k => { const s0 = shelf.series[k]; if (langOf(k)){ if (!s0.c){ const en = snapNorm.get(normName(s0.n.replace(/\([^)]*\)/g, ' '))); const e0 = en && SNAP.s[en]; const im = e0 && (e0.i || []).find(x => x[4]); if (im) s0.c = snapImg(im[4]); else if ((s0.ct||0) < 2) miss.push(k); } return; } const hit = snapEntry(k); if (!hit){ const cv = SNAP.cv && SNAP.cv[normName(s0.n)]; if (!s0.c && cv) s0.c = snapImg(cv); else if (!s0.c && (s0.ct||0) < 2) miss.push(k); return; } const e = hit[1];
     { // a cover or genres copied from a different (wrongly matched) shop series get dropped and re-derived from the right one
       const fn = u => String(u).split('?')[0].split('/').pop().replace(/_\d+x(\.\w+)$/, '$1').replace(/-\d{5,}(\.\w+)$/, '$1'); const imgs = (e.i || []).map(x => x[4]).filter(Boolean).map(snapImg);
-      const wrongC = s0.c && /cdn\.shopify\.com/.test(s0.c) && imgs.length && !imgs.some(u => fn(u).replace(/[^a-z0-9]/gi, '').slice(0, 6).toLowerCase() === fn(s0.c).replace(/[^a-z0-9]/gi, '').slice(0, 6).toLowerCase());
+      const wasE = s0.mk && s0.mk !== hit[0] && SNAP.s[s0.mk], oldC = !!(s0.c && wasE && !imgs.some(u => fn(u) === fn(s0.c)) && (wasE.i || []).some(x => x[4] && fn(snapImg(x[4])) === fn(s0.c))); /* the cover came from the series it was wrongly matched to */
+      const wrongC = oldC || s0.c && /cdn\.shopify\.com/.test(s0.c) && imgs.length && !imgs.some(u => fn(u).replace(/[^a-z0-9]/gi, '').slice(0, 6).toLowerCase() === fn(s0.c).replace(/[^a-z0-9]/gi, '').slice(0, 6).toLowerCase());
       if ((s0.mk && s0.mk !== hit[0]) || wrongC){ if (wrongC) delete s0.c; delete s0.m; } s0.mk = hit[0]; }
     const items = snapItems(e);
-    live.set(k, { at: Date.now(), v2: 1, items, total: e.t || 0, snap: SNAP.at });
+    live.set(k, { at: Date.now(), v2: 1, items, total: hit[2] && Math.max(0, ...ints(s0), ...(s0.want || [])) > (e.t || 0) ? 0 /* the shop lists only a part of it, so its count isn't the whole series */ : e.t || 0, snap: SNAP.at });
     const s = shelf.series[k]; if (e.m && !s.m) s.m = { a: e.m.aud || '', g: e.m.gen ? String(e.m.gen).split(/,\s*/).filter(Boolean) : [], au: e.m.au || '', p: e.m.pub || '' };
     if (!s.c || autoCov(s.c)){ const own = new Set(ints(s)); const it = items.find(p => p.img && own.has(p.vol)) || items.find(p => p.img); if (it) s.c = it.img; } });
   renderAll(); renderFinds(); try { fixBadge(); } catch(e){} if (current) renderSeries(current); if (typeof miss !== 'undefined' && miss.length) olCovers(miss); }
