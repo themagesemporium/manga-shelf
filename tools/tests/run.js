@@ -212,7 +212,8 @@ const C={ // fake customers
 const P={}; // customers with family profiles: id -> {list, kid parts}
 window._api=async(q,v)=>{
  if(/^query\(\$id:ID!\)\{customer\(id:\$id\)\{k1_0/.test(q)){ const p=P[v.id],o={bak:{nodes:Object.keys(C[v.id].bak).map(k=>({namespace:'mme_bak',key:k}))}}; for(const k of [1,2,3,4]){ for(const i of [0,1]) o[`k${k}_${i}`]=p.kid[`kid${k}_${i}`]||null; const b=C[v.id].bak[`k${k}_d${day}_at`]; o['b'+k]=b?{value:b}:null; } return {data:{customer:o}}; }
- if(/customers\(first/.test(q)) return {data:{customers:{pageInfo:{hasNextPage:false},nodes:Object.entries(C).map(([id,c])=>({id,m0:c.mme.shelf0?{value:c.mme.shelf0[0],updatedAt:c.mme.shelf0[1]}:null,bk:c.bak[`d${day}_at`]?{value:c.bak[`d${day}_at`]}:null,pf:P[id]?{value:JSON.stringify(P[id].list)}:null}))}}};
+ if(/customers\(first/.test(q)) return {data:{customers:{pageInfo:{hasNextPage:false},nodes:Object.entries(C).map(([id,c])=>({id,m0:c.mme.shelf0?{value:c.mme.shelf0[0],updatedAt:c.mme.shelf0[1]}:null,bk:c.bak[`d${day}_at`]?{value:c.bak[`d${day}_at`]}:null,pf:P[id]?{value:JSON.stringify(P[id].list)}:null,wp:c.wiped?{updatedAt:c.wiped}:null}))}}};
+ if(/customer\(id:\$id\)\{a0:/.test(q)){ const o={}; for(const m of q.matchAll(/(a\d+):metafield\(namespace:"mme_bak",key:"([^"]+)"/g)){ const b=C[v.id].bak[m[2]]; o[m[1]]=b?{value:b}:null; } return {data:{customer:o}}; }
  if(/metafields\(namespace:"mme_bak"/.test(q)) return {data:{customer:{metafields:{nodes:Object.keys(C[v.id].bak).map(k=>({namespace:'mme_bak',key:k}))}}}};
  if(/^query\(\$id/.test(q)){const c=C[v.id],o={};for(let i=0;i<8;i++){const m=c.mme['shelf'+i];o['m'+i]=m?{value:m[0],type:'json'}:null;}o.old=c.bak[`d${day}_at`]?{value:c.bak[`d${day}_at`]}:null;return {data:{customer:o}};}
  if(/metafieldsDelete/.test(q)){v.m.forEach(x=>{delete C[x.ownerId].bak[x.key]});return {data:{metafieldsDelete:{userErrors:[]}}};}
@@ -231,8 +232,27 @@ const backupTests=async()=>{ const B=await _sbRun();
  { const id='gid://shopify/Customer/2', own=JSON.stringify(C[id].bak); P[id]={list:[{id:'1',n:'A',at:7}],kid:{kid1_0:{value:'"KID"',updatedAt:'2026-12-27T10:00:00Z'},kid1_1:{value:'""',updatedAt:'x'},kid2_0:{value:'""',updatedAt:'x'}}}; C[id].bak[`k2_d1_0`]='"GONE"';
   let K=await _sbRun(); assert(K.kids===1&&K.kidsPurged===1&&!K.err.length); const b=C[id].bak; assert(b[`k1_d${day}_0`]==='"KID"'&&b[`k1_d${day}_1`]==='null'&&JSON.parse(b[`k1_d${day}_at`]).made===7&&!('k2_d1_0' in b)); for(const [k,v] of Object.entries(JSON.parse(own))) assert(b[k]===v);
   K=await _sbRun(); assert(K.kids===0,'once a day'); P[id].list=[{id:'1',n:'B',at:9}]; K=await _sbRun(); assert(K.kids===1&&JSON.parse(b[`k1_d${day}_at`]).made===9,'a new profile in the same slot starts over'); delete P[id]; }
+ // "Delete my app data" (Dec 30 2026): the note it leaves decides, never the size of the shelf
+ { const full=(src,h)=>{ const b={}; for(let d=0;d<7;d++){ b[`d${d}_at`]=JSON.stringify({at:src,n:1,src}); b[`d${d}_0`]=h; } return b; }, keys=id=>Object.keys(C[id].bak).length, G='gid://shopify/Customer/', old='2026-12-20T10:00:00Z', wipe='2026-12-21T09:00:00Z', later='2026-12-21T09:20:00Z', o=(day+1)%7;
+  C[G+11]={mme:{shelf0:['"NEW"',later]},wiped:wipe,bak:full(old,'"OLD"')};                                  // deleted, logged back in before the run
+  C[G+11].bak.k1_d2_at=JSON.stringify({at:old,n:1,src:old,made:5}); C[G+11].bak.k1_d2_0='"KID"';               // ...and had a family shelf
+  C[G+12]={mme:{shelf0:['"TINY"',later]},bak:full(old,'"BIG"')};                                            // started over by hand or before this fix: no note, nothing goes
+  C[G+13]={mme:{shelf0:['""',wipe]},wiped:wipe,bak:{[`d${o}_at`]:JSON.stringify({at:old,n:1,src:old}),[`d${o}_0`]:'"OLD"'}};  // erased, and today's slot was never filled
+  C[G+14]={mme:{shelf0:['""',wipe]},bak:{[`d${o}_at`]:JSON.stringify({at:old,n:1,src:old}),[`d${o}_0`]:'"OLD"'}};             // the same from an older app version
+  C[G+15]={mme:{shelf0:['null',wipe]},bak:full(old,'"OLD"')};                                               // unreadable or half restored: not a delete
+  C[G+16]={mme:{shelf0:['"GZ-OF-NO-SERIES"',later]},bak:full(old,'"OLD"')};                                   // emptied by hand
+  const same=[12,15,16].map(i=>[i,JSON.stringify(Object.entries(C[G+i].bak).filter(([k])=>!k.startsWith('d'+day)))]);
+  let D=await _sbRun(); assert(!D.err.length,D.err.join()); assert(D.purged===3,'purged '+D.purged);
+  assert(keys(G+11)===2&&C[G+11].bak[`d${day}_0`]==='"NEW"','only the new shelf is left, copied in the same run'); assert(keys(G+13)===0&&keys(G+14)===0,'erased shelves lose every copy, whatever the weekday');
+  for(const [i,b] of same) assert(JSON.stringify(Object.entries(C[G+i].bak).filter(([k])=>!k.startsWith('d'+day)))===b,'customer '+i+' keeps older copies'); assert(C[G+15].bak[`d${day}_0`]==='"OLD"');
+  D=await _sbRun(); assert(D.purged===0&&D.copied===0&&keys(G+11)===2,'the note stays, the new copies stay'); C[G+11].bak[`d${o}_at`]=JSON.stringify({at:later,n:1,src:'2026-12-22T00:00:00Z'}); C[G+11].bak[`d${o}_0`]='"NEWER"'; D=await _sbRun(); assert(D.purged===0&&keys(G+11)===4);
+  C[G+11].bak[`d${o}_at`]=JSON.stringify({at:later,n:1,src:old}); D=await _sbRun(); assert(D.purged===1&&keys(G+11)===2,'a copy that was being made during the delete goes on the next run');
+  C[G+11].wiped='2026-12-23T00:00:00Z'; C[G+11].mme.shelf0=['""','2026-12-23T00:00:00Z']; D=await _sbRun(); assert(keys(G+11)===0,'deleted a second time');
+  // a family shelf removed and another one added in its place before the run
+  P[G+12]={list:[{id:'1',n:'New',at:9}],kid:{kid1_0:{value:'"N"',updatedAt:later}}}; const other=(day+2)%7; Object.assign(C[G+12].bak,{[`k1_d${other}_at`]:JSON.stringify({made:7,src:old}),[`k1_d${other}_0`]:'"OLDKID"',[`k1_d${o}_at`]:JSON.stringify({made:9,src:later}),[`k1_d${o}_0`]:'"N"'}); D=await _sbRun(); const kb=C[G+12].bak;
+  assert(!D.err.length&&!(`k1_d${other}_0` in kb)&&!(`k1_d${other}_at` in kb)&&kb[`k1_d${o}_0`]==='"N"'&&kb[`k1_d${day}_0`]==='"N"'&&kb[`d${o}_0`]==='"BIG"','only the removed family shelf goes'); delete P[G+12]; for(const i of [11,12,13,14,15,16]) delete C[G+i]; }
  // a permission error stops quietly
- const real=window._api; window._api=async(q,v)=>{ if(/metafieldsSet/.test(q)) throw new Error('Shopify refused: access denied'); return real(q,v); }; C['gid://shopify/Customer/1'].bak={}; const B3=await _sbRun(); assert(B3.err.length===1&&B3.fin); return 4;
+ const real=window._api; window._api=async(q,v)=>{ if(/metafieldsSet/.test(q)) throw new Error('Shopify refused: access denied'); return real(q,v); }; C['gid://shopify/Customer/1'].bak={}; const B3=await _sbRun(); assert(B3.err.length===1&&B3.fin); return 14;
 };
 
 // ---- bingo cards: 2026 cards never change, and there is no Borrowed square from January 2027 on (Megan, Dec 26 2026)
