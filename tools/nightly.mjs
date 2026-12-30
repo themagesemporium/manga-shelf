@@ -71,4 +71,8 @@ catch (e){ out('Shelf backups failed:', String(e).slice(0, 300)); }
 // 6) app error report: adds up the errors noted on readers' devices into shop metafield mme_app.app_errors (Packing Desk > Stats). Never fails the run.
 try { load('app-errors.js'); const E = await window._aeRun(); out(`App errors (last 14 days): ${E.distinct} different, ${E.readers} readers affected.${E.top.length ? ' Top: ' + E.top.join(' | ') : ''}${E.err.length ? ' Errors: ' + E.err.join(' | ') : ''}`); }
 catch (e){ out('App error report failed:', String(e).slice(0, 300)); }
+// 7) weekly alert: missing volumes that came in (tools/gap-alerts.js). Notes arrivals every run; on Saturdays queues one phone notification per reader. Switch: config.json "gaps". Never fails the run. Counts only in the log.
+try { if (window._NEWSNAP && !SP.err.length){ load('push-queue.js'); load('gap-alerts.js'); const G = await window._gaRun({ html: fs.readFileSync(ROOT + 'index.html', 'utf8'), snap: window._NEWSNAP, who: JSON.parse(fs.readFileSync(ROOT + 'config.json', 'utf8')).gaps });
+    out(`Missing-volume alerts: ${G.st}. ${G.inStock} books in stock, ${G.came} came in this run, ${G.waiting} since the last alert.${G.st === 'weekly alert' ? ` ${G.checked} shelves checked, ${G.off} switched off, ${G.queued} queued.` : ''}${G.err.length ? ' Errors: ' + [...new Set(G.err)].join(' | ').slice(0, 300) : ''}`); } }
+catch (e){ out('Missing-volume alerts failed:', String(e).slice(0, 300)); }
 process.exit(failed ? 1 : 0);

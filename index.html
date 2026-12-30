@@ -505,6 +505,18 @@ html:has(#sheet.on),html:has(#sheet.on) body,html:has(.vpop) body{overflow:hidde
 .find .t{flex:1;min-width:0}
 .find .t b{display:block;font-size:14px}
 .find .t small{color:var(--muted)}
+/* picking several series */
+.ui2 #shelfSeg #pickBtn{box-shadow:-5px 0 8px -3px rgba(0,0,0,.28)}
+#shelfSeg #pickBtn{order:9;margin-left:auto;position:sticky;right:0;z-index:1;background:var(--surface);border-color:var(--accent);color:var(--accent);font-weight:700}#shelfSeg #pickBtn[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}#pickBtn[hidden],#pickBar[hidden]{display:none}
+#pickBar{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:min(100%,760px);box-sizing:border-box;z-index:16;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-radius:16px 16px 0 0;background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -2px 14px rgba(0,0,0,.18)}
+#pickBar .pkn{display:flex;align-items:center;gap:8px;margin:0 0 8px}#pickBar .pkn b{flex:1;min-width:0;font-size:14px}#pickBar .pka{display:flex;gap:6px}#pickBar .pka button{flex:1 1 auto;min-height:42px;padding:6px 8px;font-size:13px;white-space:nowrap}#pickBar button:disabled{opacity:.45}
+.ui2.picking .tabs,.picking .fab{display:none!important}.picking #tab-shelf{padding-bottom:120px}.picking:not(.ui2) .toast{bottom:120px}
+.picking #list [data-k]{-webkit-user-select:none;user-select:none}.picking #list .pk{outline:3px solid var(--accent);outline-offset:1px;border-radius:6px}
+.picking #list .sh::after,.picking #list .card::after,.picking #list .crow::after{content:'';box-sizing:border-box;width:22px;height:22px;border-radius:50%;border:2px solid #fff;background:rgba(20,20,30,.45);box-shadow:0 1px 3px rgba(0,0,0,.45);flex:none;align-self:center;text-align:center;font:800 13px/18px Figtree,sans-serif;color:#fff}
+.picking #list .sh::after{position:absolute;left:-5px;top:-7px}.picking #list .pk::after{content:'✓'!important;background:var(--accent)!important;color:var(--accent-ink)}
+#giftRow{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}#gapBox{margin:0 0 12px}#giftList .find,#giftOut .find{flex-wrap:nowrap}#giftList,#giftOut .list{display:grid;gap:8px}
+@media(max-width:560px){#gapBox .find{flex-wrap:wrap;gap:6px 10px}#gapBox .find .t{flex:1 1 calc(100% - 60px)}#gapBox .find .t+*{margin-left:52px;margin-right:auto}}
+@media(max-width:359px){#gapBox .find .t+*{margin-left:0}#pickBar .pka{flex-wrap:wrap}#pickBar .pka button{flex:1 1 40%}}
 .price{font-weight:700;font-size:16px;font-family:var(--display);color:var(--gold)}
 .profrow{display:flex;gap:10px;flex-wrap:wrap;margin:2px 0 14px}.profrow button{display:flex;flex-direction:column;align-items:center;gap:4px;width:76px;padding:8px 4px;border:2px solid transparent;border-radius:14px;background:none;color:inherit;font:inherit;font-size:13px;font-weight:700;cursor:pointer}.profrow button span{max-width:68px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.profrow button[aria-pressed=true]{border-color:var(--accent);background:var(--surface-2)}.profrow .plus{display:grid;place-items:center;width:44px;height:44px;border:2px dashed var(--line);border-radius:50%;font-size:22px}
 #profBar{display:flex;align-items:center;gap:8px;margin:6px 0 0;padding:7px 8px 7px 14px;border-radius:12px;background:var(--surface-2);font-weight:700;font-size:14px}#profBar span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -573,7 +585,7 @@ html:has(#sheet.on),html:has(#sheet.on) body,html:has(.vpop) body{overflow:hidde
       <select id="sfilt" aria-label="Show only"><option value="">Show: Everything</option></select>
       <select id="view" aria-label="Change the view"><option value="shelf">View: Bookshelf</option><option value="full">View: Full cards</option><option value="compact">View: Compact</option><option value="spine">View: Spines</option></select>
     </div>
-    <div class="seg2" id="shelfSeg" role="group" aria-label="Show"><button data-sf="all" aria-pressed="true">All</button><button data-sf="done" aria-pressed="false">Complete</button><button data-sf="open" aria-pressed="false">Incomplete</button><button data-sf="recs" aria-pressed="false">For you</button><button data-sf="hl" aria-pressed="false">Holds &amp; loans</button></div>
+    <div class="seg2" id="shelfSeg" role="group" aria-label="Show"><button data-sf="all" aria-pressed="true">All</button><button data-sf="done" aria-pressed="false">Complete</button><button data-sf="open" aria-pressed="false">Incomplete</button><button data-sf="recs" aria-pressed="false">For you</button><button data-sf="hl" aria-pressed="false">Holds &amp; loans</button><button type="button" id="pickBtn" hidden>Select</button></div>
     <div class="count" id="count"></div>
     <div class="list" id="list"></div>
     <div id="dupBox" style="margin-top:14px"></div>
@@ -628,6 +640,7 @@ html:has(#sheet.on),html:has(#sheet.on) body,html:has(.vpop) body{overflow:hidde
 
 <button class="fab" id="fab"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>Add books</button>
 
+<div id="pickBar" role="toolbar" aria-label="Picked series" hidden></div>
 <div class="scrim" id="scrim"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="sheethead" id="sheethead"><div class="grab"></div><button class="xbtn" id="xbtn" aria-label="Close">×</button></div><div id="sheetBody"></div></div>
 <div class="toast" id="toast"><span id="toastMsg"></span><button id="toastBtn" class="hidden">Undo</button></div>
@@ -1118,6 +1131,12 @@ function readMove(day, tok, day2, tok2){ const R = shelf.rl || (shelf.rl = {}), 
     R[day2] = (R[day2] || []).concat(tok2); L[day2] = Math.max((L[day2] || 0) + 1, R[day2].length); }
   mvdNote(day + '#' + tok); return true; }
 const xpCounts = () => { const o = {}; try { xpCalc().parts.forEach(p => { if (p[0] === 'rd' || p[0] === 'day' || p[0] === 'wk') o[p[0]] = p[2]; }); } catch(e){} return o; };
+/* Taking series off the shelf never costs XP: whatever drops (editions owned, wishlist, finished series, spice ratings, omnibus reads) keeps its highest count as the floor in shelf.ach.keep, like xpKeep below.
+   Returns { r: what fn returned, undo: puts the floor back as it was }. */
+function xpHeld(fn){ const q = () => { const o = { ed: Object.values(shelf.series).reduce((a, s) => a + edCount(s), 0) }; try { xpCalc().parts.forEach(p => { if (p[0] === 'want' || p[0] === 'done' || p[0] === 'ux' || p[0] === 'rd') o[p[0]] = p[2]; }); } catch(e){} return o; };
+  const old = (shelf.ach || {}).keep, was = q(), r = fn(), now = q(), low = Object.keys(was).filter(k => (now[k] || 0) < was[k]); if (!low.length) return { r, undo: () => {} };
+  const A = shelf.ach || (shelf.ach = {}); A.keep = Object.assign({}, old); low.forEach(k => { A.keep[k] = Math.max(A.keep[k] || 0, was[k]); });
+  return { r, undo: () => { if (!shelf.ach) return; if (old) shelf.ach.keep = old; else delete shelf.ach.keep; } }; }
 function xpKeep(was){ const now = xpCounts(); Object.keys(was).forEach(k => { if ((now[k] || 0) < was[k]){ const A = shelf.ach || (shelf.ach = {}); (A.keep || (A.keep = {}))[k] = was[k]; } }); }
 /* What a typed title means: a series on the shelf, one the shop lists, or something else you read. */
 function readTarget(raw){ raw = String(raw || '').trim(); const nm = raw.toLowerCase(); const S = shelf.series; const same = Object.keys(S).find(x => S[x].n.toLowerCase() === nm); if (same) return { k: same, on: true, n: S[same].n };
@@ -1324,7 +1343,8 @@ function xpCalc(){ const P = []; const add = (k, label, n, each, cap) => { const
   done = everDone(); /* Megan, Nov 25 2026: a series counts as completed once every volume was owned at some point (now or before) */
   /* Books read but not owned (library, borrowed, Kindle) live in shelf.other: their reads, stars and reviews earn XP too (Megan, Nov 20 2026: her Strange Pictures reviews got no points). */
   Object.entries(shelf.other || {}).forEach(([k, o]) => { if (!o || shelf.series[k]) return; rd += (o.r || []).length; if (o.st) stars++; if (wordsN(o.rv) >= 20) revs++; Object.values(o.vr || {}).forEach(r => { if (r && r.st) stars++; if (r && wordsN(r.t) >= 20) revs++; }); });
-  own = Object.values(EO).reduce((a, v) => a + v.length, 0) + edN;
+  const KH = (shelf.ach || {}).keep || {}; /* taking several series off, or one with omnibuses, never costs XP (see xpHeld) */
+  own = Object.values(EO).reduce((a, v) => a + v.length, 0) + Math.max(edN, KH.ed || 0); want = Math.max(want, KH.want || 0); done = Math.max(done, KH.done || 0);
   const L = shelf.log || {}; const days = Object.keys(L).filter(d => L[d] > 0).sort(); let weeks = 0, run = 0, prev = null;
   days.forEach(d => { const t = new Date(d + 'T12:00:00'); run = prev && Math.round((t - prev) / 864e5) === 1 ? run + 1 : 1; if (run % 7 === 0) weeks++; prev = t; });
   const byDay = {}; (shelf.fb || []).forEach(f => { const d = dayKey(new Date(f.at)); const fix = /^(About |Added from the app:)/.test(f.t || ''); const o = byDay[d] = byDay[d] || { fix: 0, msg: 0 }; if (fix) o.fix = Math.min(5, o.fix + 1); else o.msg = 1; });
@@ -1339,7 +1359,7 @@ function xpCalc(){ const P = []; const add = (k, label, n, each, cap) => { const
   { const A = shelf.ach || {}; const chc = A.chc || []; const withC = new Set(chc.map(x => String(x).slice(0, 7)));
     const chN = chc.length + (A.chm || []).filter(m => !withC.has(m)).length * 3;
     add('chc', 'Monthly challenges finished', chN, 15); add('bgm', 'Months with a Bingo line', (A.bgo || []).length, 25); add('bgk', 'Bingo blackout months', (A.bgx || []).length, 75); }
-  add('ach', 'Achievements', ach, 25); add('fix', 'Fixes and corrections', fixes, 10); add('msg', 'Days you messaged the shop', msgDays, 5); add('fr', 'Friends', fr, 10, 200); { const V = shelf.visit || {}; add('vis', 'Days you opened the app', V.n || 0, 5); add('vwk', '7-day login streaks', V.wk || 0, 25); } add('ux', 'Spice & gentle ratings', Object.values(shelf.series).filter(s => s.ux && (s.ux.sp != null || s.ux.gr != null)).length, 3); add('rb', 'Recommended books bought', Object.keys(shelf.recBuy || {}).length, 25);
+  add('ach', 'Achievements', ach, 25); add('fix', 'Fixes and corrections', fixes, 10); add('msg', 'Days you messaged the shop', msgDays, 5); add('fr', 'Friends', fr, 10, 200); { const V = shelf.visit || {}; add('vis', 'Days you opened the app', V.n || 0, 5); add('vwk', '7-day login streaks', V.wk || 0, 25); } add('ux', 'Spice & gentle ratings', Math.max(KP.ux || 0, Object.values(shelf.series).filter(s => s.ux && (s.ux.sp != null || s.ux.gr != null)).length), 3); add('rb', 'Recommended books bought', Object.keys(shelf.recBuy || {}).length, 25);
   /* Level achievements (Megan, Nov 9: give their XP back): worked out in one go from the XP above, so the level is stable (same result every time) and nobody loses a level. */
   const base = P.reduce((a, x) => a + x[3], 0); let nL = 0; for (let i = 0; i < 6; i++){ const lv = lvOf(base + nL * 25), n = [5, 10, 20, 40, 50].filter(t => lv >= t).length; if (n === nL) break; nL = n; } add('achl', 'Level achievements', nL, 25);
   const xp = P.reduce((a, x) => a + x[3], 0); return { xp, lv: lvOf(xp), parts: P }; }
@@ -1788,6 +1808,45 @@ function renderStatsTab(){
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-by]'); if (b){ statsBy = b.dataset.by; renderStatsTab(); } });
 
+/* ---------- pick several series at once (Megan, Dec 30 2026) ----------
+   "Select" on the shelf turns every series into a checkbox, in any view. What's picked stays picked through a search or a filter. Each action is one save and one Undo.
+   Nothing earned is lost: reads, ratings and reviews go where "Remove series" keeps them, and xpHeld() keeps the XP. */
+var pick = null, pickKeys = []; /* var: the shelf can be drawn before this line has run */
+function pickOn(on){ pick = on ? new Set() : null; document.documentElement.classList.toggle('picking', !!on); if (on) track('pick-open'); renderList(); }
+const pickVols = k => { const s = shelf.series[k]; return s ? (s.v || []).length + edCount(s) : 0; };
+function pickPaint(){ const bar = $('#pickBar'), b = $('#pickBtn'), list = shelfFilter !== 'recs' && shelfFilter !== 'hl' && !(UI2 && ui2Sell);
+  if (pick && !list){ pick = null; document.documentElement.classList.remove('picking'); }
+  if (b){ b.hidden = !list || (!pick && !pickKeys.length); b.textContent = pick ? 'Done' : 'Select'; b.setAttribute('aria-pressed', String(!!pick)); }
+  if (!pick){ if (bar) bar.hidden = true; return; }
+  [...pick].forEach(k => { if (!shelf.series[k]) pick.delete(k); });
+  document.querySelectorAll('#list [data-k]').forEach(n => { const on = pick.has(n.dataset.k); n.classList.toggle('pk', on); n.setAttribute('aria-pressed', String(on)); });
+  const n = pick.size, all = pickKeys.length > 0 && pickKeys.every(k => pick.has(k)), books = [...pick].reduce((a, k) => a + pickVols(k), 0); bar.hidden = false;
+  bar.innerHTML = `<div class="pkn"><b aria-live="polite">${n ? `${n} series picked · ${books} ${books === 1 ? 'book' : 'books'}` : 'Tap the series you want'}</b><button type="button" class="btn ghost sm" data-pk="all"${pickKeys.length ? '' : ' disabled'}>${all ? 'Clear' : `Select all ${pickKeys.length}`}</button></div>
+    <div class="pka">${[['read', '✓ Mark read'], ['want', '♥ To wishlist'], ['rm', '🗑️ Remove']].map(([a, t]) => `<button type="button" class="btn ghost sm" data-pk="${a}"${n ? '' : ' disabled'}>${t}</button>`).join('')}<button type="button" class="btn sm" data-pk="x">Done</button></div>`; }
+const pickNames = K => { const L = K.map(k => shelf.series[k].n).sort((a, b) => a.localeCompare(b)); return L.slice(0, 6).map(esc).join(', ') + (L.length > 6 ? ` and ${L.length - 6} more` : ''); };
+const nSer = n => n === 1 ? '1 series' : n + ' series', nBk = n => n.toLocaleString() + (n === 1 ? ' book' : ' books');
+/* a copy of everything an action can touch for these series, put back as it was by the returned function */
+function pickSnap(K){ const cp = x => x == null ? null : JSON.parse(JSON.stringify(x)), S = K.map(k => [k, cp(shelf.series[k])]); return () => S.forEach(([k, s]) => { shelf.series[k] = s; }); }
+function pickDo(what, K){ let back, msg;
+  if (what === 'rm'){ const X = xpHeld(() => K.map(takeOff)); back = () => { X.r.slice().reverse().forEach(f => f()); X.undo(); }; msg = `Removed ${nSer(K.length)}`; }
+  else if (what === 'want'){ const put = pickSnap(K), uni = (a, b) => [...new Set((a || []).concat(b || []))].sort((x, y) => x - y);
+    const X = xpHeld(() => K.forEach(k => { const s = shelf.series[k]; if ((s.v || []).length) s.want = uni(s.want, s.v); s.v = []; delete s.sell; Object.values(s.ed || {}).forEach(E => { if ((E.v || []).length) E.want = uni(E.want, E.v); E.v = []; }); })); back = () => { put(); X.undo(); }; msg = `♥ Moved ${nSer(K.length)} to your wishlist`; }
+  else { back = pickSnap(K); let n = 0; const uni = (a, b) => [...new Set((a || []).concat(b || []))].sort((x, y) => x - y);
+    /* no date: these were read some time ago, so they don't count as read today in the log, the goal or the monthly challenges */
+    K.forEach(k => { const s = shelf.series[k], own = info(k).own, had = new Set(s.r || []); n += own.filter(v => !had.has(v)).length; if (own.length) s.r = uni(s.r, own); Object.values(s.ed || {}).forEach(E => { if ((E.v || []).length) E.r = uni(E.r, E.v); }); });
+    msg = n ? `✓ Marked ${n.toLocaleString()} ${n === 1 ? 'volume' : 'volumes'} read` : 'Those were all read already'; }
+  track('pick-' + what); pick = new Set(); save(); if (what !== 'read' && shelf.alert) syncAlerts(); renderFinds(); toast(msg, () => { back(); save(); renderFinds(); }, 'Undo', 15000); }
+function pickAsk(what, K){ const books = K.reduce((a, k) => a + pickVols(k), 0), rm = what === 'rm';
+  openSheet(`<h2>${rm ? `Remove ${nSer(K.length)}?` : `Move ${nSer(K.length)} to your wishlist?`}</h2><p style="margin:0 0 8px">${pickNames(K)}</p><p>${rm ? `This takes ${nBk(books)} off your shelf.` : `${nBk(books)} ${books === 1 ? 'comes' : 'come'} off your shelf and ${books === 1 ? 'goes' : 'go'} on your wishlist.`} Your reads, ratings, reviews and XP stay.</p>${rm ? '<p class="sub">Notes, loans and sell list marks on these books go with them.</p>' : ''}
+    <div class="row2"><button class="btn" id="pkYes"${rm ? ' style="background:#b3261e;border-color:#b3261e;color:#fff"' : ''}>${rm ? 'Yes, remove them' : 'Yes, move them'}</button><button class="btn ghost" data-close>Keep them</button></div>`);
+  $('#pkYes').onclick = () => { closeSheet(); pickDo(what, K.filter(k => shelf.series[k])); }; }
+document.addEventListener('click', e => { if (!e.target.closest) return;
+  if (e.target.closest('#pickBtn')){ pickOn(!pick); return; } if (!pick) return;
+  const c = e.target.closest('#list [data-k]'); if (c){ e.preventDefault(); e.stopPropagation(); const k = c.dataset.k; pick.has(k) ? pick.delete(k) : pick.add(k); pickPaint(); return; }
+  if (e.target.closest('.tabs button')){ if (e.target.closest('.tabs button').dataset.tab !== 'shelf') pickOn(false); return; }
+  const b = e.target.closest('[data-pk]'); if (!b) return; const a = b.dataset.pk, K = [...pick].filter(k => shelf.series[k]);
+  if (a === 'x') return pickOn(false); if (a === 'all'){ const all = pickKeys.every(k => pick.has(k)); if (all) pick.clear(); else pickKeys.forEach(k => pick.add(k)); return pickPaint(); }
+  if (!K.length) return; if (a === 'read') pickDo('read', K); else pickAsk(a, K); }, true);
 /* ---------- shelf list ---------- */
 function spineHTML(i){
   const n = Math.min(Math.max(i.span, i.max, 1), 120);
@@ -1799,7 +1858,8 @@ function spineHTML(i){
 function shelfFind(s, q){ let t = sFold(q); const T = Object.keys(s.ed || {}); let ok = true; const nm = sFold(s.n);
   SQ_ED.forEach(([rx, L]) => { t = t.replace(rx, m => { if (nm.includes(m)) return m; if (!T.some(x => L.includes(x))) ok = false; return ' '; }); }); if (!ok) return false;
   const need = sqWords(t).filter(x => !SQ_SMALL.has(x)); return need.length > 0 && need.every(x => nm.includes(x)); }
-function renderList(){
+function renderList(){ pickKeys = []; renderList1(); try { pickPaint(); } catch(e){} }
+function renderList1(){
   const q = $('#q').value.trim().toLowerCase();
   const sort = $('#sort').value;
   /* preview: the shelf is what you own. Series you only wishlisted or only read (0 books) live under Finds > Wishlist and Reading; a search still finds them. (Megan, Nov 29 2026) */
@@ -1833,6 +1893,7 @@ function renderList(){
     const tier = i => i.complete ? 0 : (i.total ? 1 : (i.own.length > 1 ? 2 : 3));
     return tier(I[a]) - tier(I[b]) || ratio(b) - ratio(a) || I[b].own.length - I[a].own.length || name(a).localeCompare(name(b));
   });
+  pickKeys = keys.filter(k => pickVols(k) > 0 || !UI2);
   $('#count').textContent = keys.length ? `${keys.length} ${shelfFilter === 'done' ? 'complete ' : shelfFilter === 'open' ? 'incomplete ' : ''}series${q?' match':''}` : '';
   if (UI2){ try { const all = Object.keys(shelf.series).filter(ownedSer).length; $('#q').placeholder = all > 1 ? `Search your ${all} series` : 'Search series, shelves or names'; $('#count').classList.toggle('hidden', keys.length === all && !q); } catch(e){} }   // preview: the plain total lives in the search box, so the count line only shows when it says something new
   if (!Object.keys(shelf.series).length){
@@ -2393,10 +2454,10 @@ $('#xbtn').onclick = closeSheet;
 })();
 document.addEventListener('keydown', e => { if (e.key==='Escape') closeSheet(); });
 let toastT;
-function toast(msg, undo, label){
+function toast(msg, undo, label, ms){
   $('#toastMsg').textContent = msg; const b = $('#toastBtn'); b.textContent = label || 'Undo';
   b.classList.toggle('hidden', !undo); b.onclick = () => { undo && undo(); $('#toast').classList.remove('on'); };
-  $('#toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('#toast').classList.remove('on'), undo ? 5000 : 2600);
+  $('#toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('#toast').classList.remove('on'), ms || (undo ? 5000 : 2600));
 }
 
 /* ---------- saving ---------- */
@@ -2452,16 +2513,16 @@ function setVols(key, vols, name, extra){
 /* "Remove series" takes the whole series off, omnibus and special editions included (Megan, Dec 23 2026: setVols(key, []) keeps a series that still holds editions, so the button did nothing for those).
    The per-volume removal notes (rmv) don't cover editions, so while logged in the series also gets a shelf.gone stamp; without it an edition would come back when two copies are combined.
    mme-gk (this device only) remembers whose account a stamp belongs to; acctSync drops the ones made on somebody else's account. Logged out: no stamp, so tidying a logged-out shelf never takes books off an account. */
-function removeSeries(key){
+function takeOff(key){ /* the work of removeSeries without the save, so several can go in one save (see pickDo) */
   const cp = x => x == null ? null : JSON.parse(JSON.stringify(x)); const prev = cp(shelf.series[key]); if (!prev) return () => {};
   const oldOther = cp((shelf.other || {})[key]), oldGone = (shelf.gone || {})[key], at = Math.max(Date.now(), prev.t || 0);
   keepReviews(key, prev); delete shelf.series[key];
   if (acct && acct.cid && Object.keys(prev.ed || {}).length){ shelf.gone = Object.assign({}, shelf.gone, { [key]: at }); ls.set('mme-gk', Object.assign({}, ls.get('mme-gk'), { [key]: acct.cid })); }
-  save();
   return () => { shelf.series[key] = Object.assign({}, prev, { t: Math.max(Date.now(), at + 1) });
     if (oldOther) (shelf.other = shelf.other || {})[key] = oldOther; else if (shelf.other) delete shelf.other[key];
-    if (shelf.gone){ if (oldGone) shelf.gone[key] = oldGone; else delete shelf.gone[key]; } save(); };
+    if (shelf.gone){ if (oldGone) shelf.gone[key] = oldGone; else delete shelf.gone[key]; } };
 }
+function removeSeries(key){ if (!shelf.series[key]) return () => {}; const X = xpHeld(() => takeOff(key)); save(); return () => { X.r(); X.undo(); save(); }; }
 /* a series that is on the shelf again after a gone stamp was added back on purpose: keep it newer than the stamp so a combine doesn't drop it */
 function goneFix(){ const G = shelf.gone; if (G) Object.keys(G).forEach(k => { const s = shelf.series[k]; if (s && (s.t || 0) <= G[k]) s.t = G[k] + 1; }); }
 function goneMine(){ const M = ls.get('mme-gk'); if (!M || !acct || !acct.cid) return; Object.keys(M).forEach(k => { if (M[k] !== acct.cid){ if (shelf.gone) delete shelf.gone[k]; delete M[k]; } }); ls.set('mme-gk', M); }
@@ -3283,10 +3344,12 @@ function renderFinds(){
   if (findShow === 'all') return renderMissAll(el);
   findsList = findsList.filter(f => !missHidden(f.k, f.p.vol));
   if (findSort === 'az') findsList.sort((a, b) => a.n.localeCompare(b.n) || a.p.vol - b.p.vol); else if (findSort === 'price') findsList.sort((a, b) => (a.p.price||0) - (b.p.price||0));
+  if (!findsList.length) gapBox(() => '');
   if (!findsList.length){ el.innerHTML = live.size ? `<div class="empty">Nothing you're missing is in stock among the series checked so far. Switch to “All missing volumes” to see everything you still need.</div>` : ''; return; }
   const total = findsList.reduce((s,f) => s + (f.p.price||0), 0);
   const WI = new Set(wantedInStock().map(x => x.p.handle)); if (findSort === 'shop') findsList.sort((a, b) => (WI.has(b.p.handle) - WI.has(a.p.handle)));
   const fRow = f => `<div class="find"><img src="${esc(f.p.img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><div class="t"><b><a href="${STORE}/products/${encodeURIComponent(f.p.handle)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">${esc(f.n)} Vol ${f.p.vol}</a></b><small>${WI.has(f.p.handle) ? '♥ On your wishlist' : f.gap ? 'Fills a gap' : 'Next in the series'}</small></div><span class="price">$${(f.p.price||0).toFixed(2)}</span><button class="btn gold sm" data-cart="${esc(f.p.handle)}">🛒 Add</button>${missBtns(f.k, f.p.vol)}</div>`;
+  gapBox(fRow);
   /* preview: Finds as covers, one per series, with the shop's price on a sticker; tap a cover for its volumes (Megan, Nov 29 2026) */
   if (UI2 && findView === 'grid'){ const G = new Map(); findsList.forEach(f => { if (!G.has(f.k)) G.set(f.k, []); G.get(f.k).push(f); });
     el.innerHTML = `<p class="count">${findsList.length} volumes in ${G.size} series · $${total.toFixed(2)} total${WI.size ? ` · ♥ ${WI.size} on your wishlist` : ''}</p><div class="fgrid">` + [...G.entries()].map(([k, a]) => { const min = Math.min(...a.map(f => f.p.price || 0)); const img = (a.find(f => f.p.img) || { p: {} }).p.img || coverOf(k) || ''; const wish = a.some(f => WI.has(f.p.handle)); const open = k === findOpenK; a = a.slice().sort((x, y) => x.p.vol - y.p.vol);
@@ -3294,6 +3357,33 @@ function renderFinds(){
   el.innerHTML = (WI.size ? `<div class="verdict next" style="text-align:left;margin:0 0 10px"><b>♥ ${WI.size} of these ${WI.size === 1 ? 'is' : 'are'} on your wishlist</b>, so they’re at the top.</div>` : '') + `<p class="count">${findsList.length} volumes waiting for you · $${total.toFixed(2)} total</p>` + findsList.map(f => `<div class="find"><img src="${esc(f.p.img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><div class="t"><b><a href="${STORE}/products/${encodeURIComponent(f.p.handle)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">${esc(f.n)} Vol ${f.p.vol}</a></b><small>${WI.has(f.p.handle) ? '♥ On your wishlist' : f.gap ? 'Fills a gap' : 'Next in the series'}</small></div><span class="price">$${(f.p.price||0).toFixed(2)}</span><button class="btn gold sm" data-cart="${esc(f.p.handle)}">🛒 Add</button>${missBtns(f.k, f.p.vol)}</div>`).join('');
 }
 
+/* ---------- weekly alert: missing volumes that came in (Megan, Dec 30 2026) ----------
+   tools/gap-alerts.js (the 2-hour job) notes which volumes come into stock and, once a week, queues one notification per reader who is missing some of them.
+   What it has to respect is saved with the shelf, because the job works while the app is closed: hid = what was taken off Finds ("Not collecting the rest" and ✕), gapn = the alert's own off switch.
+   Each carries the time it was last changed; when two copies of a shelf meet, the later one counts. (Before this, both Finds lists stayed on one device and were forgotten the next time the account's shelf loaded.) */
+const sideOf = s => ({ hid: s.noFind || s.hideMiss || s.hidAt ? { at: s.hidAt || 1, nf: s.noFind || {}, hm: s.hideMiss || {} } : null, gapn: s.gapn || null });
+const sideNew = (a, b) => !a ? b || null : !b ? a : (b.at || 0) > (a.at || 0) ? b : a;
+function sideIn(o, had){ const h = sideNew(o.hid, had && had.hid), g = sideNew(o.gapn, had && had.gapn);
+  if (h){ if (Object.keys(h.nf || {}).length) shelf.noFind = h.nf; if (Object.keys(h.hm || {}).length) shelf.hideMiss = h.hm; shelf.hidAt = h.at || 1; } if (g) shelf.gapn = g; }
+/* true = this device has a later choice than the account, so it still has to be saved */
+const sideOwe = o => { const m = sideOf(shelf); return ['hid', 'gapn'].some(f => m[f] && (!o[f] || (m[f].at || 0) > (o[f].at || 0))); };
+const hidSave = () => { shelf.hidAt = Date.now(); save(); };
+function gapSet(on){ shelf.gapn = { off: on ? 0 : 1, at: Date.now() }; save(); }
+/* the notification opens the app with #gaps=<product ids>: Finds shows those volumes first */
+let gapIds = null;
+function gapFromHash(){ const m = location.hash.match(/^#gaps=([\d,]*)$/); if (!m) return; history.replaceState(null, '', location.pathname + location.search);
+  if (PROF){ toast('That alert is for your own shelf. Switch to it to see the volumes.'); return; }
+  gapIds = m[1].split(',').filter(x => /^\d{5,20}$/.test(x)).slice(0, 40); track('gap-alert-open'); findSeg = 'miss'; ls.set('mme-fs', findSeg);
+  if (findShow !== 'stock'){ $('#findShow').value = 'stock'; $('#findShow').onchange({ target: $('#findShow') }); } const t = document.querySelector('[data-tab="finds"]'); if (t) t.click(); syncFindSeg(); renderFinds(); }
+function gapBox(row){ let el = $('#gapBox'); if (!gapIds || !SNAP){ if (el) el.remove(); return; } if (!el){ el = document.createElement('div'); el.id = 'gapBox'; $('#findCtl').before(el); }
+  if (acct && acct.at && (!acctUp || acctBusy)){ el.innerHTML = '<div class="st-sec"><p class="sub" style="margin:0"><span class="spin"></span>&nbsp; Checking your shelf…</p></div>'; return; } /* the account's shelf isn't in yet */
+  const ids = new Set(gapIds.map(x => { const h = snapPid.get(x); return h && !h[2] ? h[0] + '|' + h[1] : ''; })), hit = findsList.filter(f => { const h = snapEntry(f.k); return h && ids.has(h[0] + '|' + f.p.vol) && !missHidden(f.k, f.p.vol); });
+  el.innerHTML = `<div class="st-sec"><h3 style="margin:0 0 6px">🧩 Just came in for your series</h3>${hit.length ? `<div class="list">${hit.map(row).join('')}</div>` : '<p class="sub" style="margin:0">These volumes have sold, or they’re already on your shelf. Here’s what else we have for you.</p>'}
+    <div class="row2" style="margin:10px 0 0"><button class="btn ghost sm" data-gapclose>Done</button><button class="btn ghost sm" data-gaptog>${shelf.gapn && shelf.gapn.off ? '🔔 Turn weekly alerts back on' : '🔕 Stop these weekly alerts'}</button></div></div>`; }
+document.addEventListener('click', async e => { if (e.target.closest('[data-gapclose]')){ gapIds = null; renderFinds(); return; }
+  if (!e.target.closest('[data-gaptog]')) return; const on = !!(shelf.gapn && shelf.gapn.off); gapSet(on); renderFinds(); track(on ? 'gap-alert-on' : 'gap-alert-off'); toast(on ? '🔔 Weekly alerts are back on' : 'Weekly alerts are off. You can turn them back on under your name, in Notifications.');
+  try { if (acct && acct.at && await pushSub()) await fapi('/push/prefs', { prefs: pushPrefs() }); } catch(err){} });
+window.addEventListener('hashchange', gapFromHash);
 /* ---------- Finds: show in-stock finds or ALL missing volumes (Megan, Nov 9), sort, ♥ to wishlist, ✕ to hide ---------- */
 var findShow = ls.get('mme-fshow') || 'stock', findSort = ls.get('mme-fsort') || 'shop', findView = ls.get('mme-fview') || 'grid', findOpenK = null;
 document.addEventListener('click', e => { const c = e.target.closest('[data-fopen]'); if (c){ findOpenK = findOpenK === c.dataset.fopen ? null : c.dataset.fopen; renderFinds(); } });
@@ -3334,13 +3424,13 @@ function missPanel(g){ const tiles = g.vols.map(x => `<button class="vol${x.st =
 function missFoot(){ const nf = Object.keys(shelf.noFind || {}).filter(k => shelf.series[k]); const nh = Object.values(shelf.hideMiss || {}).reduce((a, x) => a + x.length, 0);
   return (nf.length ? `<p class="sub" style="margin:14px 0 4px">Not collecting the rest (hidden from Finds):</p><div style="display:flex;flex-wrap:wrap;gap:6px">${nf.map(k => `<button class="chip" data-yesfind="${esc(k)}" style="border:0;cursor:pointer">${esc(shelf.series[k].n)} ↺</button>`).join('')}</div>` : '')
     + (nh ? `<p style="text-align:center;margin-top:12px"><button class="btn ghost sm" data-missunhide>Bring back all ${nh} removed ${nh === 1 ? 'volume' : 'volumes'}</button></p>` : ''); }
-function noFindSet(k, on){ const prev = JSON.parse(JSON.stringify(shelf.noFind || {})); const N = shelf.noFind = shelf.noFind || {}; if (on) N[k] = 1; else delete N[k]; if (!Object.keys(N).length) delete shelf.noFind; save(); renderFinds();
-  return () => { shelf.noFind = prev; if (!Object.keys(prev).length) delete shelf.noFind; save(); renderFinds(); }; }
+function noFindSet(k, on){ const prev = JSON.parse(JSON.stringify(shelf.noFind || {})); const N = shelf.noFind = shelf.noFind || {}; if (on) N[k] = 1; else delete N[k]; if (!Object.keys(N).length) delete shelf.noFind; hidSave(); renderFinds();
+  return () => { shelf.noFind = prev; if (!Object.keys(prev).length) delete shelf.noFind; hidSave(); renderFinds(); }; }
 document.addEventListener('click', e => {
   const o = e.target.closest('[data-mopen]'); if (o){ const k = o.dataset.mopen; missOpen.has(k) ? missOpen.delete(k) : missOpen.add(k); renderFinds(); return; }
   const tp = e.target.closest('[data-mtap]'); if (tp){ missTap = tp.dataset.mtap; renderFinds(); return; }
   const mv = e.target.closest('[data-mvol]'); if (mv){ const [k, v] = mv.dataset.mvol.split('|'); const fake = document.createElement('button'); fake.dataset[missTap === 'want' ? 'mheart' : 'mhide'] = k + '|' + v; document.body.appendChild(fake); fake.click(); fake.remove(); return; }
-  const uh = e.target.closest('[data-munhide]'); if (uh){ const [k, v0] = uh.dataset.munhide.split('|'); const H = shelf.hideMiss || {}; H[k] = (H[k] || []).filter(x => x !== +v0); if (!H[k].length) delete H[k]; if (!Object.keys(H).length) delete shelf.hideMiss; save(); renderFinds(); return; }
+  const uh = e.target.closest('[data-munhide]'); if (uh){ const [k, v0] = uh.dataset.munhide.split('|'); const H = shelf.hideMiss || {}; H[k] = (H[k] || []).filter(x => x !== +v0); if (!H[k].length) delete H[k]; if (!Object.keys(H).length) delete shelf.hideMiss; hidSave(); renderFinds(); return; }
   const wa = e.target.closest('[data-mwantall]'); if (wa){ const k = wa.dataset.mwantall; const g = missAllList().find(x => x.k === k); if (!g) return; const s = shelf.series[k]; const undo = patchSeries(k, { want: [...new Set((s.want || []).concat(g.vols.map(x => x.v)))].sort((a, b) => a - b) }); if (shelf.alert) syncAlerts(); renderFinds(); toast(`♥ Added ${g.vols.filter(x => !x.want).length} to your wishlist`, () => { undo(); renderFinds(); }); return; }
   const nf = e.target.closest('[data-nofind]'); if (nf){ const k = nf.dataset.nofind; missOpen.delete(k); const undo = noFindSet(k, true); toast(`${shelf.series[k].n} won't show in Finds anymore`, undo); return; }
   const yf = e.target.closest('[data-yesfind]'); if (yf){ const k = yf.dataset.yesfind; const undo = noFindSet(k, false); toast(`${shelf.series[k].n} is back in Finds`, undo); return; }
@@ -3348,12 +3438,12 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('click', e => {
   const m = e.target.closest('[data-missmore]'); if (m){ missLimit += 60; renderFinds(); return; }
-  if (e.target.closest('[data-missunhide]')){ const prev = shelf.hideMiss; delete shelf.hideMiss; save(); renderFinds(); toast('Removed volumes are back on the list', () => { shelf.hideMiss = prev; save(); renderFinds(); }); return; }
+  if (e.target.closest('[data-missunhide]')){ const prev = shelf.hideMiss; delete shelf.hideMiss; hidSave(); renderFinds(); toast('Removed volumes are back on the list', () => { shelf.hideMiss = prev; hidSave(); renderFinds(); }); return; }
   const h = e.target.closest('[data-mheart]'); if (h){ const [k, v0] = h.dataset.mheart.split('|'); const v = +v0; const s = shelf.series[k]; if (!s) return; const on = (s.want || []).includes(v);
     const want = on ? (s.want || []).filter(x => x !== v) : [...new Set((s.want || []).concat(v))].sort((a, b) => a - b); const undo = patchSeries(k, { want: want.length ? want : null }); if (shelf.alert) syncAlerts(); renderFinds();
     toast(on ? `Took ${s.n} Vol ${v} off your wishlist` : `♥ ${s.n} Vol ${v} is on your wishlist${shelf.alert ? '. We’ll let you know when it’s in stock.' : ''}`, () => { undo(); if (shelf.alert) syncAlerts(); renderFinds(); }); return; }
-  const x = e.target.closest('[data-mhide]'); if (x){ const [k, v0] = x.dataset.mhide.split('|'); const v = +v0; const H = shelf.hideMiss = shelf.hideMiss || {}; const prev = JSON.parse(JSON.stringify(H)); H[k] = [...new Set((H[k] || []).concat(v))]; save(); renderFinds();
-    toast(`Removed ${(shelf.series[k] || {}).n || ''} Vol ${v} from this list`, () => { shelf.hideMiss = prev; save(); renderFinds(); }); }
+  const x = e.target.closest('[data-mhide]'); if (x){ const [k, v0] = x.dataset.mhide.split('|'); const v = +v0; const H = shelf.hideMiss = shelf.hideMiss || {}; const prev = JSON.parse(JSON.stringify(H)); H[k] = [...new Set((H[k] || []).concat(v))]; hidSave(); renderFinds();
+    toast(`Removed ${(shelf.series[k] || {}).n || ''} Vol ${v} from this list`, () => { shelf.hideMiss = prev; hidSave(); renderFinds(); }); }
 });
 
 /* ---------- Finds: Missing volumes | Recommended for you ---------- */
@@ -3585,7 +3675,7 @@ function applyStoreWish(){ if (!storeWish || !Array.isArray(storeWish.items)) re
     const k = shelf.series[k0] ? k0 : Object.keys(shelf.series).find(x => normName(shelf.series[x].n) === normName(it.s) && /-ln$/.test(x) === ln); seen.delete(id); if (!k) return; const s = shelf.series[k];
     if ((s.want || []).includes(v)){ s.want = s.want.filter(x => x !== v); if (!s.want.length){ delete s.want; if (!(s.v || []).length && !(s.sell || []).length && !s.ed) delete shelf.series[k]; } r++; } });
   ls.set('mme-swseen', [...seen]); if (n || r){ save(); toast([n ? `Added ${n} ${n === 1 ? 'book' : 'books'} from your website wishlist` : '', r ? `removed ${r} you took off it there` : ''].filter(Boolean).join(', ') + ' (♥ Wishlist)'); } }
-function shelfBody(){ return { app: 'my-manga-emporium', v: 1, at: Date.now(), series: shelf.series, log: shelf.log || {}, rl: shelf.rl || {}, other: shelf.other || {}, goal: shelf.goal || {}, ach: shelf.ach || {}, share: !!shelf.share, orders: shelf.orders || null, card: shelf.card || null, xpm: shelf.xpm || null, rec: shelf.rec || null, recBuy: shelf.recBuy || null, visit: shelf.visit || null, friends: shelf.friends || null, wst: shelf.wst || null, feed: shelf.feed || null, gone: shelf.gone || null, fb: shelf.fb || null, msgSeen: shelf.msgSeen || null, boxIn: shelf.boxIn || null, eo: shelf.eo || null, dnf: shelf.dnf && shelf.dnf.length ? shelf.dnf : null, cm: shelf.cm ? 1 : null, rmv: shelf.rmv && Object.keys(shelf.rmv).length && acct && acct.cid && shelf.rmo === acct.cid ? shelf.rmv : null, ...(shelf.rs ? { rs: shelf.rs } : {}) }; }
+function shelfBody(){ return { app: 'my-manga-emporium', v: 1, at: Date.now(), series: shelf.series, log: shelf.log || {}, rl: shelf.rl || {}, other: shelf.other || {}, goal: shelf.goal || {}, ach: shelf.ach || {}, share: !!shelf.share, orders: shelf.orders || null, card: shelf.card || null, xpm: shelf.xpm || null, rec: shelf.rec || null, recBuy: shelf.recBuy || null, visit: shelf.visit || null, friends: shelf.friends || null, wst: shelf.wst || null, feed: shelf.feed || null, gone: shelf.gone || null, fb: shelf.fb || null, msgSeen: shelf.msgSeen || null, boxIn: shelf.boxIn || null, eo: shelf.eo || null, dnf: shelf.dnf && shelf.dnf.length ? shelf.dnf : null, cm: shelf.cm ? 1 : null, rmv: shelf.rmv && Object.keys(shelf.rmv).length && acct && acct.cid && shelf.rmo === acct.cid ? shelf.rmv : null, ...(shelf.rs ? { rs: shelf.rs } : {}), ...Object.fromEntries(Object.entries(sideOf(shelf)).filter(x => x[1])) }; }
 // copy of the shelf in the website's format (custom.collection / collection_2) so the store's collection bar and "In your collection" badges match the app
 function siteMirror(){ const owned = {}; let tb = 0;
   Object.entries(shelf.series).forEach(([k, s]) => { const hit = SNAP && !langOf(k) ? snapEntry(k) : null; /* other-language editions keep their own entry, so the website never counts them as the English series (Megan, Dec 29 2026) */ const key = hit ? hit[0] : k; const vs = ints(s);
@@ -3635,7 +3725,7 @@ async function acctSave(){ if (acctBusy || mergeOpen()){ acctQueue(); return; } 
   try { if (await acctPush() === 'hold') mergeWait(); else $('#sync').textContent = 'Saved to your account'; } catch(e){ $('#sync').textContent = 'Saved on this device · account sync paused'; acctMsg = 'Couldn’t save to your account: ' + e.message; errNote('Account save failed: ' + (e && e.message || e), e && e.stack); }
   acctBusy = false; renderAcct(); }
 function shelfCount(o){ return o && o.series ? Object.keys(o.series).length : 0; }
-function applyBody(o){ o = keyFix(o); shelf = { series: o.series || {} }; if (o.rs) shelf.rs = o.rs; if (o.cm) shelf.cm = 1; if (o.xpm) shelf.xpm = o.xpm; if (o.rec) shelf.rec = o.rec; if (o.visit) shelf.visit = o.visit; if (o.recBuy) shelf.recBuy = o.recBuy; if (o.orders) shelf.orders = o.orders; if (o.card) shelf.card = o.card; if (o.friends) shelf.friends = o.friends; if (o.wst) shelf.wst = o.wst; if (o.feed) shelf.feed = o.feed; if (o.gone) shelf.gone = o.gone; if (o.fb) shelf.fb = o.fb; if (o.msgSeen) shelf.msgSeen = o.msgSeen; if (o.boxIn) shelf.boxIn = o.boxIn; if (o.eo) shelf.eo = o.eo; if (o.dnf && o.dnf.length) shelf.dnf = o.dnf; if (o.rmv && Object.keys(o.rmv).length){ shelf.rmv = o.rmv; if (acct && acct.cid) shelf.rmo = acct.cid; } ['log','rl','other','goal','ach'].forEach(f => { if (o[f] && Object.keys(o[f]).length) shelf[f] = o[f]; }); if (o.share) shelf.share = true; try { rmBase = rmSnap(); } catch(e){} ls.set('mme-shelf', shelf); setTimeout(() => { try { langMigrate(); } catch(e){} }, 0); if (SNAP) setTimeout(() => { try { edMigrate(); } catch(e){} }, 0); }
+function applyBody(o){ o = keyFix(o); const had = acct && acct.fresh ? null : sideOf(shelf); shelf = { series: o.series || {} }; sideIn(o, had); if (o.rs) shelf.rs = o.rs; if (o.cm) shelf.cm = 1; if (o.xpm) shelf.xpm = o.xpm; if (o.rec) shelf.rec = o.rec; if (o.visit) shelf.visit = o.visit; if (o.recBuy) shelf.recBuy = o.recBuy; if (o.orders) shelf.orders = o.orders; if (o.card) shelf.card = o.card; if (o.friends) shelf.friends = o.friends; if (o.wst) shelf.wst = o.wst; if (o.feed) shelf.feed = o.feed; if (o.gone) shelf.gone = o.gone; if (o.fb) shelf.fb = o.fb; if (o.msgSeen) shelf.msgSeen = o.msgSeen; if (o.boxIn) shelf.boxIn = o.boxIn; if (o.eo) shelf.eo = o.eo; if (o.dnf && o.dnf.length) shelf.dnf = o.dnf; if (o.rmv && Object.keys(o.rmv).length){ shelf.rmv = o.rmv; if (acct && acct.cid) shelf.rmo = acct.cid; } ['log','rl','other','goal','ach'].forEach(f => { if (o[f] && Object.keys(o[f]).length) shelf[f] = o[f]; }); if (o.share) shelf.share = true; try { rmBase = rmSnap(); } catch(e){} ls.set('mme-shelf', shelf); setTimeout(() => { try { langMigrate(); } catch(e){} }, 0); if (SNAP) setTimeout(() => { try { edMigrate(); } catch(e){} }, 0); }
 /* Removed books stay removed (Nov 28 2026; on for everyone the same day, Megan's go; RM_ON switches it off).
    shelf.rmv = { seriesKey: { v: {vol: when}, w: {vol: when}, a: {vol: when}, wa: {vol: when} } }, times in seconds:
    v / w = an owned / wishlisted volume was taken off; a / wa = one was (re)added. rmTrack() runs on every save and notes what changed since the last one.
@@ -3671,7 +3761,7 @@ function mvdDrop(X, Y){ const m = (Y.ach || {}).mvd || {}, mine = (X.ach || {}).
   Object.keys(m).forEach(id => { if (mine[id]) return; const i = id.indexOf('#'), d = id.slice(0, i), t = id.slice(i + 1); if (!(o.rl[d] || []).includes(t) || ((Y.rl || {})[d] || []).includes(t)) return;
     if (!o.gone.length){ o.log = Object.assign({}, o.log); o.rl = Object.assign({}, o.rl); } o.gone.push(t); o.rl[d] = o.rl[d].filter(x => x !== t); if (!o.rl[d].length) delete o.rl[d]; const n = Math.max((o.log[d] || 0) - 1, (o.rl[d] || []).length); if (n > 0) o.log[d] = n; else delete o.log[d]; });
   return o; }
-function combine(a, b){ a = keyFix(a); b = keyFix(b); const out = JSON.parse(JSON.stringify(a)); if (b.rs && b.rs > (a.rs || 0)) out.rs = b.rs; const uni = (x, y) => [...new Set((x||[]).concat(y||[]))].sort((p,q)=>p-q);
+function combine(a, b){ a = keyFix(a); b = keyFix(b); const out = JSON.parse(JSON.stringify(a)); if (b.rs && b.rs > (a.rs || 0)) out.rs = b.rs; ['hid', 'gapn'].forEach(f => { const x = sideNew(a[f], b[f]); if (x) out[f] = JSON.parse(JSON.stringify(x)); }); const uni = (x, y) => [...new Set((x||[]).concat(y||[]))].sort((p,q)=>p-q);
   /* things only the other copy has must survive a combine (Nov 28 2026: unlocked skins, challenge history, card frame, Collector-only mode, order totals and the friend feed were dropped) */
   try { out.ach = keepBoth(a.ach || {}, JSON.parse(JSON.stringify(b.ach || {}))); ['card','xpm','orders','feed','cm'].forEach(f => { if (out[f] == null && b[f] != null) out[f] = JSON.parse(JSON.stringify(b[f])); });
     if (a.xpm && b.xpm && (b.xpm.mk > a.xpm.mk || (a.xpm.mk === b.xpm.mk && b.xpm.base < a.xpm.base))) out.xpm = JSON.parse(JSON.stringify(b.xpm)); } catch(e){}
@@ -3788,8 +3878,8 @@ document.addEventListener('click', async e => { if (e.target.closest('[data-a2hs
 document.addEventListener('click', e => { if (e.target.closest('[data-a2hsdone]')){ ls.set('mme-a2hs', Date.now()); a2hsShow(); closeSheet(); toast('🎉 Enjoy the app!'); } });
 setTimeout(a2hsShow, 600);
 /* ---------- push notifications (sent by the friends worker; see worker/friends-worker.js) ---------- */
-const PUSHK = [['msgs', '💬 Replies from the shop'], ['cart', '🛒 A reminder if books sit in your cart'], ['stock', '📚 Wishlist volumes back in stock & pre-orders in'], ['orders', '🚚 Your orders & mystery boxes'], ['deals', '🏷️ Sales, deals & conventions']];
-const pushPrefs = () => Object.assign({ msgs: true, cart: true, stock: true, orders: true, deals: true }, ls.get('mme-pushp') || {});
+const PUSHK = [['msgs', '💬 Replies from the shop'], ['cart', '🛒 A reminder if books sit in your cart'], ['stock', '📚 Wishlist volumes back in stock & pre-orders in'], ['gaps', '🧩 Once a week: missing volumes from your series that came in'], ['orders', '🚚 Your orders & mystery boxes'], ['deals', '🏷️ Sales, deals & conventions']];
+const pushPrefs = () => Object.assign({ msgs: true, cart: true, stock: true, gaps: true, orders: true, deals: true }, ls.get('mme-pushp') || {}, shelf.gapn ? { gaps: !shelf.gapn.off } : {}); /* gaps: the account's own choice, the same on every device (see gapSet) */
 const pushHomeFirst = () => /iphone|ipad|ipod/i.test(navigator.userAgent) && !(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
 const pushOK = () => !window.claude && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const u8 = s => Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((String(s).length + 3) % 4)), c => c.charCodeAt(0));
@@ -3804,7 +3894,7 @@ async function pushUI(){ const el = $('#pushBox'); if (!el) return; if (!acct ||
   const sub = await pushSub(); const on = !!sub && Notification.permission === 'granted'; const P = pushPrefs(); 
   pushSet(h + (on ? `<p class="sub" style="margin:0 0 6px">On for this device. Pick what you want to hear about:</p>${PUSHK.map(([k, l]) => `<label class="toggle"><input type="checkbox" data-pushp="${k}"${P[k] !== false ? ' checked' : ''}><span>${l}</span></label>`).join('')}${navigator.setAppBadge ? `<label class="toggle"><input type="checkbox" data-badgeon${ls.get('mme-badgeoff') ? '' : ' checked'}><span>🔴 Show a number on the app icon</span></label>` : ''}<div class="row2"><button class="btn ghost sm" data-pushtest>Send me a test</button><button class="btn ghost sm" data-pushoff>Turn off</button></div>`
     : Notification.permission === 'denied' ? '<p class="sub" style="margin:0">Notifications are blocked for this app. Allow them in your phone or browser settings for app.themagesemporium.com, then come back here.</p>'
-    : '<p class="sub" style="margin:0 0 8px">Get a heads-up when the shop replies to you, a volume on your wishlist is back in stock, your order or mystery box arrives, or a sale starts.</p><button class="btn sm" data-pushon>🔔 Turn on notifications</button>')); }
+    : '<p class="sub" style="margin:0 0 8px">Get a heads-up when the shop replies to you, a volume on your wishlist is back in stock, missing volumes from your series come in, your order or mystery box arrives, or a sale starts.</p><button class="btn sm" data-pushon>🔔 Turn on notifications</button>')); }
 document.addEventListener('click', async e => { const t = e.target.closest('[data-pushon],[data-pushtest],[data-pushoff]'); if (!t) return; t.disabled = true;
   try { if (t.hasAttribute('data-pushon')){ const perm = await Notification.requestPermission(); if (perm !== 'granted'){ toast('Notifications weren’t allowed'); pushUI(); return; }
       const key = await pushKeyGet(); const reg = await navigator.serviceWorker.ready;
@@ -3817,7 +3907,7 @@ document.addEventListener('click', async e => { const t = e.target.closest('[dat
 document.addEventListener('change', async e => { const b = e.target.closest('[data-badgeon]'); if (!b) return; ls.set('mme-badgeoff', b.checked ? null : 1);
   try { const c = await caches.open('mme-badge'); if (b.checked) await c.delete('/off'); else await c.put('/off', new Response('1')); } catch(err){}
   try { msgUI(); } catch(err){} toast(b.checked ? 'Badge on' : 'Badge off'); });
-document.addEventListener('change', async e => { const c = e.target.closest('[data-pushp]'); if (!c) return; const P = pushPrefs(); P[c.dataset.pushp] = c.checked; ls.set('mme-pushp', P);
+document.addEventListener('change', async e => { const c = e.target.closest('[data-pushp]'); if (!c) return; const P = pushPrefs(); P[c.dataset.pushp] = c.checked; ls.set('mme-pushp', P); if (c.dataset.pushp === 'gaps') gapSet(c.checked);
   try { await fapi('/push/prefs', { prefs: P }); } catch(err){ toast('Couldn’t save that: ' + (err && err.message || err)); } });
 /* small copy of what the shop needs to see (messages, fix notes, names the app can't match), saved next to the shelf
    so the shop can check every app user without opening whole shelves */
@@ -3831,12 +3921,12 @@ async function acctSync(){ if (!acct || !acct.at || acctBusy) return; acctBusy =
     const why = acct.fresh || dirty || pullBlank ? askWhy(local, cloud) : '';
     if (nl && why){ acctBusy = false; acct.fresh = 1; ls.set('mme-acct', acct); askMerge(local, cloud || { series: {} }, why); return; }
     if (!nc){ acctBusy = false; delete acct.fresh; if (pullBlank && !shelf.rs) shelf.rs = Date.now(); if (nl) await acctPush(); ls.set('mme-cleared', null); }
-    else if (!nl || (!dirty && !acct.fresh)){ applyBody(cloud); acctBusy = false; }
+    else if (!nl || (!dirty && !acct.fresh)){ applyBody(cloud); acctBusy = false; if (sideOwe(cloud)) acctQueue(); }
     else if (acct.fresh){ acctBusy = false; ls.set('mme-acct', acct); askMerge(local, cloud); return; }   /* fresh stays on until they choose, so closing the question asks again next time instead of dropping a shelf */
     else { applyBody((cloud.rs || 0) > (local.rs || 0) ? keepAccount(cloud, local, { since: cloud.rs }) : combine(local, cloud)); acctBusy = false; await acctPush(); }
     delete acct.fresh; ls.set('mme-acct', acct); $('#sync').textContent = `${Object.keys(shelf.series).length} series · saved to your account`; acctMsg = '';
     applyStoreWish();
-    acctOrders().catch(() => {}); acctShip().then(() => { if (!$('#tab-reading').classList.contains('hidden')) renderReadTab(); }).catch(() => {}); liveLoad().then(() => livePush(true)); liveFromHash(); profLoad();
+    acctOrders().catch(() => {}); acctShip().then(() => { if (!$('#tab-reading').classList.contains('hidden')) renderReadTab(); }).catch(() => {}); liveLoad().then(() => livePush(true)); liveFromHash(); profLoad(); giftLoad();
   } catch(e){ acctBusy = false; $('#sync').textContent = 'Saved on this device · account sync paused'; acctMsg = 'Couldn’t reach your account: ' + e.message; }
   renderAll(); renderFinds(); if (current) renderSeries(current); renderAcct(); }
 let mergeAsk = null, acctUp = false; /* the two-shelves question, until it's answered; acctUp: login checked and the account sync started (Dec 27 2026, for the website's Add to shelf button) */
@@ -3969,6 +4059,56 @@ document.addEventListener('click', e => { const t = e.target.closest('[data-prof
   const id = t.dataset.prof, p = profs().find(x => x.id === id) || null; if (id === (PROF ? PROF.id : '0')){ if (!t.closest('#padProf')) closeSheet(); return; } if (id !== '0' && !p) return;
   const pad = t.closest('#padProf'); if (pad && pad._p){ const q = Object.assign({}, pad._p, { at: Date.now() }); delete q.go; ls.set('mme-padd', q); } t.closest('.profrow').querySelectorAll('button').forEach(b => { b.disabled = true; }); profGo(p); });
 if (PROF){ const b = document.createElement('div'); b.id = 'profBar'; b.innerHTML = `<span>📚 ${esc(PROF.n)}’s shelf</span><button type="button" class="btn ghost sm" data-profsw>Switch</button>`; const h = document.querySelector('header.top'); if (h) h.after(b); }
+/* ---------- gift ideas (Megan, Dec 30 2026) ----------
+   Lists of books to buy for someone else: a name and the books, nothing more. No owned books, reads or XP, and nothing on the reader's own shelf, wishlist or Finds changes.
+   Kept apart from the shelf in the account, in mme.gifts = [{ id, n: name, at, b: [{ t: title, h: listing handle, p: product id, at }] }], so no shelf code (saving, combining, backups) ever touches them.
+   Every change reads the newest list, changes it and saves it only if no other device changed it meanwhile (like profWrite). mme-gifts is this device's copy, for showing it at once. */
+const GIFT_MAX = 20, GIFT_BOOKS = 200;
+const giftParse = v => { let l = null; try { l = v ? JSON.parse(v) : null; } catch(e){} return Array.isArray(l) ? l.filter(g => g && g.id && g.n && Array.isArray(g.b)) : []; };
+function gifts(){ const c = lsRaw.get('mme-gifts'); return c && acct && acct.cid && c.cid === acct.cid && Array.isArray(c.l) ? c.l : []; }
+const giftOn = () => !PROF && !!(acct && acct.at && acct.cid) && !window.claude;
+function giftKeep(l){ lsRaw.set('mme-gifts', { cid: acct.cid, l }); }
+async function giftLoad(){ if (!giftOn()) return; const cid = acct.cid; try { const d = await acctGql('{customer{gf:metafield(namespace:"mme",key:"gifts"){value}}}'); if (!acct || acct.cid !== cid) return; const was = JSON.stringify(gifts()), l = giftParse(d.customer.gf && d.customer.gf.value); giftKeep(l); if (was !== JSON.stringify(l)) giftShow(); } catch(e){} }
+async function giftWrite(fn){ for (let i = 0; ; i++){ const cid = acct && acct.cid; if (!cid) throw new Error('log in first');
+    const d = await acctGql('{customer{gf:metafield(namespace:"mme",key:"gifts"){value compareDigest}}}'), gf = d.customer.gf, l = fn(giftParse(gf && gf.value)); if (!l) return null;
+    const m = { ownerId: cid, namespace: 'mme', key: 'gifts', type: 'json', value: JSON.stringify(l) }; if (gf && gf.compareDigest) m.compareDigest = gf.compareDigest;
+    const r = await acctGql('mutation($m:[MetafieldsSetInput!]!){metafieldsSet(metafields:$m){userErrors{field message code}}}', { m: [m] }), er = r.metafieldsSet.userErrors;
+    if (!er || !er.length){ giftKeep(l); return l; } if (i >= 2) throw new Error(er[0].message); } }
+const giftBtns = () => gifts().map(g => `<button type="button" class="btn ghost sm" data-gift="${esc(g.id)}">🎁 ${esc(g.n)} · ${g.b.length}</button>`).join('') + (gifts().length < GIFT_MAX ? '<button type="button" class="btn ghost sm" data-giftnew>＋ New list</button>' : '');
+function giftRow(){ return giftOn() ? `<div style="font-weight:700;margin:0 0 2px">Gift ideas</div><p class="sub" style="margin:0 0 6px">Books you’d like to buy for someone else. They never count as yours.</p><div id="giftRow">${giftBtns()}</div>` : ''; }
+let giftCur = null, giftRes = [];
+function giftShow(){ const r = $('#giftRow'); if (r) r.innerHTML = giftBtns(); if (giftCur && $('#giftList')){ const g = gifts().find(x => x.id === giftCur); if (g) $('#giftList').innerHTML = giftBooks(g); else closeSheet(); } }
+/* what the shop has now: by product id, else by the listing's address */
+let giftMap = null, giftMapOf = null;
+function giftStock(b){ if (!SNAP) return null; if (giftMapOf !== SNAP){ giftMap = new Map(); giftMapOf = SNAP; Object.values(SNAP.s).forEach(e => [e.i || []].concat(Object.values(e.x || {})).forEach(L => L.forEach(x => { if (x[6]) giftMap.set('p' + x[6], x); if (x[3]) giftMap.set('h' + x[3], x); }))); } return (b.p && giftMap.get('p' + b.p)) || (b.h && giftMap.get('h' + b.h)) || null; }
+const giftKey = b => b.p ? 'p' + b.p : b.h ? 'h' + b.h : 't' + String(b.t).toLowerCase();
+const giftLine = (b, act) => { const x = giftStock(b), inn = x && x[2] > 0; return `<div class="find"><img src="${esc(x && x[4] ? snapImg(x[4]) : b.i ? snapImg(b.i) : '')}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><div class="t"><b>${x ? `<a href="${STORE}/products/${encodeURIComponent(x[3])}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">${esc(b.t)}</a>` : esc(b.t)}</b><small>${inn ? 'In stock · $' + (+x[1] || 0).toFixed(2) : x || b.h ? 'Not in stock right now' : 'Not in our shop yet'}</small></div>${act(b, inn ? x : null)}</div>`; };
+const giftBooks = g => g.b.length ? g.b.map(b => giftLine(b, (b, x) => (x ? `<button class="btn gold sm" data-cart="${esc(x[3])}">🛒 Add</button>` : '') + `<button class="btn ghost sm" data-giftdel="${esc(giftKey(b))}" aria-label="Take ${esc(b.t)} off this list" style="padding:6px 9px">✕</button>`)).join('') : '<div class="empty" style="padding:14px">No books yet. Search below to add the first one.</div>';
+function giftOpen(id){ const g = gifts().find(x => x.id === id); if (!g) return; current = null; giftRes = []; openSheet(`<h2>🎁 Gift ideas for ${esc(g.n)}</h2><p class="sub">Just for you to plan with. Nothing here goes on your own shelf or wishlist.</p><div class="list" id="giftList"></div>
+    <h3 style="margin:16px 0 6px">Add a book</h3><div class="locrow"><input id="giftQ" type="search" placeholder="Series and volume, like Yotsuba 3" autocomplete="off" aria-label="Search for a book"><button class="btn sm" id="giftGo">Search</button></div><div id="giftOut"></div>
+    <div class="row2" style="margin-top:18px"><button class="btn ghost sm" data-giftname>Change the name</button><button class="btn ghost sm" data-giftrm style="color:#b3261e">🗑️ Delete this list</button><button class="btn sm" data-openacct>Back</button></div>`); giftCur = id; giftShow(); if (!SNAP) loadSnap().then(giftShow).catch(() => {});
+  $('#giftGo').onclick = giftFind; $('#giftQ').onkeydown = e => { if (e.key === 'Enter') giftFind(); }; }
+async function giftFind(){ const q = $('#giftQ').value.replace(/[<>]/g, '').trim().slice(0, 120), out = $('#giftOut'); if (!q || !out) return; if (!SNAP){ out.innerHTML = '<p class="sub"><span class="spin"></span>&nbsp; Searching…</p>'; await loadSnap(); } if (!document.contains(out)) return;
+  giftRes = SNAP ? snapSearch(q).items.slice(0, 40).map(p => ({ t: p.title, h: p.handle })) : []; giftRes.forEach(b => { const x = giftStock(b); if (x && x[6]) b.p = String(x[6]); }); giftRes.push({ t: q }); giftDraw(); }
+function giftDraw(){ const out = $('#giftOut'), g = gifts().find(x => x.id === giftCur); if (!out || !g || !giftRes.length) return; const have = new Set(g.b.map(giftKey)), btn = (b, i) => have.has(giftKey(b)) ? '<button class="btn ghost sm" disabled>✓ On the list</button>' : `<button class="btn sm" data-giftadd="${i}">＋ Add</button>`; const last = giftRes.length - 1;
+  out.innerHTML = `<div class="list" style="margin-top:8px">${giftRes.slice(0, last).map((b, i) => giftLine(b, () => btn(b, i))).join('')}</div><p class="sub" style="margin:12px 0 6px">${last ? 'Not one of these?' : 'We don’t have that one listed.'} Add it the way you typed it:</p><div class="find"><div class="t"><b>${esc(giftRes[last].t)}</b></div>${btn(giftRes[last], last)}</div>`; }
+function giftForm(edit){ const g = edit && gifts().find(x => x.id === giftCur); openSheet(`<h2>${g ? 'Change the name' : 'New gift list'}</h2><p class="sub">${g ? 'The books on it stay the same.' : 'Keep track of books you’d like to buy for someone. To share your own wishlist instead, use “Share my gift list link” in Finds, under Wishlist.'}</p><label class="sub" for="giftN" style="display:block;margin:0 0 4px">Who is it for?</label><div class="locrow" style="margin:0 0 6px"><input id="giftN" type="text" maxlength="30" autocomplete="off" value="${g ? esc(g.n) : ''}"></div><p class="sub" style="margin:0 0 10px">A nickname or “My niece” is plenty.${g ? '' : ' <a href="privacy.html#gifts" target="_top">Privacy</a>'}</p><p class="sub" id="giftMsg" style="color:#b3261e;margin:8px 0 0"></p><div class="row2"><button class="btn" id="giftOk">${g ? 'Save' : 'Make the list'}</button><button class="btn ghost" data-close>Cancel</button></div>`);
+  $('#giftN').onkeydown = e => { if (e.key === 'Enter') $('#giftOk').click(); }; $('#giftOk').onclick = async () => { const n = $('#giftN').value.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 30), say = t => { const m = $('#giftMsg'); if (m) m.textContent = t; }, b = $('#giftOk'); if (!n) return say('Type a name first.');
+    if (gifts().some(x => x.n.toLowerCase() === n.toLowerCase() && !(g && x.id === g.id))) return say('You already have a list with that name.'); b.disabled = true; const id = g ? g.id : 'g' + Date.now().toString(36);
+    try { const l = await giftWrite(l => g ? l.map(x => x.id === id ? Object.assign({}, x, { n }) : x) : l.length >= GIFT_MAX ? null : l.concat({ id, n, at: Date.now(), b: [] })); if (!l){ b.disabled = false; return say(`You can have ${GIFT_MAX} gift lists.`); } track(g ? 'gift-rename' : 'gift-new'); if ($('#giftOk') === b) giftOpen(id); }
+    catch(e){ b.disabled = false; say('Couldn’t save that: ' + e.message); } }; }
+const giftEdit = (id, fn) => giftWrite(l => l.map(x => x.id === id ? Object.assign({}, x, { b: fn(x.b) }) : x));
+function giftDelete(){ const g = gifts().find(x => x.id === giftCur); if (!g) return; openSheet(`<h2>Delete the list for ${esc(g.n)}?</h2><p>${g.b.length ? `It has ${nBk(g.b.length)} on it. ` : ''}Your own shelf and wishlist aren’t touched.</p><div class="row2"><button class="btn" id="giftYes" style="background:#b3261e;border-color:#b3261e;color:#fff">Yes, delete it</button><button class="btn ghost" data-gift="${esc(g.id)}">Keep it</button></div>`);
+  $('#giftYes').onclick = async () => { const b = $('#giftYes'); b.disabled = true; try { await giftWrite(l => l.filter(x => x.id !== g.id)); track('gift-delete'); openAcct(); toast(`Deleted the list for ${g.n}`, async () => { try { await giftWrite(l => l.some(x => x.id === g.id) ? null : l.concat(g)); giftShow(); } catch(e){ toast('Couldn’t bring it back: ' + e.message); } }); } catch(e){ b.disabled = false; toast('Couldn’t delete it: ' + e.message); } }; }
+document.addEventListener('click', async e => { const t = e.target.closest && e.target.closest('[data-gift],[data-giftnew],[data-giftname],[data-giftrm],[data-giftadd],[data-giftdel]'); if (!t) return;
+  if (t.dataset.gift) return giftOpen(t.dataset.gift); if (t.hasAttribute('data-giftnew')) return giftForm(false); if (t.hasAttribute('data-giftname')) return giftForm(true); if (t.hasAttribute('data-giftrm')) return giftDelete();
+  const id = giftCur, add = t.dataset.giftadd != null ? giftRes[+t.dataset.giftadd] : null, g = gifts().find(x => x.id === id); if (!g) return; t.disabled = true; let undo = null;
+  try { if (add){ if (g.b.length >= GIFT_BOOKS){ toast(`A gift list holds ${GIFT_BOOKS} books`); return; } await giftEdit(id, b => b.some(y => giftKey(y) === giftKey(add)) ? b : b.concat(Object.assign({}, add, { at: Date.now() }))); track('gift-add'); }
+    else { const k = t.dataset.giftdel, i = g.b.findIndex(b => giftKey(b) === k), old = g.b[i]; await giftEdit(id, b => b.filter(y => giftKey(y) !== k)); undo = async () => { try { await giftEdit(id, b => b.some(y => giftKey(y) === k) ? b : b.slice(0, i).concat(old, b.slice(i))); giftShow(); giftDraw(); } catch(e){ toast('Couldn’t bring it back: ' + e.message); } }; toast(`Took ${old.t} off the list`, undo); } }
+  catch(err){ toast('Couldn’t save that: ' + (err && err.message || err)); t.disabled = false; return; } giftShow(); giftDraw(); });
+/* "Delete my app data" takes the gift lists with it */
+async function giftForget(){ if (PROF || !acct || !acct.cid) return; const d = await acctGql('{customer{gf:metafield(namespace:"mme",key:"gifts"){value}}}'); lsRaw.set('mme-gifts', null); if (!giftParse(d.customer.gf && d.customer.gf.value).length) return;
+  const r = await acctGql('mutation($m:[MetafieldsSetInput!]!){metafieldsSet(metafields:$m){userErrors{message}}}', { m: [{ ownerId: acct.cid, namespace: 'mme', key: 'gifts', type: 'json', value: '[]' }] }), er = r.metafieldsSet.userErrors; if (er && er.length) throw new Error(er[0].message); }
 function feedbackMail(){ const em = acct && acct.email || ''; const ver = (document.querySelector('meta[name=app-version]') || {}).content || '';
   const body = 'What I love / what I’d like / what went wrong:\n\n\n\n---\nAccount: ' + (em || 'not logged in') + '\nShelf: ' + Object.keys(shelf.series).length + ' series\nDevice: ' + navigator.userAgent + (ver ? '\nApp: ' + ver : '');
   location.href = 'mailto:themagesemporium@gmail.com?subject=' + encodeURIComponent('My Manga Emporium feedback') + '&body=' + encodeURIComponent(body); }
@@ -3976,7 +4116,7 @@ document.addEventListener('click', e => { if (e.target.closest('[data-feedback]'
 function photoMailto(){ const em = acct && acct.email || ''; const subj = 'Collection photos for My Manga Emporium' + (em ? ' (' + em + ')' : '');
   const body = 'Hi! Here are photos of my manga collection for the app.\n\nMy store account email: ' + (em || '(please add the email you log in with)') + '\n\nAttach your photos to this email. Spines should be readable. Anything else we should know (other-language editions, box sets, books that are not on the shelf in the photo)?\n\n';
   return 'mailto:themagesemporium@gmail.com?' + 'subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(body); }
-function openAcct(focus){ setTimeout(() => { try { ui2Acct(); } catch(e){} }, 0); current = null; openSheet(`<h2>${ACCT.client && !window.claude ? 'Account & backup' : 'Backup'}</h2>${profRow()}<div id="acctSlot">
+function openAcct(focus){ setTimeout(() => { try { ui2Acct(); } catch(e){} }, 0); current = null; openSheet(`<h2>${ACCT.client && !window.claude ? 'Account & backup' : 'Backup'}</h2>${profRow()}${giftRow()}<div id="acctSlot">
     <details class="mnu" id="mnuAcct"><summary id="mnuAcctT">🔑 Log in</summary></details>
     <details class="mnu"><summary>⚙️ App settings</summary><label style="display:flex;gap:10px;align-items:flex-start;margin:10px 0 6px;cursor:pointer"><input type="checkbox" id="cmOpt" style="margin-top:4px"${cmOn() ? ' checked' : ''}><span>📚 <b>Collector-only mode</b><small class="sub" style="display:block">Hides levels, XP, achievements, your character, monthly challenges and Bingo. Your shelf, gaps, wishlist, reading log and friends all stay the same, and nothing you’ve earned is lost if you turn the fun stuff back on.</small></span></label></details>
     <details class="mnu"><summary>✨ Profile, updates & feedback</summary><p style="margin:8px 0 4px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-newsall>📰 What's new</button><button class="btn sm" data-avpick>🖼️ Change avatar</button><button class="btn sm" data-feedback>💬 Send feedback or report a bug</button></p></details>
@@ -3993,7 +4133,7 @@ function openAcct(focus){ setTimeout(() => { try { ui2Acct(); } catch(e){} }, 0)
 document.addEventListener('click', e => { const am = e.target.closest('[data-achmode]'); if (am){ ls.set('mme-achmode', +am.dataset.achmode); renderStats(); } const t = e.target.closest('[data-achtog]'); if (t){ ls.set('mme-achmode', ls.get('mme-achmode') === 2 ? 0 : 2); renderStats(); } const m = e.target.closest('#dupBox [data-merge]'); if (m) mergeSeries(m.dataset.merge.split('|')); const nd = e.target.closest('#dupBox [data-notdup]'); if (nd) notDup(nd.dataset.notdup.split('|')); });
 document.addEventListener('click', e => { const b = e.target.closest('[data-openacct]'); if (b) openAcct(b.dataset.openacct); });
 async function forgetAll(){ const y = $('#forgetYes'); if (y){ y.disabled = true; y.textContent = 'Deleting…'; }
-  try { if (FRIENDS_API) await fapi('/forget', {}).catch(() => {}); await profForget();
+  try { if (FRIENDS_API) await fapi('/forget', {}).catch(() => {}); await profForget(); await giftForget();
     if (acct && acct.cid){ const m = []; for (let i = 0; i < PARTS; i++) m.push({ ownerId: acct.cid, namespace: 'mme', key: 'shelf' + i, type: 'json', value: '""' }); m.push({ ownerId: acct.cid, namespace: 'mme', key: 'inbox', type: 'json', value: '{}' });
       m.push({ ownerId: acct.cid, namespace: 'custom', key: 'collection', type: 'json', value: '{"owned":{},"bought":{},"tb":0}' }, { ownerId: acct.cid, namespace: 'custom', key: 'collection_2', type: 'json', value: '{"owned":{}}' });
       const wipe = async m => { const d = await acctGql(`mutation($m:[MetafieldsSetInput!]!){metafieldsSet(metafields:$m){userErrors{message}}}`, { m }); const er = d.metafieldsSet.userErrors; if (er && er.length) throw new Error(er[0].message); };
@@ -4003,7 +4143,7 @@ async function forgetAll(){ const y = $('#forgetYes'); if (y){ y.disabled = true
     closeSheet(); const idt = acct && acct.idt; acctOut(false); renderAll(); renderFinds(); toast('Your app data was deleted');
     if (idt) setTimeout(() => { location.href = ACCT.logout + '?' + new URLSearchParams({ id_token_hint: idt, post_logout_redirect_uri: redirectUri() }); }, 1500); }
   catch(e){ if (y){ y.disabled = false; y.textContent = 'Yes, delete everything'; } toast('Couldn’t delete: ' + e.message); } }
-function acctOut(expired){ profOut(expired); acct = null; mergeAsk = null; ls.set('mme-acct', null); holds = null; ls.set('mme-holds', null); acctMsg = expired ? 'Your login expired. Log in again to keep syncing.' : ''; $('#sync').textContent = 'Saved on this device only'; renderAcct(); }
+function acctOut(expired){ profOut(expired); if (!PROF) lsRaw.set('mme-gifts', null); acct = null; mergeAsk = null; ls.set('mme-acct', null); holds = null; ls.set('mme-holds', null); acctMsg = expired ? 'Your login expired. Log in again to keep syncing.' : ''; $('#sync').textContent = 'Saved on this device only'; renderAcct(); }
 function renderAcct(){ const el = $('#acctBox'); if (!el) return; const hb = $('#acctHdr'); if (!ACCT.client || window.claude){ el.classList.add('hidden'); if (hb){ hb.classList.remove('hidden'); hb.classList.add('ghost'); hb.textContent = '⤓ Backup'; hb.onclick = () => openAcct('io'); } return; } el.classList.remove('hidden');
   if (hb){ const on = acct && acct.at; hb.classList.remove('hidden'); hb.classList.toggle('ghost', !!on); if (on){ const nm = (shelf.card && shelf.card.name) || acct.name || 'Account'; hb.innerHTML = avHTML(myAv(), nm).replace('class="av', 'class="av av-sm') + ' ' + esc(acct.name || 'Account'); } else hb.textContent = 'Log in'; hb.title = on ? 'Signed in' + (acct.email ? ' as ' + acct.email : '') : 'Log in or back up your shelf';
     hb.onclick = () => openAcct(); }
@@ -4015,7 +4155,7 @@ function renderAcct(){ const el = $('#acctBox'); if (!el) return; const hb = $('
   const mo = $('#mktOpt'); if (mo) mo.onchange = async () => { mo.disabled = true; try { const sub = mo.checked; const d = await acctGql(sub ? 'mutation{customerEmailMarketingSubscribe{emailAddress{marketingState} userErrors{code message}}}' : 'mutation{customerEmailMarketingUnsubscribe{emailAddress{marketingState} userErrors{code message}}}');
       const r = d[sub ? 'customerEmailMarketingSubscribe' : 'customerEmailMarketingUnsubscribe']; const er = r.userErrors && r.userErrors[0]; if (er && er.code !== 'CUSTOMER_ALREADY_SUBSCRIBED') throw new Error(er.message);
       acct.mkt = sub ? 'SUBSCRIBED' : 'UNSUBSCRIBED'; ls.set('mme-acct', acct); toast(sub ? 'You’re on the list! 📬' : 'Unsubscribed from emails'); } catch(e){ mo.checked = !mo.checked; toast('Couldn’t change that: ' + e.message); } mo.disabled = false; };
-  const fg = $('#forgetBtn'); if (fg) fg.onclick = () => openSheet(`<h2>Delete my app data?</h2><p>This erases your shelf from your Mage’s Emporium account and from this device, and removes you from all friend sharing (friends you shared with will lose access, and you’ll stop seeing theirs).${profs().length ? ' Your family shelves (' + profs().map(p => esc(p.n)).join(', ') + ') are erased too.' : ''}</p><p class="sub">It doesn’t delete your store account or your orders. Want a copy first? Close this and use <b>Save backup file</b>.</p><div class="row2"><button class="btn" id="forgetYes" style="background:#b3261e;border-color:#b3261e">Yes, delete everything</button><button class="btn ghost" data-close>Cancel</button></div>`) || setTimeout(() => { const y = $('#forgetYes'); if (y) y.onclick = forgetAll; }, 0);
+  const fg = $('#forgetBtn'); if (fg) fg.onclick = () => openSheet(`<h2>Delete my app data?</h2><p>This erases your shelf from your Mage’s Emporium account and from this device, and removes you from all friend sharing (friends you shared with will lose access, and you’ll stop seeing theirs).${profs().length ? ' Your family shelves (' + profs().map(p => esc(p.n)).join(', ') + ') are erased too.' : ''}${gifts().length ? ' Your gift lists are erased too.' : ''}</p><p class="sub">It doesn’t delete your store account or your orders. Want a copy first? Close this and use <b>Save backup file</b>.</p><div class="row2"><button class="btn" id="forgetYes" style="background:#b3261e;border-color:#b3261e">Yes, delete everything</button><button class="btn ghost" data-close>Cancel</button></div>`) || setTimeout(() => { const y = $('#forgetYes'); if (y) y.onclick = forgetAll; }, 0);
   setTimeout(pushUI, 0);
   const i = $('#acctInBtn'); if (i) i.onclick = acctLogin; const s2 = $('#acctSyncBtn'); if (s2) s2.onclick = acctSync;
   const o = $('#acctOutBtn'); if (o) o.onclick = async () => { if (ls.get('mme-dirty')) { try { await acctPush(); } catch(e){} } const idt = acct && acct.idt; acctOut(false); if (idt) location.href = ACCT.logout + '?' + new URLSearchParams({ id_token_hint: idt, post_logout_redirect_uri: redirectUri() }); }; }
@@ -4742,7 +4882,7 @@ renderAcct();
 cartChip();
 boot();
 friendFromHash();
-padFromHash(); if (ls.get('mme-padd') && !window.claude) padRun();
+gapFromHash(); padFromHash(); if (ls.get('mme-padd') && !window.claude) padRun();
 /* ---------- ✨ AI helpers (Nov 2026): shelf scan, the Librarian, monthly wrap. Calls go through the friends worker (/ai/...), which holds the API key. ---------- */
 const aiNeedLogin = () => { toast('Log in first (Account) to use this'); try { openAcct(); } catch(e){} };
 async function aiApi(feat, body){ if (!FRIENDS_API) throw new Error('Not available right now'); if (!acct || !acct.at){ aiNeedLogin(); throw new Error('Log in first'); } try { return await fapi('/ai/' + feat, body); } catch(e){ if (/not found/i.test(e.message)) throw new Error('This is coming very soon ✨ Check back in a little while!'); throw e; } }
