@@ -640,7 +640,10 @@ const LANGS = ['japanese', 'spanish', 'french', 'italian', 'german', 'chinese', 
 const RANKS = [[0,'Apprentice'],[25,'Initiate'],[100,'Adept'],[250,'Conjurer'],[500,'Archmage'],[1000,'Mythic Archmage'],[2000,'Grand Sage']];
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const handleize = s => String(s).toLowerCase().replace(/['’]/g,'-').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+const handleize = s => String(s).toLowerCase().replace(/['’]/g,'-').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'') || (t => {
+  /* A title with no Latin letters (天使禁猟区) leaves nothing above. It gets a key made from the title itself, so it can be opened and removed and never shares an entry with another one (Dec 30 2026). */
+  if (!t) return ''; let a = 0x811c9dc5, b = 0x1b873593; for (const c of t){ const n = c.codePointAt(0); a = Math.imul(a ^ n, 0x01000193); b = Math.imul(b ^ n, 0x5bd1e995); b ^= b >>> 13; }
+  return 'n-' + (a >>> 0).toString(36) + (b >>> 0).toString(36); })(String(s).normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim());
 const lsRaw = { get(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } }, set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
 /* ---------- family profiles (Megan, Dec 27 2026): extra shelves under one login, for the children in the house ----------
    Each profile is a shelf of its own, kept completely apart from the account's own shelf:
@@ -781,6 +784,18 @@ function langMigrate(){ let n = 0; Object.keys(shelf.series).forEach(k => { if (
     delete shelf.series[k]; shelf.gone = Object.assign({}, shelf.gone, { [k]: Date.now() });
     Object.keys(shelf.rl || {}).forEach(d => { shelf.rl[d] = [...new Set(shelf.rl[d].map(t => t.startsWith(k + '|') ? to + t.slice(k.length) : t))]; }); n++; });
   if (n) save(); return n; }
+/* Shelves saved before Dec 30 2026 can hold a series under a blank key ('' or '-japanese'): its page opened, but none of its buttons worked, "Remove series" included. This gives it its own key and takes
+   everything that points at it along (reads, reviews, ever-owned, removal notes). Same title = same key on every device, so two copies still combine into one. Nothing to fix: the shelf comes back untouched. */
+const badKey = k => k === '' || k[0] === '-';
+function keyFix(o){ if (!o || !o.series || ![o.series, o.other || {}].some(x => Object.keys(x).some(badKey))) return o; o = JSON.parse(JSON.stringify(o)); const mv = {}, uni = (x, y) => [...new Set((x || []).concat(y || []))].sort((p, q) => p - q);
+  ['series', 'other'].forEach(f => Object.keys(o[f] || {}).filter(badKey).forEach(k => { const S = o[f][k]; delete o[f][k]; if (!S) return; const n = String(S.n || '').trim() || 'Untitled', l = langFromName(n);
+    const to = handleize(k === '' ? n : l ? l.base : n.replace(/\(?\s*(light novel|ln)\s*\)?/ig, ' ')) + k; mv[k] = mv[k] || to; if (!S.n) S.n = n; const T = o[f][to];
+    o[f][to] = !T ? S : f === 'series' ? combine({ series: { [to]: T } }, { series: { [to]: S } }).series[to] : Object.assign({}, S, T, { r: uni(T.r, S.r), vr: Object.assign({}, S.vr, T.vr) }); }));
+  Object.entries(mv).forEach(([k, to]) => { if (o.eo && o.eo[k]){ o.eo[to] = uni(o.eo[to], o.eo[k]); delete o.eo[k]; } if (o.gone && o.gone[k]){ o.gone[to] = Math.max(o.gone[k], o.gone[to] || 0); delete o.gone[k]; }
+    if (o.rmv && o.rmv[k]){ const m = rmMerge({ x: o.rmv[k] }, { x: o.rmv[to] || {} }).x; if (m) o.rmv[to] = m; delete o.rmv[k]; }
+    Object.keys(o.rl || {}).forEach(d => { o.rl[d] = [...new Set(o.rl[d].map(t => t.startsWith(k + '|') ? to + t.slice(k.length) : t))]; });
+    const M = (o.ach || {}).mvd; if (M) Object.keys(M).forEach(id => { const i = id.indexOf('#') + 1; if (id.startsWith(k + '|', i)){ M[id.slice(0, i) + to + id.slice(i + k.length)] = M[id]; delete M[id]; } }); });
+  return o; }
 function isLN(key, s){ return /-ln$|-light-novel$/.test(key) || /light novel|\(novel\)/i.test(s.n); }   // '(Novel)' too: Villains Are Destined to Die (Novel) must not link to the manhwa (Marlena, Nov 13)
 function ints(s){ return s.v.filter(x => Number.isInteger(x) && x > 0); }
 /* Series completed: every volume 1..total owned at some point, counting the shelf now plus shelf.eo (books that left the shelf keep their credit; Megan, Nov 25 2026). */
@@ -1966,6 +1981,7 @@ function importData(text){
     if (cur.want){ cur.want = cur.want.filter(v => had.has(v) || !a.v.has(v)); if (!cur.want.length) delete cur.want; } /* brought-in volumes come off the wishlist, like any other add */
     if (a.full){ ['r','st','rv','loc','want','sell','cond','c','m'].forEach(f => { if (a.x[f] != null && cur[f] == null) cur[f] = a.x[f]; }); } });
   if (j && j.app === 'my-manga-emporium'){ ['log','rl','other','goal','ach'].forEach(f => { if (j[f] && typeof j[f] === 'object'){ shelf[f] = Object.assign({}, j[f], shelf[f] || {}); } }); }
+  shelf = keyFix(shelf); /* a backup file from before Dec 30 2026 */
   return { ns, nb };
 }
 $('#expBtn').onclick = async () => { const t = exportShelf(); try { await navigator.clipboard.writeText(t); toast(`Backup copied (${Object.keys(shelf.series).length} series). Paste it somewhere safe.`); } catch(e){ $('#impTxt').value = t; toast('Couldn’t copy automatically: the backup is in the box below. Select all and copy it.'); } };
@@ -2455,7 +2471,7 @@ function goneMine(){ const M = ls.get('mme-gk'); if (!M || !acct || !acct.cid) r
 const SNAP_URL = '';            // filled in at publish time as a fallback for signed-out viewers
 const CDN = 'https://cdn.shopify.com/s/files/1/1935/5029/';
 let SNAP = null, snapLoading = false, snapTried = 0, snapBar = new Map(), snapNorm = new Map(), snapPid = new Map();
-const normName = n => String(n||'').toLowerCase().replace(/\((manga|english|paperback|light novel)\)/g,' ').replace(/^(the|a|an)\s+/,'').replace(/[’']/g,'').replace(/&/g,'and').replace(/[^a-z0-9]+/g,'');
+const normName = n => String(n||'').toLowerCase().replace(/\((manga|english|paperback|light novel)\)/g,' ').replace(/^(the|a|an)\s+/,'').replace(/[’']/g,'').replace(/&/g,'and').replace(/[^a-z0-9]+/g,'') || String(n||'').normalize('NFKC').toLowerCase().replace(/\s+/g,''); /* no Latin letters: compared as written, so two Japanese titles never count as the same one */
 const snapKey = (ser, ln) => handleize(baseName(ser)) + (ln ? '-ln' : '');
 function snapImg(u){ return !u ? '' : (u.startsWith('http') ? u : CDN + u); }
 function snapEntry(key){ if (!SNAP) return null; const s = shelf.series[key]; const ln = s ? isLN(key, s) : /-ln$/.test(key);
@@ -3530,10 +3546,14 @@ async function acctAccess(){ if (!acct || !acct.at) return null; if (Date.now() 
 async function acctGql(query, variables){ const t = await acctAccess(); if (!t) throw new Error('signed out');
   const r = await fetch(ACCT.api, { method: 'POST', headers: { 'content-type': 'application/json', authorization: t }, body: JSON.stringify({ query, variables }) });
   const j = await r.json(); if (j.errors) throw new Error(j.errors[0].message); return j.data; }
-async function gzB64(str){ const cs = new Blob([str]).stream().pipeThrough(new CompressionStream('gzip')); const buf = new Uint8Array(await new Response(cs).arrayBuffer());
+/* Some iPhones fail to read a Blob ("The I/O read operation failed"): then the same bytes go through the stream by hand (Dec 30 2026). */
+async function zipBytes(u, Z){ try { return new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new Z('gzip'))).arrayBuffer()); }
+  catch(e){ const t = new Z('gzip'), w = t.writable.getWriter(); w.write(u).catch(() => {}); w.close().catch(() => {}); const rd = t.readable.getReader(), parts = []; let n = 0;
+    for (;;){ const x = await rd.read(); if (x.done) break; parts.push(x.value); n += x.value.length; } const out = new Uint8Array(n); n = 0; parts.forEach(x => { out.set(x, n); n += x.length; }); return out; } }
+async function gzB64(str){ const buf = await zipBytes(new TextEncoder().encode(str), CompressionStream);
   let out = ''; for (let i = 0; i < buf.length; i += 0x8000) out += String.fromCharCode(...buf.subarray(i, i + 0x8000)); return btoa(out); }
 async function unGzB64(b){ const bin = atob(b); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-  return await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text(); }
+  return new TextDecoder().decode(await zipBytes(u, DecompressionStream)); }
 /* Safe saves (Nov 28 2026): Shopify gives each saved value a fingerprint (compareDigest). The app remembers shelf0's fingerprint from its last pull or save
    and sends it back with the next save; if another device (or the shop) changed the shelf in between, Shopify refuses the save, and the app pulls the newer
    shelf, combines it with this device's changes, and saves again. DG turns itself off (back to plain saves) if the store ever rejects the field. */
@@ -3550,7 +3570,10 @@ async function acctPull(){ const pq = () => acctGql(PROF ? `{customer{id firstNa
   try { storeWish = c.sw && c.sw.value ? JSON.parse(c.sw.value) : null; } catch(e){ storeWish = null; }
   acct.cid = c.id; acct.email = c.emailAddress ? c.emailAddress.emailAddress : ''; acct.mkt = c.emailAddress ? c.emailAddress.marketingState : ''; acct.name = PROF ? PROF.n : c.firstName || ''; ls.set('mme-acct', acct); staffDevice();
   let b = ''; for (let i = 0; i < NP; i++){ const m = c['m' + i]; if (!m || !m.value) break; const v = JSON.parse(m.value); if (!v) break; b += v; }
-  if (!b) return null; try { return JSON.parse(await unGzB64(b)); } catch(e){ return null; } }
+  /* pullBlank: the account had a shelf and it was erased ("Delete my app data"), which isn't the same as never having had one */
+  pullBlank = !PROF && !b && !!(c.m0 && c.m0.value);
+  if (!b) return null; let o = null; try { o = JSON.parse(await unGzB64(b)); } catch(e){} if (!o || !o.series) throw new Error('your saved shelf couldn’t be read just now'); return o; /* never "no shelf": this device's older copy would be saved over it (Dec 30 2026) */ }
+let pullBlank = false;
 // store wishlist (SE Wishlist Engine on the website) -> app Wishlist. Each book is added once; if the reader removes it here, it stays removed. Books removed on the website (storeWish.rm) come off the app Wishlist if the website put them there.
 let storeWish = null;
 function applyStoreWish(){ if (!storeWish || !Array.isArray(storeWish.items)) return; const seen = new Set(ls.get('mme-swseen') || []); let n = 0;
@@ -3562,7 +3585,7 @@ function applyStoreWish(){ if (!storeWish || !Array.isArray(storeWish.items)) re
     const k = shelf.series[k0] ? k0 : Object.keys(shelf.series).find(x => normName(shelf.series[x].n) === normName(it.s) && /-ln$/.test(x) === ln); seen.delete(id); if (!k) return; const s = shelf.series[k];
     if ((s.want || []).includes(v)){ s.want = s.want.filter(x => x !== v); if (!s.want.length){ delete s.want; if (!(s.v || []).length && !(s.sell || []).length && !s.ed) delete shelf.series[k]; } r++; } });
   ls.set('mme-swseen', [...seen]); if (n || r){ save(); toast([n ? `Added ${n} ${n === 1 ? 'book' : 'books'} from your website wishlist` : '', r ? `removed ${r} you took off it there` : ''].filter(Boolean).join(', ') + ' (♥ Wishlist)'); } }
-function shelfBody(){ return { app: 'my-manga-emporium', v: 1, at: Date.now(), series: shelf.series, log: shelf.log || {}, rl: shelf.rl || {}, other: shelf.other || {}, goal: shelf.goal || {}, ach: shelf.ach || {}, share: !!shelf.share, orders: shelf.orders || null, card: shelf.card || null, xpm: shelf.xpm || null, rec: shelf.rec || null, recBuy: shelf.recBuy || null, visit: shelf.visit || null, friends: shelf.friends || null, wst: shelf.wst || null, feed: shelf.feed || null, gone: shelf.gone || null, fb: shelf.fb || null, msgSeen: shelf.msgSeen || null, boxIn: shelf.boxIn || null, eo: shelf.eo || null, dnf: shelf.dnf && shelf.dnf.length ? shelf.dnf : null, cm: shelf.cm ? 1 : null, rmv: shelf.rmv && Object.keys(shelf.rmv).length && acct && acct.cid && shelf.rmo === acct.cid ? shelf.rmv : null }; }
+function shelfBody(){ return { app: 'my-manga-emporium', v: 1, at: Date.now(), series: shelf.series, log: shelf.log || {}, rl: shelf.rl || {}, other: shelf.other || {}, goal: shelf.goal || {}, ach: shelf.ach || {}, share: !!shelf.share, orders: shelf.orders || null, card: shelf.card || null, xpm: shelf.xpm || null, rec: shelf.rec || null, recBuy: shelf.recBuy || null, visit: shelf.visit || null, friends: shelf.friends || null, wst: shelf.wst || null, feed: shelf.feed || null, gone: shelf.gone || null, fb: shelf.fb || null, msgSeen: shelf.msgSeen || null, boxIn: shelf.boxIn || null, eo: shelf.eo || null, dnf: shelf.dnf && shelf.dnf.length ? shelf.dnf : null, cm: shelf.cm ? 1 : null, rmv: shelf.rmv && Object.keys(shelf.rmv).length && acct && acct.cid && shelf.rmo === acct.cid ? shelf.rmv : null, ...(shelf.rs ? { rs: shelf.rs } : {}) }; }
 // copy of the shelf in the website's format (custom.collection / collection_2) so the store's collection bar and "In your collection" badges match the app
 function siteMirror(){ const owned = {}; let tb = 0;
   Object.entries(shelf.series).forEach(([k, s]) => { const hit = SNAP && !langOf(k) ? snapEntry(k) : null; /* other-language editions keep their own entry, so the website never counts them as the English series (Megan, Dec 29 2026) */ const key = hit ? hit[0] : k; const vs = ints(s);
@@ -3588,7 +3611,7 @@ async function wishPush(){ if (PROF || !WL1 || !acct || !acct.cid) return; let n
   if (r.metafieldsSet.userErrors && r.metafieldsSet.userErrors.length) return; storeWish = val; ls.set('mme-wlsig', wishSig(now));
   const seen = new Set(ls.get('mme-swseen') || []); now.forEach(it => seen.add(handleize(it.s) + (it.ln ? '-ln' : '') + '|' + it.v)); ls.set('mme-swseen', [...seen]);
   try { if (FRIENDS_API) await fapi('/wl/touch', {}); } catch(e){} }
-async function acctPush(tries, plain){ if (!acct || !acct.cid || (PROF && PROF.gone)) return; if (mergeAsk || acct.fresh) await mergeKeep(); if (!acct) return; const chg0 = acctChg; const b = await gzB64(JSON.stringify(shelfBody()));
+async function acctPush(tries, plain){ if (!acct || !acct.cid || (PROF && PROF.gone)) return; if ((mergeAsk || acct.fresh) && !await mergeKeep()) return 'hold'; if (!acct) return; const chg0 = acctChg; const b = await gzB64(JSON.stringify(shelfBody()));
   if (b.length > NP * CHUNK) throw new Error('shelf too big to save to your account');
   const mfs = []; for (let i = 0; i < NP; i++) mfs.push({ ownerId: acct.cid, namespace: 'mme', key: SK(i), type: 'json', value: JSON.stringify(b.slice(i * CHUNK, (i + 1) * CHUNK)) });
   if (!PROF){ try { mfs.push({ ownerId: acct.cid, namespace: 'mme', key: 'inbox', type: 'json', value: JSON.stringify(inboxData()) }); } catch(e){}
@@ -3600,7 +3623,8 @@ async function acctPush(tries, plain){ if (!acct || !acct.cid || (PROF && PROF.g
   if (er && er.length){
     if (cas){ let moved = er.some(x => /stale|digest|compare/i.test((x.code || '') + ' ' + (x.message || '') + ' ' + [].concat(x.field || []).join(' ')));
       if (!moved){ try { const q = await acctGql(`{customer{m0:metafield(namespace:"mme",key:"${SK(0)}"){compareDigest}}}`); moved = ((q.customer.m0 && q.customer.m0.compareDigest) || null) !== (acct.dg || null); } catch(e){} }
-      if (moved && (tries || 0) < 3){ const cloud = await acctPull(); if (cloud && shelfCount(cloud)){ applyBody(combine(shelfBody(), cloud)); try { renderAll(); renderFinds(); if (current) renderSeries(current); } catch(e){} } track('save-merged'); return acctPush((tries || 0) + 1); }
+      if (moved && (tries || 0) < 3){ const cloud = await acctPull(), mine = shelfBody(), why = askWhy(mine, cloud); if (why){ acct.fresh = 1; ls.set('mme-acct', acct); mergeAsk = { local: mine, cloud: cloud || { series: {} }, why }; return 'hold'; }
+        if (cloud && shelfCount(cloud)){ applyBody((cloud.rs || 0) > (mine.rs || 0) ? keepAccount(cloud, mine, { since: cloud.rs }) : combine(mine, cloud)); try { renderAll(); renderFinds(); if (current) renderSeries(current); } catch(e){} } track('save-merged'); return acctPush((tries || 0) + 1); }
       return acctPush(tries, true); /* anything else: save the plain way, as before */ }
     throw new Error(er[0].message); }
   if (DG){ const m0 = (d.metafieldsSet.metafields || []).find(m => m && m.key === SK(0)); if (m0 && m0.compareDigest){ acct.dg = m0.compareDigest; acct.dgk = 1; } else { delete acct.dg; delete acct.dgk; } }
@@ -3608,10 +3632,10 @@ async function acctPush(tries, plain){ if (!acct || !acct.cid || (PROF && PROF.g
 let acctChg = 0; /* bumped on every change; a push only clears mme-dirty if nothing changed while it was uploading (Nov 20 2026) */
 function acctQueue(){ if (!acct || !acct.at) return; acctChg++; ls.set('mme-dirty', 1); clearTimeout(acctT); acctT = setTimeout(acctSave, 2500); }
 async function acctSave(){ if (acctBusy || mergeOpen()){ acctQueue(); return; } acctBusy = true;
-  try { await acctPush(); $('#sync').textContent = 'Saved to your account'; } catch(e){ $('#sync').textContent = 'Saved on this device · account sync paused'; acctMsg = 'Couldn’t save to your account: ' + e.message; errNote('Account save failed: ' + (e && e.message || e), e && e.stack); }
+  try { if (await acctPush() === 'hold') mergeWait(); else $('#sync').textContent = 'Saved to your account'; } catch(e){ $('#sync').textContent = 'Saved on this device · account sync paused'; acctMsg = 'Couldn’t save to your account: ' + e.message; errNote('Account save failed: ' + (e && e.message || e), e && e.stack); }
   acctBusy = false; renderAcct(); }
 function shelfCount(o){ return o && o.series ? Object.keys(o.series).length : 0; }
-function applyBody(o){ shelf = { series: o.series || {} }; if (o.cm) shelf.cm = 1; if (o.xpm) shelf.xpm = o.xpm; if (o.rec) shelf.rec = o.rec; if (o.visit) shelf.visit = o.visit; if (o.recBuy) shelf.recBuy = o.recBuy; if (o.orders) shelf.orders = o.orders; if (o.card) shelf.card = o.card; if (o.friends) shelf.friends = o.friends; if (o.wst) shelf.wst = o.wst; if (o.feed) shelf.feed = o.feed; if (o.gone) shelf.gone = o.gone; if (o.fb) shelf.fb = o.fb; if (o.msgSeen) shelf.msgSeen = o.msgSeen; if (o.boxIn) shelf.boxIn = o.boxIn; if (o.eo) shelf.eo = o.eo; if (o.dnf && o.dnf.length) shelf.dnf = o.dnf; if (o.rmv && Object.keys(o.rmv).length){ shelf.rmv = o.rmv; if (acct && acct.cid) shelf.rmo = acct.cid; } ['log','rl','other','goal','ach'].forEach(f => { if (o[f] && Object.keys(o[f]).length) shelf[f] = o[f]; }); if (o.share) shelf.share = true; try { rmBase = rmSnap(); } catch(e){} ls.set('mme-shelf', shelf); setTimeout(() => { try { langMigrate(); } catch(e){} }, 0); if (SNAP) setTimeout(() => { try { edMigrate(); } catch(e){} }, 0); }
+function applyBody(o){ o = keyFix(o); shelf = { series: o.series || {} }; if (o.rs) shelf.rs = o.rs; if (o.cm) shelf.cm = 1; if (o.xpm) shelf.xpm = o.xpm; if (o.rec) shelf.rec = o.rec; if (o.visit) shelf.visit = o.visit; if (o.recBuy) shelf.recBuy = o.recBuy; if (o.orders) shelf.orders = o.orders; if (o.card) shelf.card = o.card; if (o.friends) shelf.friends = o.friends; if (o.wst) shelf.wst = o.wst; if (o.feed) shelf.feed = o.feed; if (o.gone) shelf.gone = o.gone; if (o.fb) shelf.fb = o.fb; if (o.msgSeen) shelf.msgSeen = o.msgSeen; if (o.boxIn) shelf.boxIn = o.boxIn; if (o.eo) shelf.eo = o.eo; if (o.dnf && o.dnf.length) shelf.dnf = o.dnf; if (o.rmv && Object.keys(o.rmv).length){ shelf.rmv = o.rmv; if (acct && acct.cid) shelf.rmo = acct.cid; } ['log','rl','other','goal','ach'].forEach(f => { if (o[f] && Object.keys(o[f]).length) shelf[f] = o[f]; }); if (o.share) shelf.share = true; try { rmBase = rmSnap(); } catch(e){} ls.set('mme-shelf', shelf); setTimeout(() => { try { langMigrate(); } catch(e){} }, 0); if (SNAP) setTimeout(() => { try { edMigrate(); } catch(e){} }, 0); }
 /* Removed books stay removed (Nov 28 2026; on for everyone the same day, Megan's go; RM_ON switches it off).
    shelf.rmv = { seriesKey: { v: {vol: when}, w: {vol: when}, a: {vol: when}, wa: {vol: when} } }, times in seconds:
    v / w = an owned / wishlisted volume was taken off; a / wa = one was (re)added. rmTrack() runs on every save and notes what changed since the last one.
@@ -3631,6 +3655,7 @@ function rmTrack(){ const now = rmSnap(); if (!rmOn() || !acct || !acct.cid || !
 function rmMerge(x, y){ const R = {}; new Set([...Object.keys(x || {}), ...Object.keys(y || {})]).forEach(k => { const m = {}; ['v','w','a','wa'].forEach(f => { const o = Object.assign({}, ((y || {})[k] || {})[f] || {}); Object.entries(((x || {})[k] || {})[f] || {}).forEach(([vol, t]) => { o[vol] = Math.max(t, o[vol] || 0); }); if (Object.keys(o).length) m[f] = o; }); if (Object.keys(m).length) R[k] = m; }); return R; }
 function rmApply(out, R){ Object.keys(R).forEach(k => { const T = out.series[k], m = R[k]; [['v','v','a'],['want','w','wa']].forEach(([list, tf, af]) => { const tomb = m[tf] || {}, add = m[af] || {};
       Object.keys(tomb).forEach(vol => { if ((add[vol] || 0) >= tomb[vol]) delete tomb[vol]; }); if (T && T[list]) T[list] = T[list].filter(v => !tomb[v]); if (!Object.keys(tomb).length) delete m[tf]; });
+    const O = (out.other || {})[k]; if (T && O && O.rm && (T.t || 0) <= O.rm && m.v && !(T.v || []).length && !(T.want || []).length && !T.ed && !(T.sell || []).length){ if ((T.r || []).length) O.r = [...new Set([...(O.r || []), ...T.r])].sort((x, y) => x - y); if (T.vr) O.vr = Object.assign({}, T.vr, O.vr || {}); if (T.st && !O.st) O.st = T.st; if (T.rv && !O.rv) O.rv = T.rv; delete out.series[k]; if (!Object.keys(m).length) delete R[k]; return; }
     if (T && T.want && !T.want.length) delete T.want;
     if (T && !(T.v || []).length && !(T.want || []).length && !(T.r || []).length && !Object.keys(T.vr || {}).length && !T.st && !T.rv && !T.ed && !Object.keys(T.cn || {}).length && !Object.keys(T.ln || {}).length && !(T.sell || []).length) delete out.series[k];
     if (!Object.keys(m).length) delete R[k]; }); return R; }
@@ -3646,7 +3671,7 @@ function mvdDrop(X, Y){ const m = (Y.ach || {}).mvd || {}, mine = (X.ach || {}).
   Object.keys(m).forEach(id => { if (mine[id]) return; const i = id.indexOf('#'), d = id.slice(0, i), t = id.slice(i + 1); if (!(o.rl[d] || []).includes(t) || ((Y.rl || {})[d] || []).includes(t)) return;
     if (!o.gone.length){ o.log = Object.assign({}, o.log); o.rl = Object.assign({}, o.rl); } o.gone.push(t); o.rl[d] = o.rl[d].filter(x => x !== t); if (!o.rl[d].length) delete o.rl[d]; const n = Math.max((o.log[d] || 0) - 1, (o.rl[d] || []).length); if (n > 0) o.log[d] = n; else delete o.log[d]; });
   return o; }
-function combine(a, b){ const out = JSON.parse(JSON.stringify(a)); const uni = (x, y) => [...new Set((x||[]).concat(y||[]))].sort((p,q)=>p-q);
+function combine(a, b){ a = keyFix(a); b = keyFix(b); const out = JSON.parse(JSON.stringify(a)); if (b.rs && b.rs > (a.rs || 0)) out.rs = b.rs; const uni = (x, y) => [...new Set((x||[]).concat(y||[]))].sort((p,q)=>p-q);
   /* things only the other copy has must survive a combine (Nov 28 2026: unlocked skins, challenge history, card frame, Collector-only mode, order totals and the friend feed were dropped) */
   try { out.ach = keepBoth(a.ach || {}, JSON.parse(JSON.stringify(b.ach || {}))); ['card','xpm','orders','feed','cm'].forEach(f => { if (out[f] == null && b[f] != null) out[f] = JSON.parse(JSON.stringify(b[f])); });
     if (a.xpm && b.xpm && (b.xpm.mk > a.xpm.mk || (a.xpm.mk === b.xpm.mk && b.xpm.base < a.xpm.base))) out.xpm = JSON.parse(JSON.stringify(b.xpm)); } catch(e){}
@@ -3803,10 +3828,12 @@ function inboxData(){ const S = shelf.series || {};
   return { at: Date.now(), n: Object.keys(S).length, fb: (shelf.fb || []).slice(-20), seen: shelf.msgSeen || null, notes, un, er: ERRS.length ? ERRS.map(e => ({ m: e.m, s: e.s, at: e.at, n: e.n, v: e.v, ua: e.ua })) : null }; }
 async function acctSync(){ if (!acct || !acct.at || acctBusy) return; acctBusy = true; mergeAsk = null; $('#sync').textContent = 'Syncing with your account…';
   try { const cloud = await acctPull(); try { if (shelf.rmv && shelf.rmo !== acct.cid){ delete shelf.rmv; delete shelf.rmo; } goneMine(); } catch(e){} const local = shelfBody(); const nl = shelfCount(local), nc = shelfCount(cloud); const dirty = ls.get('mme-dirty');
-    if (!nc){ acctBusy = false; delete acct.fresh; if (nl) await acctPush(); }
+    const why = acct.fresh || dirty || pullBlank ? askWhy(local, cloud) : '';
+    if (nl && why){ acctBusy = false; acct.fresh = 1; ls.set('mme-acct', acct); askMerge(local, cloud || { series: {} }, why); return; }
+    if (!nc){ acctBusy = false; delete acct.fresh; if (pullBlank && !shelf.rs) shelf.rs = Date.now(); if (nl) await acctPush(); ls.set('mme-cleared', null); }
     else if (!nl || (!dirty && !acct.fresh)){ applyBody(cloud); acctBusy = false; }
     else if (acct.fresh){ acctBusy = false; ls.set('mme-acct', acct); askMerge(local, cloud); return; }   /* fresh stays on until they choose, so closing the question asks again next time instead of dropping a shelf */
-    else { applyBody(combine(local, cloud)); acctBusy = false; await acctPush(); }
+    else { applyBody((cloud.rs || 0) > (local.rs || 0) ? keepAccount(cloud, local, { since: cloud.rs }) : combine(local, cloud)); acctBusy = false; await acctPush(); }
     delete acct.fresh; ls.set('mme-acct', acct); $('#sync').textContent = `${Object.keys(shelf.series).length} series · saved to your account`; acctMsg = '';
     applyStoreWish();
     acctOrders().catch(() => {}); acctShip().then(() => { if (!$('#tab-reading').classList.contains('hidden')) renderReadTab(); }).catch(() => {}); liveLoad().then(() => livePush(true)); liveFromHash(); profLoad();
@@ -3814,18 +3841,71 @@ async function acctSync(){ if (!acct || !acct.at || acctBusy) return; acctBusy =
   renderAll(); renderFinds(); if (current) renderSeries(current); renderAcct(); }
 let mergeAsk = null, acctUp = false; /* the two-shelves question, until it's answered; acctUp: login checked and the account sync started (Dec 27 2026, for the website's Add to shelf button) */
 /* Closing "You have two shelves" without choosing used to be unsafe (fixed Dec 27 2026): the next change saved this device's shelf over the account's. Until they choose, acct.fresh stays on:
-   the question comes back at the next sync, nothing is saved while it's on screen, and a save that can't wait keeps both shelves first (mergeKeep), so neither one can be lost. */
+   the question comes back at the next sync, nothing is saved while it's on screen, and a save that can't wait keeps both shelves first (mergeKeep), so neither one can be lost.
+   Old copies (Dec 30 2026): a reader started over, logged in on a phone that still held a month-old upload, and thousands of old entries came back. So, when this device's copy looks OLDER than the account's shelf,
+   nothing is combined by itself: changes stay on the device until they pick. Picking the account's shelf keeps this device's reads, reviews and badges, and sets its books aside on the device (mme-oldshelf) for 60 days,
+   one tap from coming back; combining sets the account's shelf aside the same way, so it can be undone.
+   shelf.rs = when this account's shelf was started over (after "Delete my app data"). A copy that doesn't carry it is from before, so its older books are asked about, never combined. */
 const mergeOpen = () => !!(mergeAsk && $('#sheet').classList.contains('on') && $('#sheetBody [data-mrg]'));
-async function mergeKeep(){ if (!acct || !(mergeAsk || acct.fresh)) return; const cloud = mergeAsk ? mergeAsk.cloud : await acctPull(); mergeAsk = null; if (acct){ delete acct.fresh; ls.set('mme-acct', acct); }
-  if (cloud && shelfCount(cloud)){ applyBody(combine(shelfBody(), cloud)); try { renderAll(); renderFinds(); if (current) renderSeries(current); } catch(e){} track('merge-kept-both'); } }
-function askMerge(local, cloud){ mergeAsk = { cloud }; openSheet(`<h2>You have two shelves</h2><p>Your store account already has a saved shelf, and this device has one too. Which should we keep?</p>
-  <div class="srow" style="cursor:default"><span>Saved in your account<small>${shelfCount(cloud)} series${cloud.at ? ' · ' + new Date(cloud.at).toLocaleDateString() : ''}</small></span></div>
-  <div class="srow" style="cursor:default"><span>On this device<small>${shelfCount(local)} series</small></span></div>
-  <div class="row2" style="flex-wrap:wrap"><button class="btn" data-mrg="both">Combine both (recommended)</button><button class="btn ghost" data-mrg="cloud">Use my account’s shelf</button><button class="btn ghost" data-mrg="local">Use this device’s shelf</button></div>`);
-  $('#sheetBody').querySelectorAll('[data-mrg]').forEach(b => b.onclick = async () => { mergeAsk = null; if (acct && acct.fresh){ delete acct.fresh; ls.set('mme-acct', acct); } const w = b.dataset.mrg; const prev = JSON.parse(JSON.stringify(shelf));
-    applyBody(w === 'cloud' ? cloud : w === 'local' ? local : combine(local, cloud)); closeSheet(); renderAll(); renderFinds();
-    try { await acctPush(); $('#sync').textContent = `${Object.keys(shelf.series).length} series · saved to your account`; } catch(e){ acctMsg = 'Couldn’t save to your account: ' + e.message; }
-    renderAcct(); toast(w === 'both' ? 'Shelves combined' : 'Shelf chosen', () => { shelf = prev; save(); }); }); }
+const shelfBooks = o => Object.values((o && o.series) || {}).reduce((a, s) => a + ((s && s.v) || []).length + edCount(s || {}), 0);
+const shelfLast = o => Object.values((o && o.series) || {}).reduce((a, s) => Math.max(a, (s && s.t) || 0), 0);
+/* '' = safe to combine; 'blank' = the account's shelf was erased and this device still has one; 'reset' = started over since this copy; 'older' = this device has series the account doesn't, untouched for a day or more before the account's last change */
+function askWhy(local, cloud){ if (PROF || !shelfCount(local)) return ''; const L = Object.entries(local.series), C = (cloud && cloud.series) || {};
+  if (!shelfCount(cloud)){ const cl = ls.get('mme-cleared'); return pullBlank && !(cl && L.every(([, s]) => (s.t || 0) >= cl)) ? 'blank' : ''; }
+  if ((cloud.rs || 0) > (local.rs || 0)) return L.some(([k, s]) => (s.t || 0) <= cloud.rs && (!C[k] || (s.v || []).some(v => !(C[k].v || []).includes(v)))) ? 'reset' : '';
+  const cut = (cloud.at || shelfLast(cloud)) - 864e5; const n = L.filter(([k, s]) => !C[k] && (s.t || 0) < cut).length;
+  return acct && (acct.fresh ? n : n >= 100 && n > shelfCount(cloud)) ? 'older' : ''; /* already signed in: a few old extras are just this device's unsaved changes, a whole old shelf is not */ }
+/* The account's shelf, plus from another copy: series changed after `since`, and with `reads` everything it knows about reading (read marks, dates, reviews, stars, badges). Books only the other copy has are left out. */
+function keepAccount(base, old, { since = null, reads = false } = {}){ base = keyFix(base); old = keyFix(old); const cp = x => JSON.parse(JSON.stringify(x)), uni = (x, y) => [...new Set((x || []).concat(y || []))].sort((p, q) => p - q), isNew = s => since != null && (s.t || 0) > since;
+  const S = {}, eo = {}; Object.entries(old.series || {}).forEach(([k, s]) => { if (isNew(s)){ S[k] = s; if ((old.eo || {})[k]) eo[k] = old.eo[k]; } });
+  const L = Object.assign({}, old, { series: S, eo: Object.keys(eo).length ? eo : null, rmv: null, gone: null, rs: null, share: undefined });
+  if (!reads){ const day = dayKey(new Date(since || 0)), cut = o => Object.fromEntries(Object.entries(o || {}).filter(([d]) => d >= day)); Object.assign(L, { log: cut(old.log), rl: cut(old.rl), other: Object.fromEntries(Object.entries(old.other || {}).filter(([, o]) => o && (o.rm || 0) > (since || 0))), ach: {}, card: null, xpm: null, orders: null, feed: null, visit: null, rec: null, recBuy: null, boxIn: null, dnf: null, goal: {}, wst: null }); }
+  const out = combine(base, cp(L)); if (base.rs || old.rs) out.rs = Math.max(base.rs || 0, old.rs || 0);
+  if (reads){ const O = out.other = out.other || {}; const put = (k, s) => { if (!s || !((s.r || []).length || s.st || s.rv || Object.keys(s.vr || {}).length)) return; const T = out.series[k], D = T || (O[k] = O[k] || { n: s.n, rm: Date.now(), ...(s.m ? { m: s.m } : {}) });
+      if ((s.r || []).length) D.r = uni(D.r, s.r); if (s.st && !D.st) D.st = s.st; if (s.rv && !D.rv) D.rv = s.rv; if (s.vr) D.vr = Object.assign({}, s.vr, D.vr || {}); };
+    Object.entries(cp(old.series || {})).forEach(([k, s]) => { put(k, s); const T = out.series[k]; if (T && T.ed) Object.entries(s.ed || {}).forEach(([t, E]) => { if (T.ed[t] && (E.r || []).length) T.ed[t].r = uni(T.ed[t].r, E.r); }); });
+    Object.entries(cp(old.other || {})).forEach(([k, o]) => { if (out.series[k]) put(k, o); }); Object.keys(O).forEach(k => { if (out.series[k] && O[k].rm){ put(k, O[k]); delete O[k]; } }); }
+  return out; }
+/* one shelf set aside on this device: w 'dev' = this device's older shelf, 'acct' = the account's shelf from before it was combined or replaced */
+async function oldPut(w, o){ try { const v = { w, at: Date.now(), cid: acct && acct.cid, n: shelfCount(o), b: shelfBooks(o), z: await gzB64(JSON.stringify(o)) }; ls.set('mme-oldshelf', v); const g = ls.get('mme-oldshelf'); return !!(g && g.at === v.at && g.z === v.z); } catch(e){ return false; } }
+function oldGet(){ const v = ls.get('mme-oldshelf'); if (!v) return null; if (Date.now() - v.at > 60 * 864e5){ ls.set('mme-oldshelf', null); return null; } return acct && acct.cid && v.cid === acct.cid ? v : null; }
+const nOf = (n, b) => `${n.toLocaleString()} series · ${b.toLocaleString()} ${b === 1 ? 'book' : 'books'}`, dOf = t => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+function oldHTML(){ if (PROF) return ''; const v = oldGet(), box = h => `<div class="note" style="margin:10px 0">${h}</div>`; let h = '';
+  if (acct && acct.fresh && mergeAsk) h += box(`<b>You have two shelves.</b> Changes stay on this device until you pick one.<div class="row2" style="margin:8px 0 0"><button class="btn sm" data-oldpick>Pick which shelf to keep</button></div>`);
+  if (v) h += box(v.w === 'dev' ? `<b>This device’s older shelf is set aside:</b> ${nOf(v.n, v.b)}. It stays here until ${dOf(v.at + 60 * 864e5)}.<div class="row2" style="margin:8px 0 0"><button class="btn ghost sm" data-oldback>Add it to my shelf</button><button class="btn ghost sm" data-olddrop>Delete it</button></div>`
+    : `<b>Your account’s shelf from ${dOf(v.at)} is kept here,</b> from before the two shelves were put together: ${nOf(v.n, v.b)}.<div class="row2" style="margin:8px 0 0"><button class="btn ghost sm" data-oldback>Go back to it</button><button class="btn ghost sm" data-olddrop>I don’t need it</button></div>`);
+  return h; }
+document.addEventListener('click', async e => { const t = e.target.closest('[data-oldpick],[data-oldback],[data-olddrop]'); if (!t) return; if (t.hasAttribute('data-oldpick')){ acctSync(); return; }
+  const v = oldGet(); if (!v){ renderAcct(); return; } if (t.hasAttribute('data-olddrop')){ ls.set('mme-oldshelf', null); renderAcct(); toast('Deleted', () => { ls.set('mme-oldshelf', v); renderAcct(); }); return; }
+  let o = null; try { o = JSON.parse(await unGzB64(v.z)); } catch(err){} if (!o || !o.series){ toast('Couldn’t open that copy just now. Please try again.'); return; }
+  const prev = JSON.parse(JSON.stringify(shelf)); if (v.w === 'dev') applyBody(combine(shelfBody(), Object.assign(o, { rmv: null, gone: null })));
+  else { const n = keepAccount(o, shelfBody(), { since: v.at, reads: true }); n.rs = Date.now(); /* other devices may hold the combined copy: this marks it as the older one */ applyBody(n); }
+  ls.set('mme-oldshelf', null); save(); renderFinds(); renderAcct(); toast(v.w === 'dev' ? 'Your older shelf is back in' : 'Your shelf is back to how it was', () => { shelf = Object.assign(prev, { rs: shelf.rs || prev.rs }); save(); ls.set('mme-oldshelf', v); renderAcct(); }); });
+let mergeAsked = 0; /* a save is waiting for the answer: say so, and ask again once if nothing else is open */
+function mergeWait(){ $('#sync').textContent = 'Saved on this device · pick which shelf to keep'; if (mergeAsk && mergeAsk.why && !mergeAsked && !$('#sheet').classList.contains('on')){ mergeAsked = 1; askMerge(shelfBody(), mergeAsk.cloud, mergeAsk.why); } }
+/* true = go ahead and save; false = this copy is the older one, so the save waits for their answer */
+async function mergeKeep(){ if (!acct || !(mergeAsk || acct.fresh)) return true; const cloud = mergeAsk ? mergeAsk.cloud : await acctPull(); if (!acct) return false; const local = shelfBody(), why = (mergeAsk && mergeAsk.why) || askWhy(local, cloud);
+  if (why){ mergeAsk = { local, cloud: cloud || { series: {} }, why }; return false; } mergeAsk = null; delete acct.fresh; ls.set('mme-acct', acct);
+  if (cloud && shelfCount(cloud)){ applyBody(combine(shelfBody(), cloud)); try { renderAll(); renderFinds(); if (current) renderSeries(current); } catch(e){} track('merge-kept-both'); } return true; }
+function askMerge(local, cloud, why = ''){ mergeAsk = { local, cloud, why }; const blank = why === 'blank', cT = cloud.at || shelfLast(cloud), lT = shelfLast(local), only = Object.keys(local.series).filter(k => !cloud.series[k]).length, when = t => t > 1e12 ? ` · last changed ${dOf(t)}` : '';
+  const B = (w, t, main) => `<button class="btn${main ? '' : ' ghost'}" data-mrg="${w}">${t}</button>`;
+  openSheet(`<h2>${blank ? 'Your account’s shelf was cleared' : 'You have two shelves'}</h2><p>${blank ? 'The shelf saved in your store account was deleted, and this device still has a copy. What should we do with it?' : why === 'reset' ? 'You started your shelf over, and this device still has a copy from before that. Which should we keep?' : why ? 'This device has an older shelf than the one in your account. Which should we keep?' : 'Your store account already has a saved shelf, and this device has one too. Which should we keep?'}</p>
+  ${blank ? '' : `<div class="srow" style="cursor:default"><span>Saved in your account<small>${nOf(shelfCount(cloud), shelfBooks(cloud))}${when(cT)}</small></span></div>`}
+  <div class="srow" style="cursor:default"><span>On this device<small>${nOf(shelfCount(local), shelfBooks(local))}${when(lT)}</small></span></div>
+  ${blank || !why ? '' : `<p class="sub" style="margin:10px 0 0">If you started over, use your account’s shelf. Combining adds ${only ? `${only.toLocaleString()} series from this device` : 'this device’s older books'} to it.</p>`}
+  <div class="row2" style="flex-wrap:wrap">${blank ? B('cloud', 'Start fresh') + B('local', 'Put this shelf back in my account') : why ? B('cloud', 'Use my account’s shelf') + B('both', 'Combine both') + B('local', 'Use this device’s shelf') : B('both', 'Combine both (recommended)', 1) + B('cloud', 'Use my account’s shelf') + B('local', 'Use this device’s shelf')}</div>
+  <p class="sub" id="mrgNote" style="margin:10px 0 0">Whatever you pick, the other copy is kept on this device for 60 days, under your account.</p>`);
+  let noCopy = 0; $('#sheetBody').querySelectorAll('[data-mrg]').forEach(b => b.onclick = async () => { const w = b.dataset.mrg, all = $('#sheetBody').querySelectorAll('[data-mrg]'); all.forEach(x => { x.disabled = true; });
+    const prev = JSON.parse(JSON.stringify(shelf)), mine = shelfBody(), had = ls.get('mme-oldshelf'); const kept = w !== 'cloud' && !shelfCount(cloud) ? true : await oldPut(w === 'cloud' ? 'dev' : 'acct', w === 'cloud' ? mine : cloud);
+    if (!kept && !noCopy){ noCopy = 1; if (had) ls.set('mme-oldshelf', had); const n = $('#mrgNote'); if (n) n.innerHTML = '<b>There’s no room on this device to keep the other copy, so nothing has changed yet.</b> Tap your choice again to go ahead without one.'; all.forEach(x => { x.disabled = false; }); return; }
+    mergeAsk = null; if (acct && acct.fresh){ delete acct.fresh; ls.set('mme-acct', acct); } ls.set('mme-cleared', null);
+    /* starting over means a clean shelf, so a copy from before it gives nothing but what changed since; otherwise the account's shelf also takes this device's reads, reviews and badges */
+    const next = w === 'cloud' ? (blank ? { series: {} } : why === 'reset' ? keepAccount(cloud, mine, { since: cloud.rs }) : keepAccount(cloud, mine, { reads: true })) : w === 'local' ? mine : combine(mine, cloud);
+    if (blank || cloud.rs) next.rs = Math.max(cloud.rs || 0, next.rs || 0) || Date.now(); applyBody(next); closeSheet(); renderAll(); renderFinds(); mergePush();
+    toast(w === 'both' ? 'Shelves combined' : 'Shelf chosen', async () => { /* back to two shelves: the account gets its own shelf again, this device keeps its own, and the question comes back */
+      try { applyBody(JSON.parse(JSON.stringify(cloud))); if (await mergePush() === false) throw 0; } catch(e){ applyBody(next); toast('Couldn’t undo that just now. Check your connection.'); return; }
+      shelf = prev; try { rmBase = rmSnap(); } catch(e){} ls.set('mme-shelf', shelf); ls.set('mme-oldshelf', had); if (acct){ acct.fresh = 1; ls.set('mme-acct', acct); } renderAll(); renderFinds(); askMerge(mine, cloud, why); }); }); }
+async function mergePush(){ let ok = true; ls.set('mme-dirty', 1); try { await acctPush(); $('#sync').textContent = `${Object.keys(shelf.series).length} series · saved to your account`; } catch(e){ ok = false; acctMsg = 'Couldn’t save to your account: ' + e.message; } renderAcct(); return ok; }
 /* ---------- family profiles: the switcher (see PROF at the top for how they're kept apart) ---------- */
 const profAge = e => !!(e && e.m && e.m.age === 'All Ages');   // suggestions on a profile: only what the shop rates All Ages
 function profs(){ const c = lsRaw.get('mme-proflist'); const cid = acct && acct.cid; return c && cid && c.cid === cid && Array.isArray(c.l) ? c.l : []; }
@@ -3917,7 +3997,7 @@ async function forgetAll(){ const y = $('#forgetYes'); if (y){ y.disabled = true
     if (acct && acct.cid){ const m = []; for (let i = 0; i < PARTS; i++) m.push({ ownerId: acct.cid, namespace: 'mme', key: 'shelf' + i, type: 'json', value: '""' }); m.push({ ownerId: acct.cid, namespace: 'mme', key: 'inbox', type: 'json', value: '{}' });
       m.push({ ownerId: acct.cid, namespace: 'custom', key: 'collection', type: 'json', value: '{"owned":{},"bought":{},"tb":0}' }, { ownerId: acct.cid, namespace: 'custom', key: 'collection_2', type: 'json', value: '{"owned":{}}' });
       const d = await acctGql(`mutation($m:[MetafieldsSetInput!]!){metafieldsSet(metafields:$m){userErrors{message}}}`, { m }); const er = d.metafieldsSet.userErrors; if (er && er.length) throw new Error(er[0].message); }
-    ['mme-shelf','mme-dirty','mme-cart','mme-livecode','mme-achopen'].forEach(k => ls.set(k, null)); shelf = { series: {} }; liveF = null; track('delete-data');
+    ['mme-shelf','mme-dirty','mme-cart','mme-livecode','mme-achopen','mme-oldshelf'].forEach(k => ls.set(k, null)); ls.set('mme-cleared', Date.now()); shelf = { series: {} }; liveF = null; track('delete-data');
     closeSheet(); const idt = acct && acct.idt; acctOut(false); renderAll(); renderFinds(); toast('Your app data was deleted');
     if (idt) setTimeout(() => { location.href = ACCT.logout + '?' + new URLSearchParams({ id_token_hint: idt, post_logout_redirect_uri: redirectUri() }); }, 1500); }
   catch(e){ if (y){ y.disabled = false; y.textContent = 'Yes, delete everything'; } toast('Couldn’t delete: ' + e.message); } }
@@ -3926,7 +4006,7 @@ function renderAcct(){ const el = $('#acctBox'); if (!el) return; const hb = $('
   if (hb){ const on = acct && acct.at; hb.classList.remove('hidden'); hb.classList.toggle('ghost', !!on); if (on){ const nm = (shelf.card && shelf.card.name) || acct.name || 'Account'; hb.innerHTML = avHTML(myAv(), nm).replace('class="av', 'class="av av-sm') + ' ' + esc(acct.name || 'Account'); } else hb.textContent = 'Log in'; hb.title = on ? 'Signed in' + (acct.email ? ' as ' + acct.email : '') : 'Log in or back up your shelf';
     hb.onclick = () => openAcct(); }
   if (PROF && acct){ profAcct(el); return; }
-  if (acct && acct.at) el.innerHTML = `<h3>Your account</h3><p class="sub" style="margin:0 0 8px">Signed in${acct.email ? ' as <b>' + esc(acct.email) + '</b>' : ''}. Your shelf saves to your Mage’s Emporium account and follows you to any device you log in on. The shop can see your shelf so we can avoid sending you duplicates.${acct.saved ? ' Last saved ' + new Date(acct.saved).toLocaleString() + '.' : ''}</p>${acctMsg ? `<p class="sub" style="color:#b3261e;margin:0 0 8px">${esc(acctMsg)}</p>` : ''}<div class="row2"><button class="btn sm" id="acctSyncBtn">Sync now</button><button class="btn ghost sm" id="acctOutBtn">Log out</button></div>
+  if (acct && acct.at) el.innerHTML = `<h3>Your account</h3><p class="sub" style="margin:0 0 8px">Signed in${acct.email ? ' as <b>' + esc(acct.email) + '</b>' : ''}. Your shelf saves to your Mage’s Emporium account and follows you to any device you log in on. The shop can see your shelf so we can avoid sending you duplicates.${acct.saved ? ' Last saved ' + new Date(acct.saved).toLocaleString() + '.' : ''}</p>${acctMsg ? `<p class="sub" style="color:#b3261e;margin:0 0 8px">${esc(acctMsg)}</p>` : ''}${oldHTML()}<div class="row2"><button class="btn sm" id="acctSyncBtn">Sync now</button><button class="btn ghost sm" id="acctOutBtn">Log out</button></div>
     <p style="margin:12px 0 0"><button class="btn ghost sm" id="forgetBtn" style="color:#b3261e">🗑️ Delete my app data</button></p>
     <label style="display:flex;gap:8px;align-items:flex-start;margin:12px 0 0;cursor:pointer"><input type="checkbox" id="mktOpt" style="margin-top:4px"${acct.mkt === 'SUBSCRIBED' ? ' checked' : ''}><span>📬 <b>Email me</b> about new arrivals, restocks and sales from The Mage’s Emporium.<small class="sub" style="display:block">Unsubscribe anytime.</small></span></label><div id="pushBox">${pushHTML}</div>`;
   else el.innerHTML = `<h3>Keep your shelf on every device</h3><p class="sub" style="margin:0 0 8px">Log in with your Mage’s Emporium store account (the same one you use at checkout). Your shelf saves to your account, so it’s safe if you change phones and shows up on your computer too. No password: Shopify emails you a code. For ages 13 and up; see <a class="privLink" href="privacy.html" target="_top">Privacy</a>.</p>${acctMsg ? `<p class="sub" style="color:#b3261e;margin:0 0 8px">${esc(acctMsg)}</p>` : ''}<button class="btn sm" id="acctInBtn">Log in or create an account</button>`;
@@ -4376,7 +4456,7 @@ function padSheet1(p){ const { books, miss } = padBooks(p); const fresh = books.
 async function padDo(p){ if (mergeAsk) await mergeKeep(); /* they closed "You have two shelves" without choosing */
   const { books } = padBooks(p), fresh = books.filter(b => !b.own); if (!fresh.length){ padSheet(p); return; }
   const undo = padAdd(books), inn = !!(acct && acct.at); track('site-add'); if (inn && !acctBusy){ clearTimeout(acctT); acctSave(); }
-  openSheet(padBox('own', p, fresh, PROF ? `✅ On ${esc(PROF.n)}’s shelf!` : '✅ On your shelf!', inn ? 'It’s saved to your account.' : 'It’s saved on this device. Log in any time to keep it everywhere.') + padRow('<button class="btn" id="padBack">Keep shopping</button><button class="btn ghost" id="padSee">See it on ' + SHELFW + '</button><button class="btn ghost" id="padUndo">Undo</button>'));
+  openSheet(padBox('own', p, fresh, PROF ? `✅ On ${esc(PROF.n)}’s shelf!` : '✅ On your shelf!', inn && acct && acct.fresh ? 'It’s saved on this device. Pick which shelf to keep and it goes to your account too.' : inn ? 'It’s saved to your account.' : 'It’s saved on this device. Log in any time to keep it everywhere.') + padRow('<button class="btn" id="padBack">Keep shopping</button><button class="btn ghost" id="padSee">See it on ' + SHELFW + '</button><button class="btn ghost" id="padUndo">Undo</button>'));
   $('#padUndo').onclick = () => { undo(); closeSheet(); toast(fresh.length > 1 ? 'Taken off your shelf' : `Took ${fresh[0].name} ${fresh[0].ed ? fresh[0].ed + ' ' : 'Vol '}${fresh[0].vol} back off`); }; padWire(p, fresh); }
 function padWire(p, B){ const s = $('#padSee'); if (s) s.onclick = () => { if (shelf.series[B[0].key]) openSeries(B[0].key); else closeSheet(); };
   const b = $('#padBack'); if (b) b.onclick = async () => { /* let the save finish first: this can close the tab */ b.disabled = true; for (let i = 0; i < 40 && acct && acct.at && ls.get('mme-dirty') && navigator.onLine; i++) await new Promise(r => setTimeout(r, 100));
@@ -4388,7 +4468,7 @@ async function padLookup(p){ openSheet('<h2>Add to your shelf</h2><div id="padOu
   padWire(p, []); }
 /* Signed out, a shelf lives only on this device. With the app open in two tabs, the older one would write its old copy over a book added in the newer one, so it takes the newer copy as soon as it's saved. (Signed in, the account's own check does this.) */
 window.addEventListener('storage', e => { if (e.key !== 'mme-shelf' || !e.newValue || window.claude || mode !== 'local' || (acct && acct.at)) return;
-  try { const s = JSON.parse(e.newValue); if (!s || !s.series) return; shelf = s; rmBase = rmOn() ? rmSnap() : null; xpLast = null; if (current && !shelf.series[current]) closeSheet(); renderAll(); renderFinds(); if (current) renderSeries(current); } catch(err){} });
+  try { const s = JSON.parse(e.newValue); if (!s || !s.series) return; shelf = keyFix(s); rmBase = rmOn() ? rmSnap() : null; xpLast = null; if (current && !shelf.series[current]) closeSheet(); renderAll(); renderFinds(); if (current) renderSeries(current); } catch(err){} });
 window.addEventListener('hashchange', padFromHash);
 function friendKey(fk, f){ if (shelf.series[fk]) return fk; const n = normName(f.n); return Object.keys(shelf.series).find(k => normName(shelf.series[k].n) === n) || null; }
 function holdsHTML(){ const it = holds.items; const by = {}; it.forEach(x => { (by[x.s] = by[x.s] || []).push(x); });
@@ -4469,7 +4549,7 @@ document.addEventListener('click', async e => { const t = e.target.closest('[dat
     liveLoad(); } catch(err){ toast(err.message); } });
 document.addEventListener('input', e => { if (e.target.id !== 'fq') return; const q = normName(e.target.value); document.querySelectorAll('#lists .frow').forEach(r => { r.style.display = !q || r.dataset.fn.includes(q) ? '' : 'none'; }); if (q) document.querySelectorAll('#lists details').forEach(d => { d.open = true; }); });
 document.addEventListener('change', async e => { if (e.target.id !== 'fFile' || !e.target.files[0]) return; try { friendAdd(JSON.parse(await e.target.files[0].text())); } catch(err){ toast('Couldn’t read that file'); } });
-function startLocal(msg){ if (!window.claude) setTimeout(acctBoot, 0); mode = 'local'; docRef = null; const s = ls.get('mme-shelf'); if (s && s.series) shelf = s; try { rmBase = rmOn() ? rmSnap() : null; } catch(e){} $('#sync').textContent = msg; renderAll(); renderFinds(); maybeSync(); }
+function startLocal(msg){ if (!window.claude) setTimeout(acctBoot, 0); mode = 'local'; docRef = null; const s = ls.get('mme-shelf'); if (s && s.series) shelf = keyFix(s); try { rmBase = rmOn() ? rmSnap() : null; } catch(e){} $('#sync').textContent = msg; renderAll(); renderFinds(); maybeSync(); }
 if (window.claude){ document.querySelectorAll('.helpLink').forEach(a => a.href = 'https://themagesemporium.com/pages/how-to-use-my-manga-emporium'); document.querySelectorAll('.privLink').forEach(a => a.href = 'https://app.themagesemporium.com/privacy.html'); }
 /* ---------- 📺 Display mode (Megan, Nov 24 2026): app.themagesemporium.com/?display turns the app into a full-screen board for a spare tablet,
    TV browser or wall screen: the character card and the shelfie combined. The background is the character card's class theme and rarity tier
