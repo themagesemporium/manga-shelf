@@ -505,6 +505,15 @@ html:has(#sheet.on),html:has(#sheet.on) body,html:has(.vpop) body{overflow:hidde
 .find .t{flex:1;min-width:0}
 .find .t b{display:block;font-size:14px}
 .find .t small{color:var(--muted)}
+/* taste profile */
+.taste h3{margin:0 0 6px;display:flex;align-items:center;gap:8px;font-size:17px}.taste .tb{margin:0 0 6px;font-size:16px;line-height:1.45}.taste .tm{margin:6px 0 0;font-size:13px;color:var(--muted)}
+.taste .tchips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}.taste .tc{max-width:100%;font-family:inherit;font-weight:600;font-size:13px;line-height:1.25;padding:7px 12px;border-radius:17px;background:var(--accent-soft);color:var(--ink);border:1px solid transparent;text-align:left}.taste button.tc{cursor:pointer;min-height:36px}.taste .tc.n{background:var(--surface-2);color:var(--ink)}.taste .tc.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}.taste .tc.off{background:var(--surface-2);text-decoration:line-through;opacity:.75}
+.taste textarea{width:100%;min-height:92px;margin:8px 0 0;font-size:16px}.taste .row2{margin-top:10px;flex-wrap:wrap}.tfold{display:flex;align-items:center;gap:10px;width:100%;background:var(--surface);border:0;border-radius:14px;box-shadow:var(--shadow);padding:11px 14px;margin:0 0 12px;font-family:inherit;font-weight:600;font-size:14px;line-height:1.3;color:var(--ink);text-align:left;cursor:pointer}.tfold span:first-child{flex:1;min-width:0}
+.tpick{background:var(--surface);border-radius:16px;box-shadow:var(--shadow);padding:12px;margin:0 0 10px;display:grid;grid-template-columns:84px minmax(0,1fr);gap:4px 12px}.tpick .cv{grid-row:1/4;padding:0;border:0;background:none;cursor:pointer;align-self:start}.tpick .cv img{width:84px;height:126px;object-fit:cover;border-radius:8px;display:block;background:var(--surface-2)}.tpick b.tt{font-size:16px;line-height:1.25}.tpick p{margin:3px 0 0;font-size:14px;line-height:1.42}.tpick .cn{font-size:13px;color:var(--muted)}.tpick .ta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}.tpick .ta .price{font-weight:800}
+.tlink{background:none;border:0;padding:8px 4px;font-family:inherit;font-weight:600;font-size:13px;color:var(--muted);text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:36px}.tfit{border-radius:12px;padding:10px 12px;margin:12px 0 0;font-size:14.5px;line-height:1.42;background:var(--accent-soft);color:var(--ink)}.tfit.no{background:var(--surface-2)}
+.tplan{margin:12px 0 0}.tplan .seg2{margin:6px 0 0;display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.tplan .seg2 button{padding:9px 6px;font-size:13px;line-height:1.2;white-space:normal}
+.tread{background:var(--surface-2);border-radius:12px;padding:10px 12px;margin:10px 0 0;font-size:14px}.tread div{display:flex;align-items:center;gap:8px;padding:3px 0}.tread div span:first-child{flex:1;min-width:0}.tread div img+span{flex:1;min-width:0}.tread .x{border:0;background:none;color:var(--muted);font-size:16px;min-width:36px;min-height:36px;cursor:pointer}
+.tname{background:none;border:0;padding:0;margin:0;font:inherit;font-weight:700;color:var(--ink);text-align:left;text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer;display:inline}
 /* picking several series */
 .ui2 #shelfSeg #pickBtn{box-shadow:-5px 0 8px -3px rgba(0,0,0,.28)}
 #shelfSeg #pickBtn{order:9;margin-left:auto;position:sticky;right:0;z-index:1;background:var(--surface);border-color:var(--accent);color:var(--accent);font-weight:700}#shelfSeg #pickBtn[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}#pickBtn[hidden],#pickBar[hidden]{display:none}
@@ -2259,7 +2268,7 @@ function recList(){
     const w = Math.min(Math.max(ints(s).length, 1), 10); W += w; (m.g || []).forEach(g => G[g] = (G[g] || 0) + w); if (m.a) A[m.a] = (A[m.a] || 0) + w; if (m.au && !AU[m.au]) AU[m.au] = s.n; });
   if (!W) return [];
   const out = [];
-  Object.entries(SNAP.s).forEach(([k, e]) => { if (owned.has(k) || !e.m) return; if (PROF && !profAge(e)) return; if (e.ln && !hasLN) return;
+  Object.entries(SNAP.s).forEach(([k, e]) => { if (owned.has(k) || !e.m || !recOK(k, e)) return; if (PROF && !profAge(e)) return; if (e.ln && !hasLN) return;
     const v1 = (e.i || []).find(x => x[0] === 1 && x[2] > 0 && x[4]); if (!v1) return;
     const gs = String(e.m.gen || '').split(/,\s*/).filter(Boolean); if (gs.some(g => ADULT_G.includes(g) && !G[g])) return;
     const au = e.m.au && AU[e.m.au] && normName(AU[e.m.au]) !== normName(e.n) ? AU[e.m.au] : '';
@@ -2779,7 +2788,7 @@ function errText(e){
 
 /* ---------- series detail ---------- */
 let detV = null, detDay = null, current = null, tapMode = null, loanDir = 'out', loanWho = '', cnCond = '', cnNote = '';
-function openSeries(key){ detV = null; detDay = null; tapMode = null; current = key; renderSeries(key); loadAbout(key); loadInfo(key); $('#scrim').classList.add('on'); $('#sheet').classList.add('on'); $('#sheet').scrollTop = 0;
+function openSeries(key){ if (tasteOn() && !TC) loadTC().then(() => { if (TC && current === key) renderSeries(key); }); tAsk = null; detV = null; detDay = null; tapMode = null; current = key; renderSeries(key); loadAbout(key); loadInfo(key); $('#scrim').classList.add('on'); $('#sheet').classList.add('on'); $('#sheet').scrollTop = 0;
   if (!langOf(key) && mcp){ const c = live.get(key); if (!c || Date.now() - c.at > 6*3600e3) loadLive(key); } }
 let liveState = {};
 function collHandle(key){ const s = shelf.series[key]; if (s.h) return s.h; return 'series-' + key.replace(/-ln$/, '-light-novel'); }
@@ -2959,6 +2968,7 @@ function renderSeries(key){
     <div class="shead">${coverHTML(key)}<div><h2>${esc(s.n)}</h2>
     <p class="sub" style="margin-bottom:0">${edCount(s) ? `<b>${bookSay(s)}:</b> ${bookSplit(s)}<br>${covSay(i).replace(/^c/, 'C') || 'Not matched to volumes yet'}` : `${i.own.length} owned${i.total ? ` of ${i.total}` : ''}`}${i.gaps.length ? ` · missing ${i.gaps.length > 12 ? i.gaps.length + ' volumes' : 'Vol ' + i.gaps.join(', ')}` : ''}${i.complete ? ' · complete!' : ''}</p>${lang ? '' : `<p class="sub" style="margin:2px 0 0">Worth <b class="worth">${money(worthOf(key))}</b> at shop prices${worthOf(key).est ? ' (estimate)' : ''}</p>`}</div></div>
     ${s.fo ? '<p class="note" style="margin:10px 0 0">Not on your shelf. To add it, tap a volume and check Owned, or tap Own below and pick your volumes.</p>' : ''}
+    ${tFitHTML(key)}${tPlanHTML(key)}
     <div class="seg" style="margin-top:12px" role="radiogroup" aria-label="What tapping a volume does"><button data-mode="own" aria-selected="${tapMode==='own'}">Own<i class="mi" style="color:var(--accent)">■</i></button><button data-mode="read" aria-selected="${tapMode==='read'}">Read<i class="mi" style="color:#2f9e5f">✓</i></button><button data-mode="loan" aria-selected="${tapMode==='loan'}">Loan<i class="mi" style="color:var(--accent)">↗ ↙</i></button><button data-mode="want" aria-selected="${tapMode==='want'}">Want<i class="mi" style="color:#d9417a">♥</i></button><button data-mode="sell" aria-selected="${tapMode==='sell'}">Sell<i class="mi" style="color:#2f9e5f">$</i></button><button data-mode="note" aria-selected="${tapMode==='note'}">Note<i class="mi" style="color:#8a6d3b">✎</i></button></div>
     ${tapMode==='note' ? `<div class="loanbar" style="display:block"><select id="cnCond" aria-label="Condition" style="width:100%"><option value="">Condition…</option>${['Like new','Very good','Good','Fair','Worn','Damaged','Ex-library','Signed','First printing'].map(c => `<option${cnCond===c?' selected':''}>${c}</option>`).join('')}</select></div><textarea id="cnNote" class="rv" rows="3" style="min-height:70px;margin-top:8px" placeholder="Notes: where it lives, signed, gift from…, anything">${esc(cnNote)}</textarea><p class="sub" style="margin:6px 0 0"><b>One volume:</b> leave these empty and tap a volume to see and edit everything about it. <b>Many at once:</b> pick a condition and/or write a note here, then tap each volume it applies to.</p>` : ''}
     ${tapMode==='want' ? `<p class="sub" style="margin:8px 0 0">Tap volumes you want to add them to your wishlist. ${i.gaps.length || i.next ? `<button class="btn ghost sm" data-wantall>Want all missing</button>` : ''}</p>` : ''}
@@ -3384,12 +3394,12 @@ function renderFinds(){
    tools/gap-alerts.js (the 2-hour job) notes which volumes come into stock and, once a week, queues one notification per reader who is missing some of them.
    What it has to respect is saved with the shelf, because the job works while the app is closed: hid = what was taken off Finds ("Not collecting the rest" and ✕), gapn = the alert's own off switch.
    Each carries the time it was last changed; when two copies of a shelf meet, the later one counts. (Before this, both Finds lists stayed on one device and were forgotten the next time the account's shelf loaded.) */
-const sideOf = s => ({ hid: s.noFind || s.hideMiss || s.hidAt ? { at: s.hidAt || 1, nf: s.noFind || {}, hm: s.hideMiss || {} } : null, gapn: s.gapn || null });
+const sideOf = s => ({ hid: s.noFind || s.hideMiss || s.hidAt ? { at: s.hidAt || 1, nf: s.noFind || {}, hm: s.hideMiss || {} } : null, gapn: s.gapn || null, taste: s.taste || null });
 const sideNew = (a, b) => !a ? b || null : !b ? a : (b.at || 0) > (a.at || 0) ? b : a;
-function sideIn(o, had){ const h = sideNew(o.hid, had && had.hid), g = sideNew(o.gapn, had && had.gapn);
+function sideIn(o, had){ const h = sideNew(o.hid, had && had.hid), g = sideNew(o.gapn, had && had.gapn), ta = sideNew(o.taste, had && had.taste); if (ta) shelf.taste = ta;
   if (h){ if (Object.keys(h.nf || {}).length) shelf.noFind = h.nf; if (Object.keys(h.hm || {}).length) shelf.hideMiss = h.hm; shelf.hidAt = h.at || 1; } if (g) shelf.gapn = g; }
 /* true = this device has a later choice than the account, so it still has to be saved */
-const sideOwe = o => { const m = sideOf(shelf); return ['hid', 'gapn'].some(f => m[f] && (!o[f] || (m[f].at || 0) > (o[f].at || 0))); };
+const sideOwe = o => { const m = sideOf(shelf); return ['hid', 'gapn', 'taste'].some(f => m[f] && (!o[f] || (m[f].at || 0) > (o[f].at || 0))); };
 const hidSave = () => { shelf.hidAt = Date.now(); save(); };
 function gapSet(on){ shelf.gapn = { off: on ? 0 : 1, at: Date.now() }; save(); }
 /* the notification opens the app with #gaps=<product ids>: Finds shows those volumes first */
@@ -3485,14 +3495,18 @@ function extraRecs(){
     (sim || []).forEach((t, i) => { const q = normName(t); const p = pts[q] = pts[q] || { t, sc: 0, from: {} }; const add = w * (1 - i * 0.1); p.sc += add; p.from[s.n] = (p.from[s.n] || 0) + add; }); });
   Object.entries((RX && RX.genre) || {}).forEach(([g, L]) => { if (!G[g] || !W) return; L.forEach((t, i) => { const q = normName(t); const p = pts[q] = pts[q] || { t, sc: 0, from: {}, g: null }; p.sc += G[g] / W * (1 - i * 0.1) * 0.8; if (!Object.keys(p.from).length) p.g = g; }); });
   const stocked = [], other = [];
-  Object.entries(pts).forEach(([q, p]) => { if (ownN.has(q)) return; const se = snapByName(p.t); if (se && ownK.has(se[0])) return;
+  Object.entries(pts).forEach(([q, p]) => { if (ownN.has(q)) return; const se = snapByName(p.t); if (se && ownK.has(se[0])) return; if (tDropped(p.t) || (se && !recOK(se[0], se[1]))) return;
     const top = Object.entries(p.from).sort((a, b) => b[1] - a[1])[0]; const why = top ? `Because you like ${top[0]}` : p.g ? `Popular with ${p.g} fans` : '';
     const inS = se ? (se[1].i || []).filter(x => x[2] > 0 && x[3]) : []; const v1 = inS.find(x => x[0] === 1) || (se && (se[1].t === 1) ? inS[0] : null);
     if (se && v1) stocked.push({ k: se[0], e: se[1], v1, sc: p.sc + 1, why });
     else other.push({ t: se ? se[1].n : p.t, sc: p.sc, why, has: !!se, some: inS.length }); });
   return { stocked: stocked.sort((a, b) => b.sc - a.sc), other: other.sort((a, b) => b.sc - a.sc) };
 }
-async function renderRecsFinds(){
+async function renderRecsFinds(){ const box = $('#recsBox'); if (!box) return; if (!tasteOn()) return renderRecs0();
+  if (!SNAP || !TC){ box.innerHTML = '<div class="empty"><span class="spin"></span></div>'; await Promise.all([SNAP ? null : loadSnap(), loadTC()]); } if (!SNAP || !TC) return renderRecs0();
+  const n = tProfile().I.n; if (n < 10){ await renderRecs0(); if (n) box.insertAdjacentHTML('afterbegin', `<p class="sub" style="margin:0 0 10px">🪞 Add ${10 - n} more series and the app can tell you about your manga taste.</p>`); return; }
+  box.innerHTML = tasteHTML(); }
+async function renderRecs0(){
   const box = $('#recsBox'); if (!box) return;
   if (!Object.keys(shelf.series).length){ box.innerHTML = '<div class="empty">Add a few series to your shelf and we’ll suggest what to read next.</div>'; return; }
   if (!SNAP || !RX){ box.innerHTML = '<div class="empty"><span class="spin"></span></div>'; await Promise.all([SNAP ? null : loadSnap(), loadRX()]); if (!SNAP){ box.innerHTML = '<div class="empty">We couldn’t load the shop right now. Try again in a minute.</div>'; return; } }
@@ -3511,6 +3525,315 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-find
   const a = ls.get('mme-asked') || {}; a[normName(t)] = Date.now(); ls.set('mme-asked', a); track('findit');
   b.textContent = '✓ Asked'; b.disabled = true; b.classList.add('ghost'); toast(acct ? 'Got it! We’ll look for ' + t + '.' : 'Saved. Log in so the shop gets your request.'); });
 
+/* ---------- taste profile: the part that thinks (no page code here, so it can be tested on its own) ----------
+   TC = fact cards, one per series, written from source pages: p premise, tw twist, tr traits, h romance shape, hw who wants whom, c content notes, x = keep out of picks unless the reader names it.
+   A reader's profile = what they starred and read + what they told us. What they say beats what the shelf shows, and a specific yes beats a broad no. */
+const T_FAM = [
+  { id: 'other', t: ['otherworld', 'reborn'], n: 'second chances in other worlds', c: '🌀 Other worlds' },
+  { id: 'creature', t: ['beasts', 'humanandother', 'nonhumanlead'], n: 'stories where the best character might not be human', c: '🐉 Not quite human' },
+  { id: 'shop', t: ['shop', 'crafting', 'workplace'], n: 'people who would rather run a little shop than save the kingdom', c: '🏪 Little shops and odd jobs' },
+  { id: 'creepy', t: ['creepy', 'ghosts', 'mystery'], n: 'a slow, creepy mystery', c: '🕯️ Creepy mysteries' },
+  { id: 'dark', t: ['dark', 'gory'], n: 'a story that isn’t afraid of the dark', c: '🌑 Dark stories' },
+  { id: 'end', t: ['lastpeople'], n: 'quiet trips through an empty world', c: '🌅 The end of the world' },
+  { id: 'funny', t: ['funny', 'silly', 'parody'], n: 'jokes that get completely out of hand', c: '😂 Funny ones' },
+  { id: 'cozy', t: ['cozy'], n: 'cozy, slow days', c: '☕ Cozy days' },
+  { id: 'battle', t: ['battles', 'overpowered'], n: 'big fights and bigger power-ups', c: '⚔️ Big fights' },
+  { id: 'underdog', t: ['underdog'], n: 'heroes everyone wrote off', c: '🥊 Underdogs' },
+  { id: 'family', t: ['foundfamily'], n: 'families people pick for themselves', c: '🏡 Found family' },
+  { id: 'fairy', t: ['fairytale'], n: 'fairy tales told sideways', c: '🥀 Fairy tales' },
+  { id: 'food', t: ['food'], n: 'a really good meal', c: '🍜 Food' },
+  { id: 'witch', t: ['witch'], n: 'witches', c: '🔮 Witches' },
+  { id: 'cats', t: ['cats'], n: 'cats', c: '🐈 Cats' },
+  { id: 'villainess', t: ['villainess', 'otomegame'], n: 'villainesses who refuse to lose', c: '👑 Villainesses' },
+  { id: 'bl', t: ['bl'], n: 'BL', c: '💙 BL' },
+  { id: 'yuri', t: ['yuri'], n: 'yuri', c: '🩷 Yuri' },
+  { id: 'romance', t: ['romancefirst'], n: 'a big love story', c: '💕 Romance first' },
+  { id: 'school', t: ['school'], n: 'school days', c: '🎒 School days' },
+  { id: 'game', t: ['gameworld'], n: 'worlds that run on game rules', c: '🎮 Game worlds' },
+  { id: 'dungeon', t: ['dungeon'], n: 'dungeons', c: '🗝️ Dungeons' },
+  { id: 'trip', t: ['journey'], n: 'long journeys', c: '🧭 Journeys' },
+  { id: 'court', t: ['politics', 'history'], n: 'courts and kingdoms', c: '🏰 Courts and history' },
+  { id: 'stage', t: ['idols', 'band'], n: 'music and the stage', c: '🎤 Music and the stage' },
+  { id: 'sports', t: ['sports'], n: 'sports', c: '🏐 Sports' },
+  { id: 'books', t: ['books'], n: 'books about books', c: '📚 Books about books' },
+  { id: 'spies', t: ['spies'], n: 'spies', c: '🕶️ Spies' },
+  { id: 'sad', t: ['sad'], n: 'a good cry', c: '💧 Sad ones' }];
+const T_BY = {}; T_FAM.forEach(f => f.t.forEach(t => T_BY[t] = f));
+/* what two series share, said in a few words */
+const T_SAY = { otherworld: 'another world', reborn: 'a second life', beasts: 'creatures to look after', humanandother: 'a bond with someone who isn’t human', nonhumanlead: 'a lead who isn’t human', shop: 'a little shop to run', crafting: 'making things by hand', workplace: 'odd jobs', creepy: 'creepy moments', ghosts: 'spirits', mystery: 'a mystery to pick at', dark: 'a dark side', lastpeople: 'an emptied-out world', funny: 'jokes', silly: 'complete silliness', parody: 'poking fun at the genre', cozy: 'cozy days', battles: 'fights', overpowered: 'a lead with too much power', underdog: 'a lead everyone underestimates', foundfamily: 'a found family', fairytale: 'a fairy tale', food: 'good food', witch: 'witches', cats: 'cats', villainess: 'a villainess with other plans', otomegame: 'a dating game gone wrong', bl: 'BL', yuri: 'yuri', school: 'school days', gameworld: 'game rules', dungeon: 'a dungeon', journey: 'a journey', politics: 'court politics', history: 'history', idols: 'the stage', band: 'a band', books: 'books', pretty: 'beautiful art', medical: 'healing', kids: 'kids at the center', sad: 'a few tears', revenge: 'payback', spies: 'spies', sports: 'sports' };
+/* the shop's own tags, for series without a card yet */
+const T_TAG = { Isekai: 'otherworld', Reincarnation: 'reborn', Villainess: 'villainess', 'Found Family': 'foundfamily', 'Cooking & Food': 'food', 'Cooking and Food': 'food', Workplace: 'workplace', 'School Life': 'school', 'Games & Virtual Worlds': 'gameworld', 'Games and Virtual Worlds': 'gameworld', 'Music & Idols': 'idols', Comedy: 'funny', Horror: 'creepy', Mystery: 'mystery', 'Slice of Life': 'cozy', Historical: 'history', Sports: 'sports', 'Yaoi/BL': 'bl', Yaoi: 'bl', BL: 'bl', Yuri: 'yuri', Action: 'battles' };
+const T_ED = /\b(light novel|omnibus|deluxe|collector'?s edition|complete edition|perfect edition|legendary edition|\d-in-\d( edition)?|fullmetal edition|eternal edition|ex library)\b/ig;
+/* one name for every edition and format of a series */
+const tBase = n => normName(String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\([^)]*\)/g, ' ').replace(T_ED, ' ').replace(/[:\-–]\s*$/, '').replace(/[.!?…]+$/, ''));
+function tTraits(key, name, m){ const c = TC && (TC.k[key] || TC.b[tBase(name)]); if (c) return { tr: c.tr, card: c };
+  const g = [].concat((m && m.g) || String(m && m.gen || '').split(/,\s*/), String(m && m.th || '').split(/,\s*/)).filter(Boolean); const tr = [...new Set(g.map(x => T_TAG[x]).filter(Boolean))];
+  if (g[0] === 'Romance') tr.push('romancefirst'); return { tr, card: null }; }
+
+/* ---- reading what someone types: taste words in, a short list out. Anything that isn't taste is left out and shown as left out. ---- */
+const T_CON = [
+  { id: 'revharem', w: 2, n: 'reverse harems', re: /reverse[- ]harems?/, ok: c => c.h === 'reverse' },
+  { id: 'haremwants', w: 2, n: 'harems where the hero wants them all', re: /(\bharems?\b.*)?\b(hero|guy|he|lead|main character|mc|dude|man)\b[^.]*\b(wants?|collects?|chases?|goes after|tries to get)\b[^.]*\b(them all|all of them|every|everybody|everyone|all the girls)\b/, ok: c => c.h === 'harem' && c.hw !== 'flock' },
+  { id: 'haremflock', w: 2, n: 'harems where everyone flocks to someone who just wants friends or a quiet life', re: /\b(flock(s|ing)?|all (love|like|fall|want)|every(one|body) (loves|likes|falls|wants)|(boys|guys|girls) (all )?(love|like|fall))\b[^.]*\b(friends?|normal|ordinary|quiet|peace|not into|isn'?t|doesn'?t)\b|\bharems?\b[^.]*\b(not (all that )?into it|just wants? to be friends|normal life|quiet life)\b/, ok: c => (c.h === 'harem' || c.h === 'reverse') && c.hw === 'flock' },
+  { id: 'harem', w: 1, n: 'harems', re: /\bharems?\b/, ok: c => c.h === 'harem' },
+  { id: 'villainess', w: 2, n: 'villainess stories', re: /villain(ess|esses|ous)|\botome\b/, ok: c => c.tr.includes('villainess') || c.tr.includes('otomegame') },
+  { id: 'bl', w: 2, n: 'BL', re: /\bbls?\b|boys'? love|\byaoi\b|\bgay\b/, ok: c => c.tr.includes('bl') },
+  { id: 'yuri', w: 2, n: 'yuri', re: /\byuri\b|girls'? love|\blesbian\b/, ok: c => c.tr.includes('yuri') },
+  { id: 'funnyanime', w: 2, n: 'funny, peppy ones with an anime', re: /(funny|peppy|silly|goofy|comedy|comedies)[^.]*\banime\b|\banime\b[^.]*(funny|peppy|silly|goofy)/, ok: c => c.tr.includes('funny') && c.an },
+  { id: 'romance', w: 1, n: 'plain romance', re: /\bromances?\b|\bromantic\b|love stor(y|ies)|\bromcoms?\b/, ok: c => c.tr.includes('romancefirst') },
+  { id: 'isekai', w: 1, n: 'isekai', re: /\bisekais?\b|another world|other world|reincarnat|\breborn\b/, ok: c => c.tr.includes('otherworld') || c.tr.includes('reborn') },
+  { id: 'underdog', w: 2, n: 'underestimated heroes who break their limits', re: /underdogs?|underestimat|breaks? (his|her|their|the)? ?limits?|\bwritten off\b|weak(est)? (hero|lead|to strong)/, ok: c => c.tr.includes('underdog') },
+  { id: 'op', w: 2, n: 'leads with too much power', re: /over ?powered|\bop\b (lead|mc|hero)/, ok: c => c.tr.includes('overpowered') },
+  { id: 'sports', w: 2, n: 'sports', re: /\bsports?\b|basketball|volleyball|baseball|soccer/, ok: c => c.tr.includes('sports') },
+  { id: 'end', w: 2, n: 'the end of the world', re: /apocalyp|end of the world|dystopia/, ok: c => c.tr.includes('lastpeople') },
+  { id: 'fairy', w: 2, n: 'fairy tale retellings', re: /fairy ?ta(le|il)s?|beauty and the beast|retellings?/, ok: c => c.tr.includes('fairytale') },
+  { id: 'cozy', w: 1, n: 'cozy stories', re: /\bcozy\b|\bcosy\b|slice of life|gentle|relaxing|wholesome|low stakes/, ok: c => c.tr.includes('cozy') },
+  { id: 'gore', w: 2, n: 'gore', re: /\bgor(e|y)\b|\bbloody?\b/, ok: c => c.tr.includes('gory') },
+  { id: 'creepy', w: 1, n: 'creepy stories', re: /\bcreepy\b|\bhorror\b|\bscary\b|\bghosts?\b|\bspooky\b/, ok: c => c.tr.includes('creepy') || c.tr.includes('ghosts') },
+  { id: 'dark', w: 1, n: 'dark stories', re: /\bdark\b/, ok: c => c.tr.includes('dark') },
+  { id: 'funny', w: 1, n: 'funny ones', re: /\bfunny\b|\bcomed(y|ies)\b|\bhilarious\b|\bsilly\b|make me laugh/, ok: c => c.tr.includes('funny') },
+  { id: 'witch', w: 2, n: 'witches', re: /\bwitch(es)?\b|\bmagic\b/, ok: c => c.tr.includes('witch') },
+  { id: 'cats', w: 2, n: 'cats', re: /\bcats?\b|\bkittens?\b/, ok: c => c.tr.includes('cats') },
+  { id: 'beasts', w: 1, n: 'animals and creatures', re: /\banimals?\b|\bmonsters?\b|\bcreatures?\b|\bdragons?\b/, ok: c => c.tr.includes('beasts') },
+  { id: 'food', w: 2, n: 'food', re: /\bfood\b|\bcook(ing)?\b|\bbaking\b|\brestaurants?\b/, ok: c => c.tr.includes('food') },
+  { id: 'shop', w: 2, n: 'people running a little shop', re: /\bshops?\b|\bstores?\b|\bcaf[eé]s?\b|\bfarm(ing|s)?\b/, ok: c => c.tr.includes('shop') },
+  { id: 'found', w: 2, n: 'found families', re: /found famil(y|ies)/, ok: c => c.tr.includes('foundfamily') },
+  { id: 'mystery', w: 1, n: 'mysteries', re: /\bmyster(y|ies)\b|\bdetectives?\b/, ok: c => c.tr.includes('mystery') },
+  { id: 'history', w: 2, n: 'history', re: /\bhistor(y|ical)\b/, ok: c => c.tr.includes('history') },
+  { id: 'games', w: 2, n: 'game worlds', re: /game worlds?|video ?games?|\bvrmmo\b|\blitrpg\b/, ok: c => c.tr.includes('gameworld') },
+  { id: 'dungeon', w: 2, n: 'dungeons', re: /\bdungeons?\b/, ok: c => c.tr.includes('dungeon') },
+  { id: 'fights', w: 1, n: 'big fights', re: /\baction\b|\bfight(s|ing)?\b|\bbattles?\b/, ok: c => c.tr.includes('battles') },
+  { id: 'school', w: 1, n: 'school stories', re: /\b(high )?school\b/, ok: c => c.tr.includes('school') },
+  { id: 'sad', w: 1, n: 'sad ones', re: /\bsad\b|\btear ?jerkers?\b|makes? me cry/, ok: c => c.tr.includes('sad') },
+  { id: 'idols', w: 2, n: 'idols and bands', re: /\bidols?\b|\bbands?\b/, ok: c => c.tr.includes('idols') || c.tr.includes('band') },
+  { id: 'politics', w: 2, n: 'court politics', re: /\bpolitic(s|al)\b|\bintrigue\b/, ok: c => c.tr.includes('politics') },
+  { id: 'fanservice', w: 2, n: 'fan service', re: /fan ?service|\becchi\b|\bpanty\b|\bboobs?\b/, ok: c => (c.c || []).some(x => /fan ?service|nudity|sexualized|revealing/.test(x)) }];
+const T_V = 0.3; /* a small push for cards checked on source pages */
+const T_ID = {}; T_CON.forEach(c => T_ID[c.id] = c);
+const T_NEG = /\b(worst|gross|annoying|awful|terrible|ew+|not|hate[ds]?|hating|dislikes?|disliked|detest|despise|can'?t stand|(do|does|did)(n'?t| not) (really |even |usually |much )?(like|love|enjoy|want|care|finish|do|need)|never (again|liked|enjoyed)|not (really |all that |that )?(into|a fan|for me|my thing|interested)|not my|no more|no|nothing|without|tired of|sick of|dropped|drop|gave up|quit|stopped|boring|bored|avoid|less|fewer|skip|ugh)\b/;
+const T_POS = /\b(love[sd]?|like[sd]?|enjoy(ed|s)?|adore[ds]?|fan of|into|favou?rites?|more|fine|ok|okay|good|great|yes|please|want(ed)?|wants|give me|down for|don'?t mind|happy with|prefer|interested)\b/;
+function tClauses(txt){ const out = [];
+  String(txt || '').replace(/[’‘]/g, "'").split(/[.!?;\n]+/).forEach((s, si) => { let first = true;
+    s.split(/,?\s+(?=\b(?:but|however|although|though|unless|except|other than|apart from)\b)/i).forEach(p => p.split(/,\s+(?=(?:and\s+)?(?:i|no|not|more|less|love|loved|hate|hated|like|liked|dislike|dropped|enjoy|enjoyed)\b)|\s+and\s+(?=i\b|no\b|not\b|dropped\b|hated\b|loved\b)/i).forEach(q => { q = q.trim(); if (!q) return;
+      out.push({ s: si, t: q, flip: /^(unless|except|other than|apart from)\b/i.test(q), first }); first = false; })); });
+  return out; }
+/* series named in the text. Short or ordinary names only count when they're written like a title. */
+const tFold = s => String(s).replace(/uu/gi, m => m[0]); /* Haikyuu, Haikyu */
+/* "I collect it" and "leave it out": the series stays on the shelf but says nothing about taste */
+const T_COLL = /\b(collect(ing|ed|s)?|(whole|full|entire|complete) (set|series|run)|(want|need|have|own|buy|buying|get|getting)( to (have|own|get|buy))? (all|every)\b)/, T_NOCOLL = /\b(don'?t|do not|never|not|stopped|no longer|quit) (really |actually |even )?collect/;
+const T_OUT = /\b(leave|leaving|keep) (\S+ ){0,8}?(out|off)\b|\b(don'?t|do not|doesn'?t|does not|shouldn'?t|should not) (want (\S+ ){1,8}?(in|on|included|counted)\b|count|include|belong)|\bnot (in|on|part of) my (taste|profile|list)\b|\b(only|just) (collect|have|own|keep)|\bnot because i\b|\bnot (really |actually )?to read\b/;
+const T_LOVE = /\b(love|loved|adore|enjoy|enjoyed|my (all[- ]time )?favou?rites?)\b/, T_STOP = /^(about|after|again|because|other|their|there|these|those|every|really|still|where|which|while|would|could|should|never|something|someone|somebody|everything|series|manga|books?|volumes?|whole|complete|collect|collecting|collection|reminds?|actually|maybe|taste|profile|leave|thing|things|great|little|first)$/;
+/* loose = the sentence is about collecting, so a title may be lowercase, or just its first word when it's on the reader's shelf */
+function tNames(raw, names, loose){ raw = tFold(raw); const flat = ' ' + raw.toLowerCase().replace(/[’']/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim() + ' ', hits = [];
+  names.forEach(N => { const words = N.w; if (!words.length) return; const full = ' ' + words.join(' ') + ' ';
+    const cap = () => { const re = new RegExp('\\b' + words.map(w => w[0].toUpperCase() + w.slice(1)).join("[^A-Za-z0-9]+(?:[a-z]{1,3}[^A-Za-z0-9]+)?")); const r2 = raw.replace(/[’']/g, ''), m = re.exec(r2); if (!m) return false; if (words.length > 1) return true; /* one word: long enough, not the start of the sentence, not part of a longer title */ return words[0].length >= 4 && m.index > 0 && !/[A-Z][\w!:]*\s+$/.test(r2.slice(0, m.index).replace(/^\w+\s+/, '')) && !/^\W*\s+[A-Z]/.test(r2.slice(m.index + words[0].length)); };
+    if (flat.includes(full) && (words.length > 2 || (N.big && words.length === 2) || cap() || (loose && words.join('').length >= 5 && (words.length > 1 || (!T_STOP.test(words[0]) && new RegExp('(^| )(collect(ing|ed|s)?|all|all of|all the|every|leave|keep|count|have|own|just|include|want|and) ' + words[0] + ' ').test(flat)))))) return hits.push({ N, len: full.length, at: flat.indexOf(full), s: full.trim() });
+    if (N.short && flat.includes(' ' + N.short + ' ')) hits.push({ N, len: N.short.length, at: flat.indexOf(' ' + N.short + ' '), s: N.short }); else if (loose && N.one && flat.includes(' ' + N.one + ' ')) hits.push({ N, len: N.one.length, at: flat.indexOf(' ' + N.one + ' '), s: N.one }); });
+  hits.sort((a, b) => b.len - a.len); const used = [], out = [];
+  hits.forEach(h => { const a = h.at, z = h.at + h.len; if (used.some(([x, y, s]) => a < y && z > x && s !== h.s)) return; used.push([a, z, h.s]); out.push(h); });
+  return out; }
+const T_COMMON = new Set(['in another world', 'the world', 'another world', 'my next life', 'boys love', 'the villainess', 'im the', 'i was', 'reborn as', 'reincarnated as', 'reincarnated as a', 'high school', 'my hero', 'love me', 'the hero', 'the hero is', 'magic knight', 'slice of life', 'end of the', 'the end', 'i want', 'i want to', 'i want to be', 'i think', 'if i', 'days of', 'my love', 'kiss me', 'no longer']);
+function tNameList(list){ const pre = {}, first = {}; const L = list.map(([k, n, mine]) => { const w = tFold(n).toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/[’']/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean); const w2 = /^(the|a|an)$/.test(w[0]) && w.length > 2 ? w.slice(1) : w; return { k, n, b: tBase(n), w: w2, mine, big: w2.join('').length >= 11 }; });
+  L.forEach(x => { if (x.w[0]) (first[x.w[0]] = first[x.w[0]] || new Set()).add(x.b); }); L.forEach(x => { if (x.mine && x.w.length > 1 && x.w[0].length >= 5 && first[x.w[0]].size === 1 && !T_STOP.test(x.w[0])) x.one = x.w[0]; });
+  L.forEach(x => { for (let i = 2; i < x.w.length; i++){ const p = x.w.slice(0, i).join(' '); (pre[p] = pre[p] || new Set()).add(x.b); } });
+  L.forEach(x => { for (let i = 2; i < x.w.length; i++){ const p = x.w.slice(0, i).join(' '); if (p.length >= 10 && pre[p].size === 1 && !T_COMMON.has(p) && !/^(im?|ive|id|ill|do|dont|you|we) /.test(p) && !/^(in|the|my|a|if|so|no|how) \w+$/.test(p) && !T_NEG.test(p) && !T_POS.test(p) && !/ (and|of|the|in|a|an|to|with|is|for|no|my|on)$/.test(p) && !T_CON.some(c => c.re.test(p) && p.replace(c.re, '').replace(/\b(a|an|as|the|of|in)\b/g, '').trim().length < 3)){ x.short = p; break; } } });
+  return L; }
+/* -> { yes:[ids], no:[ids], t:[{b,n,say:'yes'|'no'|'read'|'want'|'anime'}], left:[text we didn't use], half: true when they half remember a series } */
+function tRead(txt, names){ const yes = [], no = [], t = [], left = [], lost = []; let half = null, lastS = -1, lastPol = 0, colS = -1, lastT = [], lastLove = false;
+  /* titles with a comma or full stop in them, so the sentence isn't cut in the middle of one */
+  txt = String(txt || ''); names.forEach(N => { if (!/[,.!?;]\s/.test(N.n)) return; const i = txt.toLowerCase().indexOf(N.n.toLowerCase().replace(/[.!?]+$/, '')); if (i >= 0){ const L = N.n.replace(/[.!?]+$/, '').length; txt = txt.slice(0, i) + txt.slice(i, i + L).replace(/[,.!?;]/g, '') + txt.slice(i + L); } });
+  /* the two harem rules are whole-sentence ideas ("fine when everyone flocks to someone who just wants friends"), so they're read before the sentence is cut into clauses */
+  const pre = String(txt || '').replace(/[’‘]/g, "'").split(/(?<=[.!?;\n])/).map(s => { let q = s; ['haremwants', 'haremflock'].forEach(id => { const low = q.toLowerCase(), m = low.match(T_ID[id].re); if (!m) return; const head = q.slice(0, (low.search(/\b(because|when|where|since|as long as|if)\b/) + 1 || m.index + 1) - 1);
+      const pos = id === 'haremflock' ? !/\b(hate|dislike|detest|can'?t stand|worst)\b/.test(low) : /\b(love|like|enjoy|fine|great)\b/.test(low.slice(0, m.index + 6)) && !T_NEG.test(low); (pos ? yes : no).push(id); q = head.trim().replace(/^(i (really )?(like|love|hate|enjoy)( it)?|it'?s?)$/i, '') + '. '; }); return q; }).join('');
+  const setSay = (N, say) => { const v = { b: N.b, n: N.n.replace(/\s*\([^)]*\)\s*$/, ''), say }, i = t.findIndex(x => x.b === N.b); if (i < 0) t.push(v); else t[i] = v; }, CL = tClauses(pre).map(c => Object.assign(c, { l: c.t.toLowerCase() }));
+  CL.forEach(c => { if (c.s !== lastS){ lastPol = 0; lastS = c.s; }
+    const coll = T_COLL.test(c.l) && !T_NOCOLL.test(c.l), out = T_OUT.test(c.l), sibs = CL.filter(x => x !== c && x.s === c.s && !tNames(x.t, names, true).length), sOut = out || sibs.some(x => T_OUT.test(x.l)), sColl = coll || sibs.some(x => T_COLL.test(x.l) && !T_NOCOLL.test(x.l) && /\b(it|them|those|these|that)\b/.test(x.l));
+    const loved = [c].concat(sibs.filter(x => /\b(it|them|those|these|that)\b/.test(x.l))).some(x => T_LOVE.test(x.l) && !T_NEG.test(x.l.replace(/\bnot because\b.*/, '').replace(T_OUT, ' ')));
+    const found = tNames(c.t, names, coll || sOut);
+    if (found.length && (sOut || (sColl && !loved))){ found.forEach(h => setSay(h.N, 'col')); colS = c.s; lastT = found; return; }
+    if (!found.length && (out || coll) && lastT.length && /\b(it|them|those|these|that|that one)\b/.test(c.l) && (out || !(loved || lastLove))){ lastT.forEach(h => setSay(h.N, 'col')); colS = c.s; return; }
+    if (found.length){ lastT = found; lastLove = T_LOVE.test(c.l) && !T_NEG.test(c.l); } let low = tFold(c.l); found.forEach(h => { low = low.replace(/'/g, '').replace(/[^a-z0-9#]+/g, ' ').replace(h.s, ' #title# '); });
+    const known = low.replace(/\b(haven'?t|have not|i'?ve never|never|not) (read|seen|watched|tried|started|finished)( (it|them|that))?( yet)?\b/g, ' unread ').replace(/don'?t mind/g, 'fine').replace(/not bad/g, 'good');
+    let pol = c.flip ? -(lastPol || -1) : out && !found.length ? -1 : T_NEG.test(known) ? -1 : T_POS.test(known) ? 1 : 0; const own = pol; if (!pol) pol = lastPol; if (own) lastPol = own;
+    let used = false; if (!found.length && /^\W*(but|and|i)?\W*unread\W*$/.test(known)) return;
+    found.forEach(h => { const drop = /\b(dropped|drop|gave up|quit|stopped|didn'?t finish|couldn'?t finish)\b/.test(known), an = /\banime\b/.test(known), want = /\bwant(s|ed)? to (read|try|start|get)|someday|on my list|next\b/.test(known), unread = /unread/.test(known);
+      const say = drop ? 'drop' : want ? 'want' : unread && pol >= 0 ? 'unread' : pol < 0 ? 'no' : an ? 'anime' : pol > 0 || /\b(read|reading|finished)\b/.test(known) ? 'read' : null;
+      if (say){ used = true; const i = t.findIndex(x => x.b === h.N.b); const v = { b: h.N.b, n: h.N.n, say }; if (i < 0) t.push(v); else if (t[i].say === 'read' || say === 'drop' || say === 'no') t[i] = v; } });
+    if (!found.length && pol >= 0 && /\b(read|reading|enjoyed|liked|loved)\b/.test(low) && /\b(ones?|books?|series|some|several|one of)\b/.test(low)){ const k = T_CON.find(k => k.w === 2 && k.re.test(low)); if (k){ half = k.id; pol = pol || 1; used = true; } }
+    let rest = low; T_CON.forEach(k => { const m = rest.match(k.re); if (!m || !pol) return; if (k.id === 'romance' && pol > 0 && /non[- ]romantic/.test(rest)) return; rest = rest.replace(m[0], ' '); used = true; (pol > 0 ? yes : no).push(k.id); });
+    if (!used && c.s === colS && /\b(it|them|those|these|that|because|read|there)\b/.test(c.l)) return; if (!used && !found.length && (coll || out)) return lost.push(c.t.replace(/^(and|but)\s+/i, ''));
+    if (!used) left.push(c.t.replace(/^(and|but)\s+/i, '')); });
+  const n = [...new Set(no)]; let y = [...new Set(yes)].filter(x => !n.includes(x)); if (y.includes('haremflock') || n.includes('haremwants')){ y = y.filter(x => x !== 'harem'); } return { yes: y, no: n, t, left: left.filter(x => /[a-z]{2}/i.test(x) && !/^(i (really )?(liked?|loved?|enjoyed|hated?) (it|them|that)|(reverse )?harems?)$/i.test(x)), half, lost }; }
+
+/* ---- the profile ---- */
+function tWeigh(items){ const W = {}, by = []; let tot = 0; items.forEach(it => { const w = it.w * (it.card ? 1 : 0.6); if (!w || !it.tr.length) return; tot += w; it.tr.forEach(t => W[t] = (W[t] || 0) + w); by.push(it); });
+  Object.keys(W).forEach(t => W[t] /= tot || 1); /* cut: go by loved series once there are five; before that, by everything read, or owned */ return { W, by, tot, cut: [.7, .45].find(x => by.filter(i => i.w >= x).length >= 5) || .25 }; }
+let tIdfC = {}, tIdfT = null;
+const tIdf = t => { if (tIdfT !== TC){ tIdfC = {}; tIdfT = TC; } if (tIdfC[t]) return tIdfC[t]; const n = (TC && TC.df[t]) || 1; return tIdfC[t] = Math.log(1 + (TC ? TC.n : 100) / n) / 3; };
+/* which of the reader's favorites a series is closest to */
+function tNear(P, c, skip, Y){ let best = null; P.by.forEach(it => { if (it.w < (P.cut || .7) || (skip && skip.has(it.key)) || it.b === c.b) return; const both = it.tr.filter(t => c.tr.includes(t) && T_SAY[t]); if (both.length < 2) return;
+    const top = both.reduce((a, t) => a + tIdf(t) * (0.6 + (P.W[t] || 0)), 0), un = new Set(it.tr.concat(c.tr)); const s = top / Math.sqrt([...un].reduce((a, t) => a + tIdf(t), 0)) * (0.8 + it.w * 0.2) + (it.card && Y ? Y.filter(i => T_ID[i].ok(it.card)).length * 0.3 : 0); if (!best || s > best.s) best = { s, it, both: both.sort((a, b) => tIdf(b) - tIdf(a)).slice(0, 2) }; }); return best; }
+/* c = card + {b, an, inStock}; told = {yes, no, t}. -> null when it must not be suggested, else {sc, near, yes, warn} */
+function tScore(P, c, told){ const T = (told.t || []).find(x => x.b === c.b); if (T && (T.say === 'no' || T.say === 'drop' || T.say === 'read' || T.say === 'col')) return { out: T.say };
+  const named = !!T || (c.sim || []).some(s => (told.t || []).some(x => x.b === tBase(s) && x.say !== 'no' && x.say !== 'drop' && x.say !== 'col'));
+  const simNo = (c.sim || []).find(s => (told.t || []).some(x => x.b === tBase(s) && (x.say === 'no' || x.say === 'drop')));
+  const Y = (told.yes || []).filter(i => T_ID[i] && T_ID[i].ok(c)), N = (told.no || []).filter(i => T_ID[i] && T_ID[i].ok(c)); const my = Y.length ? Math.max(...Y.map(i => T_ID[i].w)) : 0, mn = N.length ? Math.max(...N.map(i => T_ID[i].w)) : 0;
+  const near = tNear(P, c, null, Y); if (N.length && mn >= my && !named) return { out: 'told', no: N, yes: Y, near }; if (simNo && !named) return { out: 'sim', near }; if (c.x && !named) return { out: 'content', near, yes: Y };
+  let sc = c.tr.reduce((a, t) => a + (P.W[t] || 0) * (0.5 + tIdf(t)), 0) / Math.pow(Math.max(3, c.tr.length), 0.6) * 1.6 + (near ? near.s * 1.1 : 0) + Y.reduce((a, i) => a + (T_ID[i].w === 2 ? 0.34 : 0.1), 0) + (named ? 0.5 : 0) - N.length * 0.15;
+  if (c.tr.includes('romancefirst') && !Y.length) sc -= Math.max(0, 0.45 - (P.W.romancefirst || 0) * 1.5); if (c.h === 'harem' && !Y.includes('haremflock')) sc -= 0.25; if (/stopped/.test(c.end || '')) sc -= 0.2; if ((c.c || []).some(x => /assault|rape/.test(x))) sc -= 0.15; if (c.sure === 'med') sc -= 0.02; if (c.v) sc += T_V;
+  return { sc, near, yes: Y, no: N, named }; }
+/* best first, but not three of the same kind in a row: a pick that shares its favorite or most of its traits with one already above it waits its turn */
+function tOrder(L){ const left = L.slice().sort((a, b) => b.sc - a.sc), out = []; while (left.length){ if (out.length >= 60) return out.concat(left); let bi = 0, bs = -9; left.slice(0, 40).forEach((x, i) => { const near = out.slice(-3).concat(out.slice(0, 1)); let p = 0; near.forEach(o => { const both = x.c.tr.filter(t => o.c.tr.includes(t)).reduce((a, t) => a + tIdf(t), 0), all = [...new Set(x.c.tr.concat(o.c.tr))].reduce((a, t) => a + tIdf(t), 0); p = Math.max(p, both / (all || 1) * 0.9 + (x.near && o.near && x.near.it.b === o.near.it.b ? 0.15 : 0)); }); if (x.sc - p > bs){ bs = x.sc - p; bi = i; } }); out.push(left.splice(bi, 1)[0]); } return out; }
+/* ---------- taste profile (Megan, Dec 30 2026) ----------
+   A card at the top of Finds > Recommended for you: what the reader seems to love, in a few words, from what they starred and read. "That's me" folds it to one line; "Not quite" lets them fix it by tapping or typing.
+   shelf.taste = { at, off, ok, txt, yes, no, t, drop, add, seen, skip, pl, mat }: one per account, the later change wins (see sideOf). txt = what they typed, yes/no/t = the taste list read from it, drop/add = chips they tapped, pl = shelf choices {key: 'c' collect, 'd' someday, 'r' read}.
+   Collected series count for nothing here: not the card, not the "you'd like this" lines, not the picks. Only For your collection looks at them. t also holds say:'col' for collected titles that aren't on the shelf.
+   Off for everyone: "taste":"off" in config.json. Off for one reader: App settings, or the card itself. Family shelves never have one. */
+let TC = null, tcLoading = null, TASTE_ALL = true, tShow = 3, tPanel = '', tHalf = null, tDraft = null, tOpenCard = false;
+async function loadTC(){ if (TC) return TC; if (!tcLoading) tcLoading = (async () => { try { const r = await fetch('taste-cards.json'); if (!r.ok) return null; const j = await r.json(), b = {}, df = {}; Object.entries(j.k).forEach(([k, c]) => { c.b = tBase(c.n); c.tr = c.tr || []; if (!b[c.b]) b[c.b] = c; c.tr.forEach(t => df[t] = (df[t] || 0) + 1); }); TC = { k: j.k, b, df, n: Object.keys(j.k).length, base: j.base || {} }; } catch(e){} tcLoading = null; return TC; })(); return tcLoading; }
+const T0 = () => shelf.taste || {};
+const tasteOn = () => TASTE_ALL && !PROF && !T0().off;
+function tSet(f, undoMsg){ const prev = JSON.parse(JSON.stringify(T0())); shelf.taste = Object.assign({}, prev, f, { at: Date.now() }); Object.keys(shelf.taste).forEach(k => { const v = shelf.taste[k]; if (v == null || v === '' || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length)) delete shelf.taste[k]; }); save();
+  if (undoMsg) toast(undoMsg, () => { shelf.taste = Object.assign(prev, { at: Date.now() }); save(); tPaint(); }); }
+/* collected: the reader's own choice for that listing, else what they typed */
+const tColT = () => new Set((T0().t || []).filter(x => x.say === 'col').map(x => x.b));
+const tIsCol = (k, n, C) => { const p = (T0().pl || {})[k]; return p ? p === 'c' : (C || tColT()).has(tBase(n)); };
+const tEach = f => ['series', 'other'].forEach(g => Object.entries(shelf[g] || {}).forEach(([k, s]) => { if (s && s.n && !s.fo && !s.tmp) f(k, s, g); }));
+function tColList(){ const C = tColT(), R = []; tEach((k, s) => { const b = tBase(s.n); if (tIsCol(k, s.n, C) && !R.some(x => x.b === b)) R.push({ b, n: tShort(s.n) }); }); (T0().t || []).forEach(x => { if (x.say === 'col' && !R.some(y => y.b === x.b) && !tItems().have.has(x.b)) R.push({ b: x.b, n: x.n }); }); return R; }
+/* on = collect every edition of it; off = back to counting */
+function tColFields(bases, on, t, pl){ t = (t || T0().t || []).filter(x => !(x.say === 'col' && bases.some(b => b.b === x.b))); pl = Object.assign({}, pl || T0().pl); const here = new Set(); tEach((k, s) => { const b = tBase(s.n); if (!bases.some(x => x.b === b)) return; here.add(b); if (on) pl[k] = 'c'; else if (pl[k] === 'c') delete pl[k]; }); if (on) bases.forEach(x => { if (!here.has(x.b)) t = t.filter(y => y.b !== x.b).concat({ b: x.b, n: x.n, say: 'col' }); }); return { t, pl }; }
+function tMark(b, n, on){ tSet(tColFields([{ b, n }], on), on ? `${n} won’t count toward your taste. It stays on your shelf.` : `${n} counts toward your taste again`); track(on ? 'taste-collect' : 'taste-count'); if (tDraft) tDraft = null; tPaint(); }
+const tPaint = () => { if (findSeg === 'recs') renderRecsFinds(); if (current) renderSeries(current); };
+/* every series the reader starred, read, or keeps */
+function tItems(){ const L = [], have = new Map(), C = tColT(), cb = new Set(); ['series', 'other'].forEach(f => Object.entries(shelf[f] || {}).forEach(([k, s]) => { if (!s || !s.n || s.fo || s.tmp) return; const b = tBase(s.n), st = Math.max(s.st || 0, ...Object.values(s.vr || {}).map(r => (r && r.st) || 0)), rd = !!(s.r || []).length || Object.values(s.ed || {}).some(e => e && (e.r || []).length) || (T0().pl || {})[k] === 'r';
+    const h = have.get(b) || { st: 0, rd: false, k, n: s.n, own: false }; h.st = Math.max(h.st, st); h.rd = h.rd || rd; h.own = h.own || (f === 'series' && !!(s.v || []).length); have.set(b, h); if (tIsCol(k, s.n, C)){ cb.add(b); return; } if (langOf(k) && !st && !rd) return;
+    const se = f === 'series' ? snapEntry(k) : null, x = tTraits(se ? se[0] : k, s.n, (se && se[1].m) || s.m); L.push({ key: k, n: s.n, b, st, rd, tr: x.tr, card: x.card, w: st >= 5 ? 1 : st === 4 ? .75 : st ? 0 : rd ? .45 : 0 }); }));
+  const read = new Set(L.filter(x => x.w).map(x => x.b)).size; if (read < 10) L.forEach(x => { if (!x.w && !x.st) x.w = .3; }); /* new here: go by what they own until there's enough they've read */
+  return { L, have, read, n: have.size, nc: have.size - [...cb].filter(b => !L.some(x => x.b === b)).length }; }
+const tTold = () => { const t = T0(), add = t.add || [], drop = t.drop || []; return { yes: [...new Set((t.yes || []).concat(add))], no: [...new Set((t.no || []).concat(drop))].filter(x => !add.includes(x)), t: t.t || [] }; };
+let tBeh = false, tBehN = 8;
+let tMemo = null;
+function tProfile(){ const sig = !!SNAP + '|' + JSON.stringify(T0().at || 0) + '|' + Object.keys(shelf.series).length + '|' + (shelf.at || 0) + '|' + xpSig(); if (tMemo && tMemo.sig === sig) return tMemo; const I = tItems(), P = tWeigh(I.L.map(x => Object.assign({}, x))); const told = tTold();
+  /* what stands out: a kind counts when they read more of it than the shop has on average */
+  const all = P.by.reduce((a, i) => a + i.w, 0) || 1; const fam = T_FAM.map(f => { const L = P.by.filter(i => i.tr.some(t => f.t.includes(t))), w = L.reduce((a, i) => a + i.w, 0) / all; return { f, w, lift: w * Math.sqrt(w / ((TC.base[f.id] == null ? .1 : TC.base[f.id]) + .05)), ex: L.filter(i => i.w >= P.cut).length }; }).filter(x => x.ex >= 2 && !(T0().drop || []).includes('f:' + x.f.id)).sort((a, b) => b.lift - a.lift);
+  return tMemo = Object.assign(P, { sig, I, told, fam }); }
+const xpSig = () => { let a = 0, b = 0; Object.values(shelf.series).forEach(s => { a += (s.r || []).length + (s.st || 0) * 7; b += (s.v || []).length; }); return a + '.' + b + '.' + (shelf.dnf || []).length; };
+/* never offered again, in any edition or format: anything on Didn't finish */
+function tDropped(name){ if (!(shelf.dnf || []).length) return null; const b = tBase(name); return (shelf.dnf || []).find(d => tBase(d.n) === b) || null; }
+/* also used by the lists that were here before: Mature stays out unless a grown-up turned it on, and dropped series stay gone */
+const tMature = e => !!(e && e.m && /mature|18|adult/i.test(e.m.age || ''));
+const recOK = (k, e) => !(e && (tDropped(e.n) || (tMature(e) && (PROF || !T0().mat))));
+function tPicks(){ const P = tProfile(), T = T0(), out = []; if (!SNAP || !TC) return out; if (P.picks) return P.picks; const kin = t => P.told.yes.includes(t) || P.I.L.some(i => i.tr.includes(t)); /* as before: BL and yuri only for readers who have some or asked for it */ const shy = ['bl', 'yuri'].filter(t => !kin(t));
+  Object.entries(TC.k).forEach(([k, c]) => { if (c.ref || c.u || shy.some(t => c.tr.includes(t))) return; const e = SNAP.s[k]; if (!e) return; const v1 = (e.i || []).find(x => x[0] === 1 && x[2] > 0); if (!v1 || !recOK(k, e)) return; if (P.I.have.has(c.b) || (T.seen || []).includes(c.b) || (T.skip || []).includes(c.b)) return;
+    const r = tScore(P, c, P.told); if (r.out) return; out.push(Object.assign(r, { k, e, v1, c })); });
+  const L = tOrder(out), used = new Set(); L.forEach(x => { if (x.near && used.has(x.near.it.b)){ const n2 = tNear(P, x.c, null, x.yes); const alt = tNear(P, x.c, new Set(P.by.filter(i => used.has(i.b)).map(i => i.key)), x.yes); if (alt && n2 && alt.s > n2.s * .5) x.near = alt; } if (x.near) used.add(x.near.it.b); });
+  return P.picks = L; }
+const tYesSay = ids => ids.filter(i => T_ID[i] && T_ID[i].w === 2 && !(i === 'haremflock' && ids.includes('revharem') && ids.length > 2)).sort((a, b) => T_CON.findIndex(c => c.id === a) - T_CON.findIndex(c => c.id === b)).map(i => i === 'haremflock' ? 'everyone falling for someone who’d rather just be friends' : T_ID[i].n);
+const tList = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+/* "Like X, but with a twist: ..." */
+function tLine(x){ const like = x.near && x.near.s > .55 ? `Like <button class="tname" data-tlike="${esc(x.near.it.key)}" title="About this one">${esc(tShort(x.near.it.n))}</button>, but with a twist: ` : 'The twist: '; return like + esc(x.c.tw) + '.'; }
+const tShort = n => { const s = String(n).replace(/\s*\((light novel|manga)\)/i, ''); return s.length > 44 ? s.split(/: | But /)[0] : s; };
+const tHeavy = c => { const L = (c.c || []).filter(x => /assault|rape|suicide|abuse|self-harm|gore|beheading/.test(x) && !/^mild|theme|crimes include/.test(x)); return L.length ? 'Good to know: ' + L.slice(0, 3).join(', ') + '.' : ''; };
+const tNote = c => (c.c || []).length ? 'Good to know: ' + c.c.slice(0, 5).join(', ') + '.' : '';
+function tPickHTML(x){ const e = x.e, h = x.v1[3]; const say = tYesSay(x.yes || []).slice(0, 2);
+  return `<div class="tpick" data-tk="${esc(x.k)}"><button class="cv" data-topen="${esc(x.k)}" aria-label="More about ${esc(e.n)}"><img src="${esc(snapImg(x.v1[4]))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"></button><div><b class="tt">${esc(e.n)}${e.ln ? ' (Light Novel)' : ''}</b><p>${tLine(x)}</p>${say.length ? `<p class="cn">You said yes to ${esc(tList(say))}.</p>` : x.named ? '<p class="cn">You said you want to read this one.</p>' : ''}${tHeavy(x.c) ? `<p class="cn">${esc(tHeavy(x.c))}</p>` : ''}</div>
+    <div class="ta"><span class="price">$${(+x.v1[1] || 0).toFixed(2)}</span><button class="btn gold sm" data-cart="${esc(h)}">🛒 Add Vol 1</button></div><div class="ta" style="margin-top:0"><button class="tlink" data-tseen="${esc(x.c.b)}">Already read it</button><button class="tlink" data-tskip="${esc(x.c.b)}">Not for me</button></div></div>`; }
+/* the few words at the top */
+function tBlurb(P){ const T = P.told, F = P.fam.filter(x => !/^(romance|school|trip|sad)$/.test(x.f.id) || x.w > .3); const a = F.slice(0, 2).map(x => x.f.n), c = F[2] && F[2].f.n; let s = a.length ? `You’re here for ${esc(tList(a))}${c ? `, with a soft spot for ${esc(c)}` : ''}.` : 'You read a bit of everything.';
+  const y = tYesSay(T.yes); if (y.length){ const fl = T.yes.includes('haremflock'); const y2 = y.filter(x => !/^everyone falling/.test(x)); if (y2.length) s += ` You’ll always make room for ${esc(tList(y2.slice(0, 3)))}.`; if (fl) s += ' Everyone can fall for the lead, as long as the lead would rather just be friends.'; }
+  const n = T.no.filter(i => T_ID[i]).map(i => T_ID[i].n); if (n.length) s += ` ${esc(tList(n.slice(0, 3)).replace(/^./, x => x.toUpperCase()))}? No, thank you.`; return s; }
+function tChips(P){ const T = P.told; return P.fam.slice(0, 5).map(x => `<span class="tc">${x.f.c}</span>`).join('') + T.yes.filter(i => T_ID[i]).map(i => `<span class="tc">💛 ${esc(T_ID[i].n)}</span>`).join('') + T.no.filter(i => T_ID[i]).map(i => `<span class="tc n">🚫 ${esc(T_ID[i].n)}</span>`).join(''); }
+function tCardHTML(P){ const T = T0(); const uq = L => new Set(L.map(x => x.b)).size, rated = uq(P.I.L.filter(x => x.st)), five = uq(P.I.L.filter(x => x.st >= 5));
+  if (T.ok && !tPanel && !tOpenCard) return `<button class="tfold" data-tact="open"><span>🪞 Your taste: ${esc(tList(P.fam.slice(0, 2).map(x => x.f.c.replace(/^\S+ /, '').toLowerCase())))}</span><span style="color:var(--muted)">See it</span></button>`;
+  if (tPanel === 'fix') return tFixHTML(P);
+  return `<div class="st-sec taste"><h3>🪞 Your manga taste</h3><p class="tb">${tBlurb(P)}</p><div class="tchips">${tChips(P)}</div><p class="tm">From ${P.I.read >= 10 ? `the ${P.I.read} series you’ve read or starred${five >= 5 && five / rated > .7 ? `. ${five} of them got five stars, so you know what you like` : ''}` : `the ${P.I.nc} series on your shelf${P.I.nc < P.I.n ? ' that you don’t just collect' : ''}`}.</p>${tBehindHTML(P)}
+    <div class="row2"><button class="btn sm" data-tact="ok">${T.ok ? 'Close' : 'That’s me'}</button><button class="btn ghost sm" data-tact="fix">Not quite</button></div>
+    <details style="margin-top:8px"><summary class="tm" style="cursor:pointer;margin:0">How this works, and how to turn it off</summary><p class="tm">The app compares what you starred and read with short notes about each series. It does that right on your device, and the notes were written with AI help. Other readers never see your profile. It’s saved with your shelf, and what you type is only used for your profile and picks.</p><div class="row2" style="margin-top:4px">${T.txt || (T.yes || []).length || (T.no || []).length || (T.t || []).length || (T.add || []).length || (T.drop || []).length ? '<button class="btn ghost sm" data-tact="erase">Erase what I told it</button>' : ''}<button class="btn ghost sm" data-tact="off">Turn this off</button></div></details></div>`; }
+/* the series the profile goes by, strongest first, each with a way to leave it out */
+function tBehindHTML(P){ const top = P.fam.slice(0, 5).map(x => x.f), seen = new Set(), L = P.by.map(i => ({ i, s: i.w * (1 + top.filter(f => i.tr.some(t => f.t.includes(t))).length) })).sort((a, b) => b.s - a.s).filter(x => !seen.has(x.i.b) && seen.add(x.i.b)), C = tColList(); if (!L.length && !C.length) return '';
+  return `<details data-tbeh${tBeh ? ' open' : ''} style="margin-top:8px"><summary class="tm" style="cursor:pointer;margin:0">The series behind this. Leave out any you just collect.</summary><div class="tread">${L.slice(0, tBehN).map(({ i }) => `<div><span>${esc(tShort(i.n))}<small class="sub" style="display:block">${i.st >= 4 ? `You gave it ${i.st === 5 ? 'five' : 'four'} stars` : i.rd ? 'You read it' : 'On your shelf'}</small></span><button class="tlink" data-tcol="${esc(i.b)}" data-tn="${esc(tShort(i.n))}">I just collect it</button></div>`).join('')}${L.length > tBehN ? '<button class="tlink" data-tbehm>Show more</button>' : ''}</div>${C.length ? `<div class="tread"><b>🗃️ You collect these, so they don’t count</b>${C.map(x => `<div><span>${esc(x.n)}</span><button class="tlink" data-tuncol="${esc(x.b)}" data-tn="${esc(x.n)}">Count it</button></div>`).join('')}</div>` : ''}</details>`; }
+/* tapping the favorite named in a pick */
+function tOpenLike(k){ const s = shelf.series[k] || (shelf.other || {})[k]; if (!s) return; const b = tBase(s.n), h = tItems().have.get(b) || {}, n = tShort(s.n); openSheet(`<h2 style="margin:0 0 6px">${esc(n)}</h2><p class="sub" style="margin:0">It counts toward your taste because ${h.st ? `you gave it ${h.st} ${h.st === 1 ? 'star' : 'stars'}` : h.rd ? 'you read it' : 'it’s on your shelf'}. If you just collect it, you can leave it out. It stays on your shelf, and we’ll still look for volumes you’re missing.</p><div class="row2" style="margin-top:14px;flex-wrap:wrap"><button class="btn" data-tcol="${esc(b)}" data-tn="${esc(n)}" data-shut>I just collect it</button>${shelf.series[k] ? `<button class="btn ghost" data-topens="${esc(k)}">Open its page</button>` : ''}<button class="btn ghost" data-tact="shut">Close</button></div>`); }
+const T_QUICK = ['revharem', 'villainess', 'bl', 'yuri', 'funny', 'cozy', 'creepy', 'romance', 'sports', 'fanservice', 'gore'];
+const T_SAYT = { no: 'Not for you', drop: 'Dropped, so it never comes up', read: 'You’ve read it', want: 'You want to read it', anime: 'Liked the anime, not read yet', unread: 'Not read yet' };
+function tReadNow(D){ const R = tRead(D.txt, tNamesNow()), got = R.t.filter(x => x.say === 'col'); R.t = R.t.filter(x => x.say !== 'col'); got.forEach(x => { if (!D.col.some(y => y.b === x.b)) D.col.push({ b: x.b, n: x.n }); }); D.col = D.col.filter(x => !R.t.some(y => y.b === x.b)); R.got = got.length; return D.r = R; }
+function tFixHTML(P){ const D = tDraft || (tDraft = { txt: T0().txt || '', add: (T0().add || []).slice(), drop: (T0().drop || []).slice(), col: tColList(), r: T0().yes || T0().no || (T0().t || []).some(x => x.say !== 'col') ? { yes: T0().yes || [], no: T0().no || [], t: (T0().t || []).filter(x => x.say !== 'col'), left: [] } : null }); const R = D.r;
+  const fams = P.fam.slice(0, 5).concat((D.drop.filter(x => /^f:/.test(x)).map(x => ({ f: T_FAM.find(f => 'f:' + f.id === x) })))).filter((x, i, A) => x.f && A.findIndex(y => y.f && y.f.id === x.f.id) === i);
+  const row = (t, attr) => `<div><span>${t}</span><button class="x" ${attr} aria-label="Take this out">✕</button></div>`;
+  return `<div class="st-sec taste"><h3>🪞 Let’s fix it</h3><p class="tm" style="margin-top:0">Tap anything that’s wrong.</p><div class="tchips">${fams.map(x => `<button class="tc${D.drop.includes('f:' + x.f.id) ? ' off' : ''}" data-tfam="${x.f.id}" aria-pressed="${D.drop.includes('f:' + x.f.id)}">${x.f.c}</button>`).join('')}</div>
+    <p class="tm">Tap once for “more of this”, twice for “no, thanks”.</p><div class="tchips">${T_QUICK.map(i => { const on = D.add.includes(i), no = D.drop.includes(i); return `<button class="tc ${on ? 'on' : no ? 'off' : 'n'}" data-tq="${i}">${on ? '💛 ' : no ? '🚫 ' : ''}${esc(T_ID[i].n.replace(/^./, x => x.toUpperCase()))}</button>`; }).join('')}</div>
+    <p class="tm">Or say it your own way. Books you loved, books you dropped, things you can’t stand.</p><p class="tm">🗃️ Is there something you collect but don’t want counted here? Tell me that too, like “I collect Haikyu, but leave it out.”</p><textarea class="rv" id="tTxt" maxlength="600" aria-label="Your taste in your own words" placeholder="I love villainess stories. No sports. I dropped… I collect…, but leave it out.">${esc(D.txt)}</textarea>
+    <div class="row2"><button class="btn sm" data-tact="read">Read my words</button>${window.TASTE_FILL ? '<button class="btn ghost sm" data-tact="fill">Fill in what I told you today</button>' : ''}</div>
+    ${R ? `<div class="tread"><b>What I took from that</b>${R.yes.map(i => T_ID[i] ? row('💛 More: ' + esc(T_ID[i].n), `data-trm="yes|${i}"`) : '').join('')}${R.no.map(i => T_ID[i] ? row('🚫 Less: ' + esc(T_ID[i].n), `data-trm="no|${i}"`) : '').join('')}${R.t.map(x => row(`📕 ${esc(x.n)}: ${T_SAYT[x.say]}`, `data-trm="t|${esc(x.b)}"`)).join('')}${!R.yes.length && !R.no.length && !R.t.length && !R.got && !(R.lost || []).length ? '<p class="tm">I didn’t find anything about taste in there. Try a kind of story, or a title.</p>' : ''}${R.got ? `<p class="tm">🗃️ ${R.got === 1 ? 'One series' : R.got + ' series'} you collect, listed below.</p>` : ''}${(R.lost || []).length ? `<p class="tm">I couldn’t tell which series you meant in “${esc(R.lost.slice(0, 2).join('”, “'))}”. Try its full title.</p>` : ''}${(R.left || []).length ? `<p class="tm">Left out, because it isn’t about what you like to read: “${esc(R.left.slice(0, 3).join('”, “'))}”</p>` : ''}</div>` : ''}
+    ${D.col.length ? `<div class="tread"><b>🗃️ You collect these, so they don’t count</b>${D.col.map(x => row(esc(x.n), `data-trm="col|${esc(x.b)}"`)).join('')}</div>` : ''}
+    ${tHalfHTML()}<div class="row2"><button class="btn" data-tact="save">Save</button><button class="btn ghost" data-tact="cancel">Cancel</button></div></div>`; }
+/* "I read one of the villainess ones": show covers and ask */
+function tHalfHTML(){ if (!tHalf || !SNAP) return ''; const c = T_ID[tHalf], have = tProfile().I.have, seen = (T0().seen || []).concat(tHalfDone); const L = Object.entries(TC.k).filter(([k, x]) => !x.ref && !x.u && c.ok(x) && SNAP.s[k] && recOK(k, SNAP.s[k]) && !x.x && !(have.get(x.b) || {}).rd && !seen.includes(x.b)).slice(0, 3); if (!L.length) return '';
+  return `<div class="tread"><b>Was it one of these?</b>${L.map(([k, x]) => { const i = (SNAP.s[k].i || [])[0] || []; return `<div style="align-items:flex-start;padding:8px 0"><img src="${esc(snapImg(i[4] || k + '~1'))}" alt="" style="width:52px;height:78px;object-fit:cover;border-radius:6px"><span><b>${esc(x.n)}</b><br>${esc(x.p)}<br><button class="tlink" data-thalf="read|${esc(x.b)}">Read it</button><button class="tlink" data-thalf="no|${esc(x.b)}">Not that one</button><button class="tlink" data-thalf="ns|${esc(x.b)}">Not sure</button></span></div>`; }).join('')}</div>`; }
+let tHalfDone = [];
+/* from the reader's own shelf: owned, not read, not collected */
+function tNextUp(){ const P = tProfile(), pl = T0().pl || {}, R = []; Object.entries(shelf.series).forEach(([k, s]) => { if (!(s.v || []).length || s.fo || langOf(k) || tIsCol(k, s.n) || pl[k] === 'r' || tDropped(s.n)) return; const b = tBase(s.n), h = P.I.have.get(b); if (!h || h.rd || h.st || !(s.v || []).includes(1)) return; const se = snapEntry(k), x = tTraits(se ? se[0] : k, s.n, (se && se[1].m) || s.m); if (x.tr.length < 2) return; const c = Object.assign({ tr: x.tr, b, h: 'none' }, x.card || {}); const r = tScore(P, c, P.told); if (r.out && r.out !== 'content') return; const near = r.near || tNear(P, c); if (!near) return; R.push({ k, s, sc: r.sc || 0, near, c, yes: r.yes || [] }); });
+  return tOrder(R).slice(0, 3); }
+const tColKeys = () => { const C = tColT(); return Object.keys(shelf.series).filter(k => shelf.series[k] && shelf.series[k].n && tIsCol(k, shelf.series[k].n, C)); };
+function tCollect(){ const R = [], CK = tColKeys(); CK.forEach(k => { const i = info(k); (i.inStock || []).filter(p => !missHidden(k, p.vol)).slice(0, 3).forEach(p => R.push({ k, n: shelf.series[k].n, p })); });
+  /* collected, but nothing of it logged yet */
+  const hb = new Set(); Object.values(shelf.series).forEach(s => { if (s && s.n) hb.add(tBase(s.n)); }); tColList().filter(x => !hb.has(x.b)).forEach(x => { const q = Object.entries(SNAP.s).find(([q, e]) => tBase(e.n) === x.b && !langOf(q) && recOK(q, e) && (e.i || []).some(v => v[2] > 0)); if (q) q[1].i.filter(v => v[2] > 0).slice(0, 3).forEach(v => R.push({ k: q[0], n: q[1].n, nw: 1, p: { vol: v[0], price: v[1], handle: v[3], img: snapImg(v[4]) } })); });
+  /* other editions and side stories of what they collect */
+  const ownK = new Set(Object.keys(shelf.series).map(k => (snapEntry(k) || [])[0]).filter(Boolean)), ownB = tItems().have; CK.forEach(k => { const b = tBase(shelf.series[k].n); if (b.length < 7) return; let n = 0; Object.entries(SNAP.s).forEach(([q, e]) => { if (n >= 2 || ownK.has(q) || !recOK(q, e) || langOf(q)) return; const nb = normName(e.n); if (nb === normName(shelf.series[k].n) || !nb.includes(b)) return; const h = ownB.get(tBase(e.n)); if (h && h.own && normName(h.n) === nb) return; const v = (e.i || []).find(x => x[2] > 0); if (!v || R.some(x => x.p.handle === v[3])) return; n++; R.push({ k, n: e.n, ed: 1, p: { vol: v[0], price: v[1], handle: v[3], img: snapImg(v[4]) } }); }); }); return R; }
+function tasteHTML(){ const P = tProfile(), L = tPicks(), top = L.slice(0, tShow), N = tNextUp(), C = tCollect(), anyC = tColList().length > 0;
+  return tCardHTML(P) + (tPanel ? '' : `<h3 style="margin:4px 0 8px">✨ Picked for you</h3>${top.length ? top.map(tPickHTML).join('') : '<div class="empty">Nothing in stock fits right now. Check back after our next restock!</div>'}${L.length > tShow ? '<div class="row2" style="justify-content:center;margin:2px 0 14px"><button class="btn ghost" data-tact="more">Show me 3 more</button></div>' : ''}
+    ${N.length ? `<details class="st-sec"${ls.get('mme-tnx') ? ' open' : ''} data-tnx><summary style="cursor:pointer;font-weight:800;font-size:16px">📖 Read this next, from your shelf</summary><div style="display:grid;gap:8px;margin-top:10px">${N.map(x => `<button class="srow" data-topens="${esc(x.k)}" style="width:100%;text-align:left"><span>${esc(x.s.n)}<small>Like ${esc(tShort(x.near.it.n))}: ${esc(tList(x.near.both.map(t => T_SAY[t])))}</small></span></button>`).join('')}</div></details>` : ''}
+    ${anyC ? `<details class="st-sec" data-tcl open><summary style="cursor:pointer;font-weight:800;font-size:16px">🗃️ For your collection</summary><div style="display:grid;gap:8px;margin-top:10px">${C.length ? C.slice(0, 6).map(f => `<div class="find"><img src="${esc(f.p.img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><div class="t"><b>${esc(f.n)} Vol ${f.p.vol}</b><small>${f.nw ? 'Not on your shelf yet' : f.ed ? 'Another version of ' + esc(shelf.series[f.k].n) : 'Missing from your set'}</small></div><span class="price">$${(f.p.price || 0).toFixed(2)}</span><button class="btn gold sm" data-cart="${esc(f.p.handle)}">🛒 Add</button></div>`).join('') : '<p class="sub" style="margin:0">Nothing you’re missing from the series you collect is in stock right now.</p>'}</div></details>` : ''}`); }
+/* the small page behind a pick's cover */
+function tOpenPick(k){ const c = TC.k[k], e = SNAP.s[k]; if (!c || !e) return; const P = tProfile(), r = tScore(P, c, P.told), v1 = (e.i || []).find(x => x[2] > 0); const why = tWhy(c, r);
+  openSheet(`<div class="shead"><img src="${esc(snapImg((v1 || [])[4] || k + '~1'))}" alt="" style="width:92px;border-radius:8px"><div><h2>${esc(e.n)}${e.ln ? ' (Light Novel)' : ''}</h2><p class="sub" style="margin:0">${esc((e.m || {}).au || '')}${e.t ? ` · ${e.t} ${e.t === 1 ? 'volume' : 'volumes'}` : ''}${c.end ? ` · ${esc(c.end === 'stopped in English' ? 'the English run stopped early' : c.end)}` : ''}</p></div></div><p style="margin:12px 0 0">${esc(c.p)}</p>${why}${tNote(c) ? `<p class="sub" style="margin:10px 0 0">${esc(tNote(c))}</p>` : ''}
+    <div class="row2" style="margin-top:14px;flex-wrap:wrap">${v1 ? `<button class="btn gold" data-cart="${esc(v1[3])}">🛒 Add Vol ${v1[0]} · $${(+v1[1] || 0).toFixed(2)}</button>` : ''}<button class="btn ghost" data-tseen="${esc(c.b)}" data-shut>Already read it</button><button class="btn ghost" data-tdnf="${esc(k)}" data-shut>Started and dropped it</button><button class="btn ghost" data-tskip="${esc(c.b)}" data-shut>Not for me</button><button class="btn ghost" data-tact="shut">Close</button></div>`); track('taste-open'); }
+/* one line on a series page: why it might suit them, why it might not, or nothing */
+function tWhy(c, r){ if (r.out === 'told') return `<p class="tfit no">🤔 This might not be for you: you said no to ${esc(tList(r.no.map(i => T_ID[i].n)))}.</p>`; if (r.out) return ''; const y = tYesSay(r.yes || []).slice(0, 2), n = r.near && r.near.s > .55 ? r.near : null; if (!n && !y.length) return '';
+  return `<p class="tfit">💡 You’d like this because ${[n ? `${n.it.st >= 4 ? 'you gave' : n.it.rd ? 'you read' : 'you have'} <b>${esc(tShort(n.it.n))}</b>${n.it.st >= 4 ? (n.it.st >= 5 ? ' five stars' : ' four stars') : n.it.rd ? '' : ' on your shelf'}, and this one has ${esc(tList(n.both.map(t => T_SAY[t])))} too` : '', y.length ? `you said yes to ${esc(tList(y))}` : ''].filter(Boolean).join(', and ')}.</p>`; }
+function tFitHTML(key){ if (!tasteOn() || !TC || !SNAP || langOf(key)) return ''; const s = shelf.series[key], P = tProfile(); if (!s || P.I.n < 10) return ''; const b = tBase(s.n), h = P.I.have.get(b); if ((h && (h.rd || h.st)) || tDropped(s.n) || tIsCol(key, s.n)) return ''; const se = snapEntry(key), x = tTraits(se ? se[0] : key, s.n, (se && se[1].m) || s.m); if (x.card ? x.card.u : x.tr.length < 2) return '';
+  const c = Object.assign({ tr: x.tr, b, h: 'none', c: [] }, x.card || {}, { b }); return tWhy(c, tScore(P, c, P.told)); }
+/* three choices for the whole series, and a way out */
+function tPlanHTML(key){ if (!tasteOn()) return ''; const s = shelf.series[key]; if (!s || s.fo || s.tmp) return ''; const h = tItems().have.get(tBase(s.n)) || {}, D = tDropped(s.n), p = tIsCol(key, s.n) ? 'c' : (T0().pl || {})[key] || (h.rd || h.st ? 'r' : 'd');
+  if (D) return `<div class="tplan"><p class="sub" style="margin:0">🚫 You started this and dropped it${D.note ? `: “${esc(D.note)}”` : ''}. It won’t come up in your picks. <button class="tlink" data-tundnf="${esc(key)}">Undo</button></p></div>`;
+  return `<div class="tplan"><p class="sub" style="margin:0">This series is</p><div class="seg2" role="group" aria-label="What this series is to you"><button data-tpl="r" aria-pressed="${p === 'r'}">✓ One I’ve read</button><button data-tpl="d" aria-pressed="${p === 'd'}">🔖 To read someday</button><button data-tpl="c" aria-pressed="${p === 'c'}">🗃️ One I collect</button></div><p class="sub" style="margin:6px 0 0;font-size:13px">${p === 'c' ? 'Left out of your taste profile and picks. We’ll still look for the volumes you’re missing.' : 'Pick “One I collect” to leave it out of your taste profile.'}</p>${tAsk === key ? `<div class="tread"><b>What made you stop?</b> <span class="sub">(optional, only you see it)</span><textarea class="rv" id="tWhyTxt" rows="2" maxlength="200" style="min-height:52px;font-size:16px;margin-top:6px" placeholder="Too slow, hated the hero…"></textarea><div class="row2"><button class="btn sm" data-tdrop="${esc(key)}">Save</button><button class="btn ghost sm" data-tdropno>Never mind</button></div></div>` : `<button class="tlink" data-tdropask="${esc(key)}">I started it and dropped it</button>`}</div>`; }
+let tAsk = null;
+function tDrop(name, key, note){ const D = shelf.dnf = shelf.dnf || []; if (!tDropped(name)) D.unshift({ k: key && shelf.series[key] ? key : '', n: name, v: null, at: dayKey(), note: String(note || '').trim() }); save(); track('taste-drop'); toast('Got it. It won’t come up again.', () => { shelf.dnf = (shelf.dnf || []).filter(d => tBase(d.n) !== tBase(name)); if (!shelf.dnf.length) delete shelf.dnf; save(); tPaint(); }); }
+function tOffSet(off){ tPanel = ''; tDraft = null; tSet({ off: off ? 1 : null }); track(off ? 'taste-off' : 'taste-on'); tPaint(); toast(off ? 'Turned off. It’s in App settings, under your name, if you want it back.' : 'Your taste profile is back on'); }
+document.addEventListener('click', e => { const g = q => e.target.closest && e.target.closest(q); let b;
+  if (b = g('[data-topen]')) return tOpenPick(b.dataset.topen); if (b = g('[data-topens]')) return openSeries(b.dataset.topens);
+  if (b = g('[data-tlike]')) return tOpenLike(b.dataset.tlike); if (g('[data-tbehm]')){ tBehN += 8; return tRedraw(); }
+  if (b = g('[data-tcol]')){ if (b.hasAttribute('data-shut')) closeSheet(); return tMark(b.dataset.tcol, b.dataset.tn, true); } if (b = g('[data-tuncol]')) return tMark(b.dataset.tuncol, b.dataset.tn, false);
+  if (b = g('[data-tseen]')){ const x = b.dataset.tseen; if (b.hasAttribute('data-shut')) closeSheet(); tSet({ seen: (T0().seen || []).concat(x) }, 'Noted, you’ve read it. Your shelf didn’t change.'); tPaint(); return; }
+  if (b = g('[data-tskip]')){ const x = b.dataset.tskip; if (b.hasAttribute('data-shut')) closeSheet(); tSet({ skip: (T0().skip || []).concat(x) }, 'OK, that one’s gone from your picks'); track('taste-skip'); tPaint(); return; }
+  if (b = g('[data-tdnf]')){ const n = SNAP.s[b.dataset.tdnf].n; closeSheet(); tDrop(n, '', ''); tPaint(); return; }
+  if (b = g('[data-tpl]')){ if (!current) return; const pl = Object.assign({}, T0().pl); pl[current] = b.dataset.tpl; tSet({ pl }); track('taste-plan-' + b.dataset.tpl); toast({ r: 'Marked as read. Tap Read above to log single volumes.', d: 'On your someday list', c: 'You collect this one, so it won’t count toward your taste' }[b.dataset.tpl], null, null, 3600); renderSeries(current); return; }
+  if (b = g('[data-tdropask]')){ tAsk = b.dataset.tdropask; renderSeries(current); const t = $('#tWhyTxt'); if (t) t.focus(); return; } if (g('[data-tdropno]')){ tAsk = null; renderSeries(current); return; }
+  if (b = g('[data-tdrop]')){ const k = b.dataset.tdrop, t = ($('#tWhyTxt') || {}).value; tAsk = null; tDrop(shelf.series[k].n, k, t); renderSeries(current); return; }
+  if (b = g('[data-tundnf]')){ const n = shelf.series[b.dataset.tundnf].n; shelf.dnf = (shelf.dnf || []).filter(d => tBase(d.n) !== tBase(n)); if (!shelf.dnf.length) delete shelf.dnf; save(); renderSeries(current); return; }
+  if (b = g('[data-tfam]')){ const D = tDraft, x = 'f:' + b.dataset.tfam; tKeep(); D.drop = D.drop.includes(x) ? D.drop.filter(y => y !== x) : D.drop.concat(x); return tRedraw(); }
+  if (b = g('[data-tq]')){ const D = tDraft, i = b.dataset.tq; tKeep(); if (D.add.includes(i)){ D.add = D.add.filter(x => x !== i); D.drop.push(i); } else if (D.drop.includes(i)) D.drop = D.drop.filter(x => x !== i); else D.add.push(i); return tRedraw(); }
+  if (b = g('[data-trm]')){ const [f, x] = b.dataset.trm.split('|'); tKeep(); const R = tDraft.r; if (f === 'col') tDraft.col = tDraft.col.filter(y => y.b !== x); else if (f === 't') R.t = R.t.filter(y => y.b !== x); else R[f] = R[f].filter(y => y !== x); return tRedraw(); }
+  if (b = g('[data-thalf]')){ const [a, x] = b.dataset.thalf.split('|'); tKeep(); tHalfDone.push(x); if (a === 'read'){ tDraft.seen = (tDraft.seen || []).concat(x); toast('Noted, you’ve read it'); tHalf = null; } return tRedraw(); }
+  if (!(b = g('[data-tact]'))) return; const a = b.dataset.tact;
+  if (a === 'shut') return closeSheet(); if (a === 'open'){ tOpenCard = true; return tRedraw(); }
+  if (a === 'ok'){ tOpenCard = false; if (!T0().ok){ tSet({ ok: 1 }); track('taste-ok'); toast('Glad it fits!'); } return tRedraw(); }
+  if (a === 'fix'){ tPanel = 'fix'; tDraft = null; tHalf = null; tHalfDone = []; track('taste-fix'); return tRedraw(); }
+  if (a === 'cancel'){ tPanel = ''; tDraft = null; tHalf = null; return tRedraw(true); }
+  if (a === 'fill'){ tDraft.txt = window.TASTE_FILL; tDraft.r = null; return tRedraw(); }
+  if (a === 'read'){ tKeep(); const R = tReadNow(tDraft); tHalf = R.half; track('taste-read'); return tRedraw(); }
+  if (a === 'save'){ tKeep(); const D = tDraft; if (D.txt.trim() && D.txt !== D.rtxt && (D.txt !== (T0().txt || '') || !D.r))tReadNow(D); if (!D.txt.trim()) D.r = null; const R = D.r || { yes: [], no: [], t: [] }; tShow = 3; tPanel = ''; tDraft = null; tHalf = null; tOpenCard = true;
+    const was = tColList(), old = (T0().t || []).filter(x => x.say === 'col'), minus = was.filter(x => !D.col.some(y => y.b === x.b)), plus = D.col.filter(x => !was.some(y => y.b === x.b)); let q = tColFields(minus, false, R.t.concat(old)); q = tColFields(plus, true, q.t, q.pl);
+    tSet({ txt: D.txt.trim(), yes: R.yes, no: R.no, t: q.t, pl: q.pl, add: D.add, drop: D.drop, seen: (T0().seen || []).concat(D.seen || []), ok: null }); toast('Saved. Your picks changed to match.'); track('taste-save'); return tRedraw(true); }
+  if (a === 'erase'){ tSet({ txt: null, yes: null, no: null, t: null, add: null, drop: null, ok: null }, 'Erased. Your picks go by your shelf again.'); return tRedraw(); }
+  if (a === 'off') return tOffSet(true); if (a === 'more'){ tShow += 3; track('taste-more'); return tRedraw(); } });
+document.addEventListener('toggle', e => { const d = e.target; if (d && d.matches && d.matches('[data-tbeh]')) tBeh = d.open; if (d && d.matches && d.matches('[data-tnx]')) ls.set('mme-tnx', d.open ? 1 : null); }, true);
+const tKeep = () => { const t = $('#tTxt'); if (t && tDraft) tDraft.txt = t.value; if (tDraft && tDraft.r) tDraft.rtxt = tDraft.txt; };
+let tNmC = null, tNmN = -1; const tNamesNow = () => { const mine = []; tEach((k, s) => mine.push(['', s.n, 1])); if (tNmC && tNmN === mine.length) return tNmC; tNmN = mine.length; const L = Object.entries(SNAP.s).map(([k, e]) => [k, e.n]).concat((window.TASTE_NAMES || []).map(n => ['', n]), Object.values(TC.k).flatMap(c => (c.sim || []).map(s => ['', s])), mine); return tNmC = tNameList(L); };
+function tRedraw(top){ const y = window.scrollY; renderRecsFinds(); if (top){ const b = $('#recsBox'); if (b) window.scrollTo(0, b.getBoundingClientRect().top + window.scrollY - 70); } else window.scrollTo(0, y); }
+/* App settings */
+function tasteSetHTML(){ if (!TASTE_ALL || PROF) return ''; return `<label style="display:flex;gap:10px;align-items:flex-start;margin:10px 0 6px;cursor:pointer"><input type="checkbox" id="tasteOpt" style="margin-top:4px"${T0().off ? '' : ' checked'}><span>🪞 <b>Taste profile and picks</b><small class="sub" style="display:block">The card and picks in Finds, the “you’d like this” line on series pages, and the read, someday and collect choices.</small></span></label><label style="display:flex;gap:10px;align-items:flex-start;margin:10px 0 6px;cursor:pointer"><input type="checkbox" id="matOpt" style="margin-top:4px"${T0().mat ? ' checked' : ''}><span>🔞 <b>Show Mature books in my picks</b><small class="sub" style="display:block">For readers 18 and up. Off unless you turn it on.</small></span></label>`; }
+document.addEventListener('change', e => { if (e.target.id === 'tasteOpt') tOffSet(!e.target.checked); if (e.target.id === 'matOpt'){ tSet({ mat: e.target.checked ? 1 : null }); tPaint(); toast(e.target.checked ? 'Mature books can show up in your picks' : 'Mature books stay out of your picks'); } });
 /* ---------- wishlist + sell list ---------- */
 const BUY = { good: 2.5, low: 1, hc: 4 }; const CREDIT = 1.2; const buyOf = c => c === 'hc' ? BUY.hc : c === 'low' ? BUY.low : BUY.good; let listView = 'want';
 /* January 2027 buyback (Megan, Dec 29 2026): books in good or better condition get $3.50 each in store credit, Jan 1 to Jan 31 Eastern. Cash, hardcovers and $1 books don't change.
@@ -3784,7 +4107,7 @@ function mvdDrop(X, Y){ const m = (Y.ach || {}).mvd || {}, mine = (X.ach || {}).
   Object.keys(m).forEach(id => { if (mine[id]) return; const i = id.indexOf('#'), d = id.slice(0, i), t = id.slice(i + 1); if (!(o.rl[d] || []).includes(t) || ((Y.rl || {})[d] || []).includes(t)) return;
     if (!o.gone.length){ o.log = Object.assign({}, o.log); o.rl = Object.assign({}, o.rl); } o.gone.push(t); o.rl[d] = o.rl[d].filter(x => x !== t); if (!o.rl[d].length) delete o.rl[d]; const n = Math.max((o.log[d] || 0) - 1, (o.rl[d] || []).length); if (n > 0) o.log[d] = n; else delete o.log[d]; });
   return o; }
-function combine(a, b){ a = keyFix(a); b = keyFix(b); const out = JSON.parse(JSON.stringify(a)); if (b.rs && b.rs > (a.rs || 0)) out.rs = b.rs; ['hid', 'gapn'].forEach(f => { const x = sideNew(a[f], b[f]); if (x) out[f] = JSON.parse(JSON.stringify(x)); }); const uni = (x, y) => [...new Set((x||[]).concat(y||[]))].sort((p,q)=>p-q);
+function combine(a, b){ a = keyFix(a); b = keyFix(b); const out = JSON.parse(JSON.stringify(a)); if (b.rs && b.rs > (a.rs || 0)) out.rs = b.rs; ['hid', 'gapn', 'taste'].forEach(f => { const x = sideNew(a[f], b[f]); if (x) out[f] = JSON.parse(JSON.stringify(x)); }); const uni = (x, y) => [...new Set((x||[]).concat(y||[]))].sort((p,q)=>p-q);
   /* things only the other copy has must survive a combine (Nov 28 2026: unlocked skins, challenge history, card frame, Collector-only mode, order totals and the friend feed were dropped) */
   try { out.ach = keepBoth(a.ach || {}, JSON.parse(JSON.stringify(b.ach || {}))); ['card','xpm','orders','feed','cm'].forEach(f => { if (out[f] == null && b[f] != null) out[f] = JSON.parse(JSON.stringify(b[f])); });
     if (a.xpm && b.xpm && (b.xpm.mk > a.xpm.mk || (a.xpm.mk === b.xpm.mk && b.xpm.base < a.xpm.base))) out.xpm = JSON.parse(JSON.stringify(b.xpm)); } catch(e){}
@@ -3973,7 +4296,7 @@ function keepAccount(base, old, { since = null, reads = false } = {}){ base = ke
   const S = {}, eo = {}; Object.entries(old.series || {}).forEach(([k, s]) => { if (isNew(s)){ S[k] = s; if ((old.eo || {})[k]) eo[k] = old.eo[k]; } });
   const L = Object.assign({}, old, { series: S, eo: Object.keys(eo).length ? eo : null, rmv: null, gone: null, rs: null, share: undefined });
   if (L.ach && L.ach.edo) L.ach = Object.assign({}, L.ach, { edo: Object.fromEntries(Object.entries(L.ach.edo).filter(([k]) => S[k])) });
-  if (!reads){ const day = dayKey(new Date(since || 0)), cut = o => Object.fromEntries(Object.entries(o || {}).filter(([d]) => d >= day)); Object.assign(L, { log: cut(old.log), rl: cut(old.rl), other: Object.fromEntries(Object.entries(old.other || {}).filter(([, o]) => o && (o.rm || 0) > (since || 0))), ach: {}, card: null, xpm: null, orders: null, feed: null, visit: null, rec: null, recBuy: null, boxIn: null, dnf: null, goal: {}, wst: null }); }
+  if (!reads){ const day = dayKey(new Date(since || 0)), cut = o => Object.fromEntries(Object.entries(o || {}).filter(([d]) => d >= day)); Object.assign(L, { log: cut(old.log), rl: cut(old.rl), other: Object.fromEntries(Object.entries(old.other || {}).filter(([, o]) => o && (o.rm || 0) > (since || 0))), ach: {}, card: null, xpm: null, orders: null, feed: null, visit: null, rec: null, recBuy: null, boxIn: null, dnf: null, goal: {}, wst: null, taste: old.taste && (old.taste.at || 0) > (since || 0) ? old.taste : null }); }
   const out = combine(base, cp(L)); if (base.rs || old.rs) out.rs = Math.max(base.rs || 0, old.rs || 0);
   if (reads){ const O = out.other = out.other || {}; const put = (k, s) => { if (!s || !((s.r || []).length || s.st || s.rv || Object.keys(s.vr || {}).length)) return; const T = out.series[k], D = T || (O[k] = O[k] || { n: s.n, rm: Date.now(), ...(s.m ? { m: s.m } : {}) });
       if ((s.r || []).length) D.r = uni(D.r, s.r); if (s.st && !D.st) D.st = s.st; if (s.rv && !D.rv) D.rv = s.rv; if (s.vr) D.vr = Object.assign({}, s.vr, D.vr || {}); };
@@ -4142,7 +4465,7 @@ function photoMailto(){ const em = acct && acct.email || ''; const subj = 'Colle
   return 'mailto:themagesemporium@gmail.com?' + 'subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(body); }
 function openAcct(focus){ setTimeout(() => { try { ui2Acct(); } catch(e){} }, 0); current = null; openSheet(`<h2>${ACCT.client && !window.claude ? 'Account & backup' : 'Backup'}</h2>${profRow()}${giftRow()}<div id="acctSlot">
     <details class="mnu" id="mnuAcct"><summary id="mnuAcctT">🔑 Log in</summary></details>
-    <details class="mnu"><summary>⚙️ App settings</summary><label style="display:flex;gap:10px;align-items:flex-start;margin:10px 0 6px;cursor:pointer"><input type="checkbox" id="cmOpt" style="margin-top:4px"${cmOn() ? ' checked' : ''}><span>📚 <b>Collector-only mode</b><small class="sub" style="display:block">Hides levels, XP, achievements, your character, monthly challenges and Bingo. Your shelf, gaps, wishlist, reading log and friends all stay the same, and nothing you’ve earned is lost if you turn the fun stuff back on.</small></span></label></details>
+    <details class="mnu"><summary>⚙️ App settings</summary><label style="display:flex;gap:10px;align-items:flex-start;margin:10px 0 6px;cursor:pointer"><input type="checkbox" id="cmOpt" style="margin-top:4px"${cmOn() ? ' checked' : ''}><span>📚 <b>Collector-only mode</b><small class="sub" style="display:block">Hides levels, XP, achievements, your character, monthly challenges and Bingo. Your shelf, gaps, wishlist, reading log and friends all stay the same, and nothing you’ve earned is lost if you turn the fun stuff back on.</small></span></label>${tasteSetHTML()}</details>
     <details class="mnu"><summary>✨ Profile, updates & feedback</summary><p style="margin:8px 0 4px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-newsall>📰 What's new</button><button class="btn sm" data-avpick>🖼️ Change avatar</button><button class="btn sm" data-feedback>💬 Send feedback or report a bug</button></p></details>
     <details class="mnu" id="mnuIo"><summary>⤓ Back up or bring in a collection</summary></details>
     <details class="mnu" id="mnuPh"><summary>📸 Send us photos instead</summary></details>
@@ -4184,7 +4507,7 @@ function renderAcct(){ const el = $('#acctBox'); if (!el) return; const hb = $('
   const i = $('#acctInBtn'); if (i) i.onclick = acctLogin; const s2 = $('#acctSyncBtn'); if (s2) s2.onclick = acctSync;
   const o = $('#acctOutBtn'); if (o) o.onclick = async () => { if (ls.get('mme-dirty')) { try { await acctPush(); } catch(e){} } const idt = acct && acct.idt; acctOut(false); if (idt) location.href = ACCT.logout + '?' + new URLSearchParams({ id_token_hint: idt, post_logout_redirect_uri: redirectUri() }); }; }
 let acctBooted = false;
-async function acctBoot(){ if (window.claude || acctBooted) return; acctBooted = true; try { const c = await fetch('config.json', { cache: 'no-store' }); if (c.ok){ const j = await c.json(); if (j && j.acct) ACCT.client = j.acct; if (j && j.friends) FRIENDS_API = j.friends; if (j && j.wl1) WL1 = true; if (j && famSet(j.family)) return; } } catch(e){}
+async function acctBoot(){ if (window.claude || acctBooted) return; acctBooted = true; try { const c = await fetch('config.json', { cache: 'no-store' }); if (c.ok){ const j = await c.json(); if (j && j.acct) ACCT.client = j.acct; if (j && j.friends) FRIENDS_API = j.friends; if (j && j.wl1) WL1 = true; if (j && j.taste === 'off') TASTE_ALL = false; if (j && famSet(j.family)) return; } } catch(e){}
   if (!ACCT.client){ renderAcct(); acctUp = true; return; } await acctCallback(); renderAcct(); try { renderStart(); setTimeout(startWelcome, 500); } catch(e){} if (acct && acct.at) acctSync(); else liveFromHash(); acctUp = true;
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && acct && acct.at && !ls.get('mme-dirty')) acctSync(); else if (document.visibilityState === 'hidden' && acct && ls.get('mme-dirty')){ clearTimeout(acctT); acctSave(); } }); }
 /* ---------- share card (Instagram story size): same look as the old My Collection card; colors follow the top genre ---------- */
