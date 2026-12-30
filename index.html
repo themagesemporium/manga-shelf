@@ -2575,7 +2575,7 @@ const snapKey = (ser, ln) => handleize(baseName(ser)) + (ln ? '-ln' : '');
 function snapImg(u){ return !u ? '' : (u.startsWith('http') ? u : CDN + u); }
 function snapEntry(key){ if (!SNAP) return null; const s = shelf.series[key]; const ln = s ? isLN(key, s) : /-ln$/.test(key);
   { /* a built-in alias wins over the name-without-parentheses guess: "Sailor Moon (original Mixx/Tokyopop edition)" is the shop's Mixx Edition series, not plain Sailor Moon (Nov 29 2026) */ const a0 = AL0[normName(s ? s.n : key) + (ln ? '|ln' : '')]; if (a0 && SNAP.s[a0]) return [a0, SNAP.s[a0]]; }
-  const c = [key, key.replace(/-light-novel$/, '-ln')]; if (s) c.push(snapKey(s.n, ln)); for (const k of c){ if (SNAP.s[k]) return [k, SNAP.s[k]]; }
+  const c = [key, key.replace(/-light-novel$/, '-ln')]; if (s) c.push(snapKey(s.n, ln)); const nw = s && !WB.n.has(wbKey(key, s)); /* a book the shop lacks answers only to the names fixed in WB53 */ for (const k of c){ if (SNAP.s[k] && !(nw && SNAP.s[k].vx)) return [k, SNAP.s[k]]; }
   const q = normName(s ? s.n : key) + (ln ? '|ln' : ''); let nk = snapNorm.get(q);
   if (!nk && s && s.h){ /* added from a series page: when only a guessed name matches, the page it came from wins, so "Sherlock" (A Study in Pink) isn't Sherlock Bones (Megan, Dec 30 2026) */ const hk = String(s.h).replace(/^series-/, '').replace(/-light-novel$/, '-ln'), he = SNAP.s[hk]; if (he && !!he.ln === !!ln && normName(he.n).startsWith(normName(s.n))) return [hk, he, 'h']; }
   nk = nk || (SNAP.al && SNAP.al[q]) || AL0[q]; if (nk && SNAP.s[nk]) return [nk, SNAP.s[nk]]; return null; }
