@@ -830,7 +830,8 @@ function everDone(){
   const EO = shelf.eo || {}; let n = 0;
   new Set([...Object.keys(shelf.series), ...Object.keys(EO)]).forEach(k => { try {
     const s = shelf.series[k]; const L = live.get(k); const e = SNAP && SNAP.s ? SNAP.s[k] : null;
-    const total = Math.max(L && L.total ? L.total : 0, e && e.t ? +e.t : 0, s && s.fin ? s.fin : 0); if (!total) return;
+    const wq = wbKey(k, s), wt = wq && WB.t.has(wq) ? WB.t.get(wq) : L && L.total ? L.total : 0; /* names moved off a wrong book count as before, so nobody's points change (WB53) */
+    const total = Math.max(wt, WB.k.has(k) ? WB.k.get(k) : e && e.t ? +e.t : 0, s && s.fin ? s.fin : 0); if (!total) return;
     const own = new Set([...(s ? info(k).own : []), ...(EO[k] || [])]);
     for (let v = 1; v <= total; v++) if (!own.has(v)) return; n++;
   } catch(e){} });
@@ -2600,7 +2601,85 @@ async function snapCached(){ try { if (!SNAP_FAST || window.claude || !window.ca
 async function snapNewest(){ try { const c = await fetch('config.json', { cache: 'no-store' }); if (c.ok){ const j = await c.json(); if (j && j.snap) return j.snap; } } catch(e){} return null; }
 async function snapRefresh(used){ try { const url = await snapNewest(); if (!url || url === used) return; const r = await fetch(url); if (!r.ok) return; const S = await r.json(); if (!S || !S.s) return;
     useSnap(S); ls.set('mme-snapurl', url); try { renderAll(); renderFinds(); if (current) renderSeries(current); } catch(e){} } catch(e){} }
-function useSnap(S){ SNAP = S;
+/* Names that landed on the wrong book (Megan, Dec 30 2026: "Yes" to fixing the 53). "Phoenix" showed Marvel's, "Solfege" a music exercise book: leftovers in the snapshot from listings that were taken down.
+   Each row: the names readers typed, the wrong shop series ("~" = starts with), how its author starts (when the two share a name), and the right book: a shop series, or
+   [key, volumes (0 = not sure), author, publisher, genres, cover] for one the shop doesn't carry. A row only acts while the name still lands on that wrong series, so a real listing added later wins by itself.
+   Books the shop doesn't carry aren't listed in SNAP.s's own loop (not enumerable), so they never show in search or suggestions as something to buy.
+   Points stay exactly as they were: everDone() counts these with the number of volumes the wrong series had (WB.t for typed names, WB.k for shelf keys). */
+const WB53 = [
+  [["All or Nothing"],"all-or-nothing-how-trump-recaptured-america","Michael Wolff",["all-or-nothing",2,"Shikke","Yen Press","","G9781975372170"]],
+  [["Another"],"another","Paul Tremblay",["another",1,"Yukito Ayatsuji, Hiro Kiyohara","Yen Press","Horror, Mystery","G9780316245913"]],
+  [["Beautiful Things"],"beautiful-things-deluxe-limited-edition","Emily Rath","beautiful-things-the-complete-manga-collection"],
+  [["Blood Honey"],"blood-honey","Sean Peacock",["blood-honey",1,"Sakyou Yozakura","Blu","Yaoi/BL","G9781427818003"]],
+  [["Calling"],"i-m-calling-dibs","",["calling",1,"Miu Otsuki","Blu","Yaoi/BL","G9781427818232"]],
+  [["Canis"],"canis-a-novel","","canis-dead-mr-rain"],
+  [["Canis #1","Canis #2"],"canis-a-novel","","canis-dear-hatter"],
+  [["Cipher"],"cipher-decoding-my-ancestor-s-scandalous-secret-diaries","",["cipher",12,"Minako Narita","CMX","Drama, Romance","O2737769"]],
+  [["Citrus Plus"],"citrus","Saburouta",["citrus-plus",0,"Saburouta","Seven Seas","Yuri, Romance","G9781638585268"]],
+  [["Class Syndrome"],"~reversing-economy-class-syndrome","","glass-syndrome"],
+  [["Dolls"],"the-collector-s-encyclopedia-of-dolls","",["dolls",4,"Yumiko Kawahara","Viz","Horror, Supernatural","G9781591165088"]],
+  [["Family"],"the-family-book","","family-created-by-yuuya"],
+  [["Flutter"],"~flutter-and-dart-fundamentals","",["flutter",1,"Momoko Tenzen","June","Yaoi/BL","G9781569702741"]],
+  [["Four Corners"],"~four-corners-history-land","",["four-corners",1,"Kate McMurray","Dreamspinner Press","Romance","G9781613726976"]],
+  [["Frog"],"frog-and-other-essays","",["frog",1,"Mary Calmes","Dreamspinner Press","Romance","G9781641080200"]],
+  [["Good Morning"],"good-morning-morning","",["good-morning",1,"Ritsu Natsumizu","June","Yaoi/BL","G9781569702581"]],
+  [["Hey, Sensei?"],"~hey-sensei-funny","",["hey-sensei",1,"Yaya Sakuragi","June","Yaoi/BL","G9781569700471"]],
+  [["Incubus"],"incubus","Brandon Varnell",["incubus",3,"Yayoi Neko","Media Blasters","Yaoi/BL","G9781598832006"]],
+  [["Let's Talk About Us"],"~walk-with-me-let-s-talk-about-us","",["let-s-talk-about-us",1,"Samba Maekawa","Manga Planet","Yaoi/BL",""]],
+  [["Love Song"],"~love-song-a-briar-universe","",["love-song",1,"Keiko Nishi","Viz","Drama","G9781569312551"]],
+  [["Love Water"],"good-things-love-water","","love-water-ln"],
+  [["Make More Love and Peace"],"make-more-love-and-peace","Marcelle della Faille",["make-more-love-and-peace",1,"Takane Yonetani","","Yaoi/BL",""]],
+  [["Masca"],"masca","William R. Biers",["masca",0,"Kim Young-hee","CPM Manhwa","Fantasy, Romance","G9781586649791"]],
+  [["Missing"],"the-missing-o","","missing-kamikakushi-no-monogatari"],
+  [["Mobile Suit Gundam: Awakening, Escalation, Confrontation"],"mobile-suit-gundam-seed","",["mobile-suit-gundam-awakening-escalation-confrontation",1,"Yoshiyuki Tomino","Stone Bridge Press","Sci-Fi, Mecha","G9781611720051"]],
+  [["Mothers"],"a-stepmother-s-marchen","",["mothers",1,"Umi Kusahara","Glacier Bay Books","",""]],
+  [["Mysterious Love"],"~thornton-house-mysterious-love","",["mysterious-love",1,"Taishi Zaou","June","Yaoi/BL","G9781569700792"]],
+  [["Olympos"],"olympos","Dan Simmons",["olympos",1,"Aki","Yen Press","Fantasy","G9780316209502"]],
+  [["One Night Lesson"],"~one-night-stands-and-lesson-plans","",["one-night-lesson",1,"Ryo Takagi","June","Yaoi/BL","O14802286"]],
+  [["The One I Love"],"~the-one-i-love-a-friends-to-lovers","","the-one-i-love-clamp"],
+  [["Open the Door to Your Heart"],"open-the-door-to-your-heart","Pascale Victor",["open-the-door-to-your-heart",1,"Yugi Yamada","June","Yaoi/BL","O7583464"]],
+  [["Party"],"exit-party-a-novel","","party-yaoi"],
+  [["Princess Princess X"],"i-am-princess-x","","princess-princess-plus"],
+  [["Promise"],"promise","Chelle Bliss",["promise",1,"Lee Eun-young","DramaQueen","",""]],
+  [["Rascal Does Not Dream of Bunny Girl Senpai"],"rascal-does-not-dream-of-logical-witch","","rascal-does-not-dream-of-bunny-girl-senpai-ln"],
+  [["Return of the Prince"],"return-of-the-prince","Nana Malone",["return-of-the-prince",1,"Junko","June","Yaoi/BL","G9781569703687"]],
+  [["Rising Storm"],"star-wars-the-rising-storm","",["rising-storm",1,"Yuzuha Ougi","DramaQueen","Yaoi/BL","G9780976604525"]],
+  [["Romeo"],"~my-dark-romeo","",["romeo",1,"Ajia Watanabe","June","Yaoi/BL","G9781569704066"]],
+  [["Rush"],"game-x-rush","","rush-issue"],
+  [["Say Please"],"~say-please-louise","",["say-please",1,"Kano Miyamoto","Deux","Yaoi/BL","O3064845"]],
+  [["Sleepless Nights"],"sleepless-nights","Elizabeth Hardwick",["sleepless-nights",1,"Sachi Murakami","June","Yaoi/BL","G9781569702888"]],
+  [["Solfege"],"solfege","A Dannhauser","solfege-yaoi"],
+  [["Spring Fever"],"spring-fever-a-novel","",["spring-fever",1,"Yugi Yamada","Deux","Yaoi/BL","O2131945"]],
+  [["Starfighter"],"~the-last-starfighter","",["starfighter",0,"HamletMachine","","Yaoi/BL",""]],
+  [["Stay Close to Me"],"~stay-close-to-me-the-bestselling","",["stay-close-to-me",1,"Yaya Sakuragi","June","Yaoi/BL","G9781569701423"]],
+  [["Stray Cat"],"the-stray-cat-handbook","",["stray-cat",1,"Halco","Blu","Yaoi/BL","G9781427818720"]],
+  [["Suki"],"suki-and-the-beautiful-day","","suki-a-like-story"],
+  [["The Devil's Trill"],"the-devil-s-trill","N.B. Saltsman",["the-devil-s-trill",1,"Sooyeon Won","NETCOMICS","","O880095"]],
+  [["The Summit"],"~the-summit-faith-beyond","",["the-summit",0,"Lee Young-hee","DramaQueen","Yaoi/BL","G9781933809540"]],
+  [["Try and I Love You"],"if-it-s-you-i-might-try-falling-in-love","",["try-and-i-love-you",0,"","Manga Planet","Yaoi/BL",""]],
+  [["Voices of Love"],"~the-4-voices-of-love","",["voices-of-love",1,"Kanae Hazuki","Luv Luv","Romance","O3064836"]],
+  [["Wild Honey"],"wild-honey","Joel Kilpatrick",["wild-honey",1,"Sei Takenaka","June","Yaoi/BL","G9781569702925"]],
+  [["Zero at the Bone"],"zero-at-the-bone","Christian Wiman",["zero-at-the-bone",1,"Jane Seville","Dreamspinner Press","Romance","O8027102"]]];
+let WB = { t: new Map(), k: new Map(), n: new Map() };
+const wbFile = u => String(u || '').split('?')[0].split('/').pop().replace(/_\d+x(\.\w+)$/, '$1').replace(/-\d{5,}(\.\w+)$/, '$1');
+const wbCover = c => !c ? '' : c[0] === 'O' ? 'https://covers.openlibrary.org/b/id/' + c.slice(1) + '-M.jpg' : 'https://books.google.com/books/content?vid=ISBN' + c.slice(1) + '&printsec=frontcover&img=1&zoom=1';
+function wbKey(k, s){ return s && !langOf(k) ? normName(s.n) + (isLN(k, s) ? '|ln' : '') : ''; }
+function wrongBooks(S){ if (S.wb){ WB = S.wb; return; } const W = { t: new Map(), k: new Map(), n: new Map() }, A = S.al = S.al || {}, byN = new Map(), put = [];
+  Object.entries(S.s).forEach(([k, e]) => { const q = normName(e.n) + (e.ln ? '|ln' : ''); if (!byN.has(q)) byN.set(q, k); });
+  const raw = k => { if (!W.k.has(k)) W.k.set(k, S.s[k] && S.s[k].t ? +S.s[k].t : 0); };
+  WB53.forEach(([names, from, au, to]) => names.forEach(n => { const q = normName(n), h = handleize(n), cur = S.s[h] ? h : byN.get(q) || A[q], e = cur && S.s[cur];
+    if (!e || !(from[0] === '~' ? cur.startsWith(from.slice(1)) : cur === from) || !String((e.m || {}).au || '').startsWith(au) || (typeof to === 'string' && !S.s[to])) return;
+    put.push([q, cur, e, to, n]); }));
+  put.forEach(([q, cur, e, to, n]) => { const own = normName(e.n) === q; const k = typeof to === 'string' ? to : to[0]; raw(cur); raw(k); raw(handleize(n)); W.t.set(q, e.t || 0);
+    W.n.set(q, { k, au: (e.m || {}).au || '', oc: new Set((e.i || []).filter(x => x[4]).map(x => wbFile(snapImg(x[4])))) });
+    if (own) delete S.s[cur];
+    if (typeof to !== 'string' && !(S.s[k] && S.s[k].vx)) Object.defineProperty(S.s, k, { configurable: true, writable: true, enumerable: false, value: { n, ln: 0, t: to[1], i: [], vx: 1, cv: wbCover(to[5]), m: { au: to[2], pub: to[3], gen: to[4] } } });
+    A[q] = k; });
+  { /* Phoenix: the shop's volumes 4 to 12 are Tezuka's; the author and volumes 1 to 3 were Marvel's */ const e = S.s.phoenix; if (e && /^Stephanie Phillips/.test((e.m || {}).au || '')){ const bad = (e.i || []).filter(x => /^9781302/.test(String(x[5] || ''))); raw('phoenix');
+    const o = { k: 'phoenix', au: e.m.au, oc: new Set(bad.filter(x => x[4]).map(x => wbFile(snapImg(x[4])))) }; ['phoenix', 'pheonix'].forEach(q => { W.n.set(q, o); W.t.set(q, e.t || 0); }); A.pheonix = 'phoenix';
+    S.s.phoenix = Object.assign({}, e, { i: e.i.filter(x => !bad.includes(x)), xh: bad.map(x => x[3]), cv: wbCover('G9781591160267'), m: { au: 'Osamu Tezuka', gen: 'Sci-Fi, Fantasy', aud: 'Seinen', pub: 'Viz', ss: 'Complete', ov: '12', os: 'Complete' } }); } }
+  Object.defineProperty(S, 'wb', { value: W }); WB = W; }
+function useSnap(S){ SNAP = S; try { wrongBooks(S); } catch(e){}
   { snapBar = new Map(); snapNorm = new Map(); snapPid = new Map(); Object.entries(SNAP.s).forEach(([k, e]) => { const nn = normName(e.n) + (e.ln ? '|ln' : ''); if (!snapNorm.has(nn)) snapNorm.set(nn, k); (e.i||[]).forEach(x => { if (x[5]) snapBar.set(String(x[5]), [k, x[0]]); if (x[6]) snapPid.set(String(x[6]), [k, x[0]]); }); Object.entries(e.x || {}).forEach(([t, L]) => L.forEach(x => { if (x[5]) snapBar.set(String(x[5]), [k, x[0], t]); if (x[6]) snapPid.set(String(x[6]), [k, x[0], t]); })); });
     try { edMigrate(); } catch(e){} try { langMigrate(); } catch(e){}
     if ((!crownsData || snapFromSnap.cr) && SNAP.cr){ crownsData = SNAP.cr; snapFromSnap.cr = true; } if ((!preorders || snapFromSnap.pre) && SNAP.pre){ preorders = SNAP.pre.map(x => ({ handle: x[0], title: x[1], ser: x[2], vol: x[3], rd: x[4], ln: !!x[5], price: x[6], img: snapImg(x[7]) })); snapFromSnap.pre = true; }
@@ -2619,7 +2698,8 @@ function applySnap(){ if (!SNAP) return; try { linkOtherReads(); } catch(e){} le
       const fn = u => String(u).split('?')[0].split('/').pop().replace(/_\d+x(\.\w+)$/, '$1').replace(/-\d{5,}(\.\w+)$/, '$1'); const imgs = (e.i || []).map(x => x[4]).filter(Boolean).map(snapImg);
       const wasE = s0.mk && s0.mk !== hit[0] && SNAP.s[s0.mk], oldC = !!(s0.c && wasE && !imgs.some(u => fn(u) === fn(s0.c)) && (wasE.i || []).some(x => x[4] && fn(snapImg(x[4])) === fn(s0.c))); /* the cover came from the series it was wrongly matched to */
       const wrongC = oldC || s0.c && /cdn\.shopify\.com/.test(s0.c) && imgs.length && !imgs.some(u => fn(u).replace(/[^a-z0-9]/gi, '').slice(0, 6).toLowerCase() === fn(s0.c).replace(/[^a-z0-9]/gi, '').slice(0, 6).toLowerCase());
-      if ((s0.mk && s0.mk !== hit[0]) || wrongC){ if (wrongC) delete s0.c; delete s0.m; } s0.mk = hit[0]; }
+      if ((s0.mk && s0.mk !== hit[0]) || wrongC){ if (wrongC) delete s0.c; delete s0.m; } s0.mk = hit[0];
+      const w = WB.n.get(wbKey(k, s0)); if (w && w.k === hit[0]){ if (s0.c && !s0.cvm && w.oc.has(fn(s0.c))) delete s0.c; if (s0.m && w.au && s0.m.au === w.au) delete s0.m; } if (e.cv && !s0.cvm && (!s0.c || autoCov(s0.c)) && !imgs.length) s0.c = e.cv; /* moved off a wrong book: its cover and author go too */ }
     const items = snapItems(e);
     live.set(k, { at: Date.now(), v2: 1, items, total: hit[2] && Math.max(0, ...ints(s0), ...(s0.want || [])) > (e.t || 0) ? 0 /* the shop lists only a part of it, so its count isn't the whole series */ : e.t || 0, snap: SNAP.at });
     const s = shelf.series[k]; if (e.m && !s.m) s.m = { a: e.m.aud || '', g: e.m.gen ? String(e.m.gen).split(/,\s*/).filter(Boolean) : [], au: e.m.au || '', p: e.m.pub || '' };
@@ -2689,13 +2769,13 @@ const volOf = t => { const m = String(t).match(/\b(?:Vol\.?|Volume)\s*(\d+(?:\.\
 function collHandle(sk, e){ return 'series-' + sk.replace(/-ln$/, '') + (e && e.ln ? '-light-novel' : ''); }
 const LQ = `products(first:250){nodes{handle title availableForSale priceRange{minVariantPrice{amount}} featuredImage{url(transform:{maxWidth:240})} variants(first:1){nodes{id}}}}`;
 function liveItems(nodes, e, old){ const by = new Map(); const isb = new Map((old || []).map(p => [p.handle, p.isbn]));
-  nodes.forEach(n => { if (/pre-?order/i.test(n.title) || /pre-?order/.test(n.handle)) return; const v = volOf(n.title) ?? (e.i.length === 1 ? e.i[0][0] : null); if (v == null) return;
+  nodes.forEach(n => { if (/pre-?order/i.test(n.title) || /pre-?order/.test(n.handle) || (e.xh && e.xh.includes(n.handle))) return; const v = volOf(n.title) ?? (e.i.length === 1 ? e.i[0][0] : null); if (v == null) return;
     const it = { vol: Math.round(v), price: +n.priceRange.minVariantPrice.amount, inv: n.availableForSale ? 1 : 0, handle: n.handle, img: n.featuredImage ? n.featuredImage.url : '', title: n.title, ser: e.n, sv: e.t || 0, isbn: isb.get(n.handle) || '', vid: n.variants.nodes[0] && n.variants.nodes[0].id };
     const ex = by.get(it.vol); if (!ex || (it.inv > ex.inv) || (it.inv === ex.inv && it.price < ex.price)) by.set(it.vol, it); });
   return [...by.values()].sort((a, b) => a.vol - b.vol); }
 let cartTrackT = null; function cartTrack(){ clearTimeout(cartTrackT); cartTrackT = setTimeout(() => { try { if (!FRIENDS_API || !acct || !acct.at) return; fapi('/cart/track', cart && cart.id ? { id: cart.id, n: cart.n || 0 } : { n: 0 }).catch(() => {}); } catch(e){} }, 1500); }
 async function sfq(query, variables){ const r = await fetch(SF, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query, variables }) }); return r.json(); }
-async function liveStock(key, out){ if (window.claude || !navigator.onLine) return; const hit = snapEntry(key); if (!hit) return; const [sk, e] = hit;
+async function liveStock(key, out){ if (window.claude || !navigator.onLine) return; const hit = snapEntry(key); if (!hit || hit[1].vx) return; const [sk, e] = hit;
   try { const j = await sfq(`{c:collection(handle:${JSON.stringify(collHandle(sk, e))}){${LQ}}}`); const c = j.data && j.data.c;
     if (c && c.products.nodes.length){ const items = liveItems(c.products.nodes, e, out.items); if (items.length){ out.items = items; out.fresh = 1; out.at = Date.now(); if (current === key) renderSeries(key); renderFinds(); return; } }
     const its = out.items.filter(p => p.handle).slice(0, 120); if (!its.length) return;
@@ -2705,7 +2785,7 @@ async function liveStock(key, out){ if (window.claude || !navigator.onLine) retu
 // refresh every series on the shelf from the store (Finds + wishlist alerts), at most every 30 minutes
 let liveAllAt = 0, liveAllBusy = false;
 async function liveAll(force){ if (window.claude || !navigator.onLine || liveAllBusy || (!force && Date.now() - liveAllAt < 30*60e3)) return; if (!SNAP) await loadSnap(); if (!SNAP) return; liveAllBusy = true; liveAllAt = Date.now();
-  const list = []; Object.keys(shelf.series).forEach(k => { if (langOf(k)) return; const h = snapEntry(k); if (h) list.push([k, h[0], h[1]]); });
+  const list = []; Object.keys(shelf.series).forEach(k => { if (langOf(k)) return; const h = snapEntry(k); if (h && !h[1].vx) list.push([k, h[0], h[1]]); });
   for (let i = 0; i < list.length; i += 10){ const ch = list.slice(i, i + 10);
     try { const j = await sfq('{' + ch.map((x, n) => `c${n}:collection(handle:${JSON.stringify(collHandle(x[1], x[2]))}){${LQ}}`).join(' ') + '}');
       ch.forEach((x, n) => { const c = j.data && j.data['c' + n]; if (!c || !c.products.nodes.length) return; const old = live.get(x[0]); const items = liveItems(c.products.nodes, x[2], old && old.items); if (items.length) live.set(x[0], Object.assign({}, old || {}, { at: Date.now(), v2: 1, items, total: x[2].t || (old && old.total) || 0, fresh: 1 })); }); } catch(e){}
@@ -2799,11 +2879,11 @@ let detV = null, detDay = null, current = null, tapMode = null, loanDir = 'out',
 function openSeries(key){ if (tasteOn() && !TC) loadTC().then(() => { if (TC && current === key) renderSeries(key); }); tAsk = null; detV = null; detDay = null; tapMode = null; current = key; renderSeries(key); loadAbout(key); loadInfo(key); $('#scrim').classList.add('on'); $('#sheet').classList.add('on'); $('#sheet').scrollTop = 0;
   if (!langOf(key) && mcp){ const c = live.get(key); if (!c || Date.now() - c.at > 6*3600e3) loadLive(key); } }
 let liveState = {};
-function collHandle(key){ const s = shelf.series[key]; if (s.h) return s.h; return 'series-' + key.replace(/-ln$/, '-light-novel'); }
+function collHandle(key){ const s = shelf.series[key]; const w = s && WB.n.get(wbKey(key, s)); if (w && w.k !== 'phoenix'){ const e = SNAP && SNAP.s[w.k]; return !e || e.vx ? '' : 'series-' + w.k.replace(/-ln$/, '-light-novel'); } /* not the wrong book's page */ if (s.h) return s.h; return 'series-' + key.replace(/-ln$/, '-light-novel'); }
 async function loadAbout(key){
   if (about.has(key) || langOf(key)) return;
   about.set(key, { loading: true });
-  const h = collHandle(key);
+  const h = collHandle(key); if (!h || WB.n.get(wbKey(key, shelf.series[key]))?.k === 'phoenix'){ about.set(key, { desc: '', ra: [], handle: '' }); return; }
   if (!mcp){ // the app: tokenless storefront API (series page description, else the Vol 1 listing's)
     try { const j = await sfq(`{c:collection(handle:${JSON.stringify(h)}){handle description}}`); let desc = (j.data && j.data.c && j.data.c.description || '').replace(/(Browse )?every volume we (have|carry)[\s\S]*$/i, '').trim();
       if (!desc){ const hit = snapEntry(key); const v1 = hit && (hit[1].i || []).find(x => x[3]); if (v1){ const p = await sfq(`{p:product(handle:${JSON.stringify(v1[3])}){description}}`); desc = (p.data && p.data.p && p.data.p.description || '').trim(); const parts = desc.split(/\n{2,}|(?<=\.)\s{2,}/); desc = (parts[parts.length - 1] || desc).slice(0, 600); } }
