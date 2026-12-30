@@ -4,5 +4,7 @@
   "friends": "https://mme-friends.themagesemporium.workers.dev",
   "wl1": true,
   "family": "all",
-  "gaps": "all"
+  "gaps": "all",
+  "roulette": "off",
+  "match": "off"
 }
