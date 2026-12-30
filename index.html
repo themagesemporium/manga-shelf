@@ -2660,11 +2660,11 @@ const WB53 = [
   [["Voices of Love"],"~the-4-voices-of-love","",["voices-of-love",1,"Kanae Hazuki","Luv Luv","Romance","O3064836"]],
   [["Wild Honey"],"wild-honey","Joel Kilpatrick",["wild-honey",1,"Sei Takenaka","June","Yaoi/BL","G9781569702925"]],
   [["Zero at the Bone"],"zero-at-the-bone","Christian Wiman",["zero-at-the-bone",1,"Jane Seville","Dreamspinner Press","Romance","O8027102"]]];
-let WB = { t: new Map(), k: new Map(), n: new Map() };
+let WB = { t: new Map(), k: new Map(), n: new Map(), b: new Set() };
 const wbFile = u => String(u || '').split('?')[0].split('/').pop().replace(/_\d+x(\.\w+)$/, '$1').replace(/-\d{5,}(\.\w+)$/, '$1');
 const wbCover = c => !c ? '' : c[0] === 'O' ? 'https://covers.openlibrary.org/b/id/' + c.slice(1) + '-M.jpg' : 'https://books.google.com/books/content?vid=ISBN' + c.slice(1) + '&printsec=frontcover&img=1&zoom=1';
-function wbKey(k, s){ return s && !langOf(k) ? normName(s.n) + (isLN(k, s) ? '|ln' : '') : ''; }
-function wrongBooks(S){ if (S.wb){ WB = S.wb; return; } const W = { t: new Map(), k: new Map(), n: new Map() }, A = S.al = S.al || {}, byN = new Map(), put = [];
+function wbKey(k, s){ if (!s || langOf(k)) return ''; const l = isLN(k, s) ? '|ln' : '', q = normName(s.n) + l; if (WB.n.has(q)) return q; const b = normName(baseName(s.n)) + l; return WB.b.has(b) ? b : q; } /* "Wild Honey (Yaoi)" too, when it was on the same wrong book */
+function wrongBooks(S){ if (S.wb){ WB = S.wb; return; } const W = { t: new Map(), k: new Map(), n: new Map(), b: new Set() }, A = S.al = S.al || {}, byN = new Map(), put = [];
   Object.entries(S.s).forEach(([k, e]) => { const q = normName(e.n) + (e.ln ? '|ln' : ''); if (!byN.has(q)) byN.set(q, k); });
   const raw = k => { if (!W.k.has(k)) W.k.set(k, S.s[k] && S.s[k].t ? +S.s[k].t : 0); };
   WB53.forEach(([names, from, au, to]) => names.forEach(n => { const q = normName(n), h = handleize(n), cur = S.s[h] ? h : byN.get(q) || A[q], e = cur && S.s[cur];
@@ -2672,7 +2672,7 @@ function wrongBooks(S){ if (S.wb){ WB = S.wb; return; } const W = { t: new Map()
     put.push([q, cur, e, to, n]); }));
   put.forEach(([q, cur, e, to, n]) => { const own = normName(e.n) === q; const k = typeof to === 'string' ? to : to[0]; raw(cur); raw(k); raw(handleize(n)); W.t.set(q, e.t || 0);
     W.n.set(q, { k, au: (e.m || {}).au || '', oc: new Set((e.i || []).filter(x => x[4]).map(x => wbFile(snapImg(x[4])))) });
-    if (own) delete S.s[cur];
+    if (cur === handleize(n)) W.b.add(q); if (own) delete S.s[cur];
     if (typeof to !== 'string' && !(S.s[k] && S.s[k].vx)) Object.defineProperty(S.s, k, { configurable: true, writable: true, enumerable: false, value: { n, ln: 0, t: to[1], i: [], vx: 1, cv: wbCover(to[5]), m: { au: to[2], pub: to[3], gen: to[4] } } });
     A[q] = k; });
   { /* Phoenix: the shop's volumes 4 to 12 are Tezuka's; the author and volumes 1 to 3 were Marvel's */ const e = S.s.phoenix; if (e && /^Stephanie Phillips/.test((e.m || {}).au || '')){ const bad = (e.i || []).filter(x => /^9781302/.test(String(x[5] || ''))); raw('phoenix');
