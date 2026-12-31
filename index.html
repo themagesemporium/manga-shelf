@@ -834,13 +834,14 @@ function isLN(key, s){ return /-ln$|-light-novel$/.test(key) || /light novel|\(n
 function ints(s){ return s.v.filter(x => Number.isInteger(x) && x > 0); }
 /* Series completed: every volume 1..total owned at some point, counting the shelf now plus shelf.eo (books that left the shelf keep their credit; Megan, Nov 25 2026). */
 function everDone(){
+  const OLD_T = { aegis: 1, zesty: 1, 'orange-planet': 2, 'the-100-girlfriends-who-really-really-really-really-really-love-you': 19 };   /* Dec 30 2026: the shop's total for these was too low; a reader who had every volume up to the old total keeps the credit */
   const EO = shelf.eo || {}; let n = 0;
   new Set([...Object.keys(shelf.series), ...Object.keys(EO)]).forEach(k => { try {
     const s = shelf.series[k]; const L = live.get(k); const e = SNAP && SNAP.s ? SNAP.s[k] : null;
     const wq = wbKey(k, s), wt = wq && WB.t.has(wq) ? WB.t.get(wq) : L && L.total ? L.total : 0; /* names moved off a wrong book count as before, so nobody's points change (WB53) */
     const total = Math.max(wt, WB.k.has(k) ? WB.k.get(k) : e && e.t ? +e.t : 0, s && s.fin ? s.fin : 0); if (!total) return;
-    const own = new Set([...(s ? info(k).own : []), ...(EO[k] || [])]);
-    for (let v = 1; v <= total; v++) if (!own.has(v)) return; n++;
+    const own = new Set([...(s ? info(k).own : []), ...(EO[k] || [])]), need = OLD_T[k] ? Math.min(total, OLD_T[k]) : total;
+    for (let v = 1; v <= need; v++) if (!own.has(v)) return; n++;
   } catch(e){} });
   return n;
 }
@@ -2735,6 +2736,8 @@ function wrongBooks(S){ if (S.wb){ WB = S.wb; return; } const W = { t: new Map()
   Object.defineProperty(S, 'wb', { value: W }); WB = W; }
 function useSnap(S){ SNAP = S; try { wrongBooks(S); } catch(e){}
   { snapBar = new Map(); snapNorm = new Map(); snapPid = new Map(); Object.entries(SNAP.s).forEach(([k, e]) => { const nn = normName(e.n) + (e.ln ? '|ln' : ''); if (!snapNorm.has(nn)) snapNorm.set(nn, k); (e.i||[]).forEach(x => { if (x[5]) snapBar.set(String(x[5]), [k, x[0]]); if (x[6]) snapPid.set(String(x[6]), [k, x[0]]); }); Object.entries(e.x || {}).forEach(([t, L]) => L.forEach(x => { if (x[5]) snapBar.set(String(x[5]), [k, x[0], t]); if (x[6]) snapPid.set(String(x[6]), [k, x[0], t]); })); });
+    /* second listings of a volume (e.a, see tools/snap-builder.js): their ISBNs and product ids point at the same book; a listing that holds the volume's place always wins */
+    Object.entries(SNAP.s).forEach(([k, e]) => (e.a || []).forEach(x => { const h = x[3] ? [k, x[1], x[3]] : [k, x[1]]; if (x[0] && !snapBar.has(String(x[0]))) snapBar.set(String(x[0]), h); if (x[2] && !snapPid.has(String(x[2]))) snapPid.set(String(x[2]), h); }));
     try { edMigrate(); } catch(e){} try { langMigrate(); } catch(e){}
     if ((!crownsData || snapFromSnap.cr) && SNAP.cr){ crownsData = SNAP.cr; snapFromSnap.cr = true; } if ((!preorders || snapFromSnap.pre) && SNAP.pre){ preorders = SNAP.pre.map(x => ({ handle: x[0], title: x[1], ser: x[2], vol: x[3], rd: x[4], ln: !!x[5], price: x[6], img: snapImg(x[7]) })); snapFromSnap.pre = true; }
     if (!mcp) applySnap(); } }
