@@ -493,6 +493,7 @@ html:has(#sheet.on),html:has(#sheet.on) body,html:has(.vpop) body{overflow:hidde
 .seg{display:flex;gap:6px;margin:4px 0 14px}
 .seg button{flex:1;border:1px solid var(--line);background:var(--bg);padding:9px;border-radius:10px;font-weight:600}
 .seg button[aria-selected="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+[hidden]{display:none!important}
 .field{display:block;margin-bottom:10px}
 .field span{display:block;font-size:13px;font-weight:600;margin-bottom:4px}
 .field input{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:11px;padding:11px 12px}
@@ -1324,12 +1325,12 @@ function monthChal(){
   return { mk, label, list, doneN, sq, marks, win, bingoLines: won.length, marked, left, readsN: reads.length, fillBy, fitsOf, uniq, cand };
 }
 function openChal(){ const c = monthChal();
-  openSheet(`<h2>🎯 ${esc(c.label)} challenges</h2><p class="sub" style="margin-top:0">${c.left} day${c.left === 1 ? '' : 's'} left. New challenges and a new Bingo card every month, the same for every collector. Mark volumes as read (tap a series, then the 📖 on a volume) and they count automatically.</p>
+  openSheet(`<h2>🎯 ${esc(c.label)} challenges</h2><p class="sub" style="margin-top:0">${c.left ? `${c.left} day${c.left === 1 ? '' : 's'} left` : 'Last day'}. New challenges and a new Bingo card every month, the same for every collector. Mark volumes as read (tap a series, then the 📖 on a volume) and they count automatically.</p>
   <div class="chal">${c.list.map(x => `<div class="row${x.done ? ' done' : ''}"><b>${esc(x.t)}</b><small>${esc(x.d)} · ${x.n} of ${x.goal}</small><div class="bar"><i style="width:${Math.round(x.n / x.goal * 100)}%"></i></div></div>`).join('')}</div>
   <h3 style="margin:4px 0 2px">🎱 Manga Bingo</h3><p class="sub" style="margin:0 0 6px">Read a volume that fits a square to mark it (each volume fills one square). Five in a row (across, down or diagonal) is a Bingo! ${c.bingoLines ? `<b>You have ${c.bingoLines} Bingo${c.bingoLines > 1 ? 's' : ''}! 🎉</b>` : `${c.marked} of 24 squares marked.`}</p>
   <div class="bingo">${c.sq.map(([l], i) => `<div class="${i === 12 ? 'free' : c.marks[i] ? 'on' : ''}${c.win.has(i) ? ' win' : ''}"${i === 12 ? '' : ` data-bsq="${i}" role="button" tabindex="0" style="cursor:pointer"`}>${esc(l)}</div>`).join('')}</div>
   <p class="sub" style="margin:4px 0 0;text-align:center">Tap a square to see what on your shelf fits it.</p>
-  <p style="margin:10px 0 0;display:flex;gap:8px;flex-wrap:wrap"><a class="btn sm gold" href="${STORE}/products/manga-reading-bingo-${['january','february','march','april','may','june','july','august','september','october','november','december'][new Date().getMonth()]}-printable-pdf-english-spanish" target="_blank" rel="noopener">🖨️ This month's printable Bingo card</a><a class="btn sm ghost" href="${STORE}/products/manga-reading-bingo-yearly-kit" target="_blank" rel="noopener">📦 Printed Yearly Kit</a></p>
+  <p style="margin:10px 0 0;display:flex;gap:8px;flex-wrap:wrap"><a class="btn sm gold" href="${STORE}/products/manga-reading-bingo-yearly-pack-all-12-months-printable-pdf-english-spanish" target="_blank" rel="noopener">🖨️ Printable cards, all 12 months</a><a class="btn sm ghost" href="${STORE}/products/manga-reading-bingo-yearly-kit" target="_blank" rel="noopener">📦 Printed Yearly Kit</a></p>
   ${c.readsN ? '' : '<p class="sub">No volumes marked as read this month yet.</p>'}<p class="sub" style="margin:8px 0 0">Every challenge you finish, every Bingo line and a full blackout earn XP each month. Finish all 3 challenges for 🗓️ Challenger, and get a line for 🎱 Bingo! (see Achievements).</p>`); }
 /* Tap a Bingo square: list the volumes on your shelf that fit it, unread first (Megan, Nov 23 2026) */
 /* What filled a Bingo square: the volume counted, the other squares that volume also fits, and other reads this month that fit here (Megan, Nov 26 2026) */
@@ -1634,7 +1635,7 @@ function renderReadTab(){
   const el = $('#readBody'); if (!el) return;
   /* preview: this month's challenges and Bingo open from here instead of the character panel (Megan, Nov 29 2026) */
   if (UI2){ try { let h = $('#readChal'); if (!h){ h = document.createElement('div'); h.id = 'readChal'; $('#tab-reading').prepend(h); } const c = monthChal();
-    h.innerHTML = `<button type="button" data-gochal style="width:100%;text-align:left;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:12px 14px;margin:0 0 12px;display:flex;align-items:center;gap:12px;cursor:pointer"><span style="flex:1;min-width:0"><b style="display:block;font:700 16px var(--display)">🎱 Manga Bingo · 🎯 ${esc(c.label)} challenges</b><small style="display:block;color:var(--muted);font-size:13.5px">${c.bingoLines ? `Bingo! ${c.bingoLines} line${c.bingoLines > 1 ? 's' : ''}` : `${c.marked} of 24 squares`} · ${c.doneN} of ${c.list.length} challenges · ${c.left} day${c.left === 1 ? '' : 's'} left</small></span><span class="btn sm" style="flex:none">Open</span></button>`; } catch(e){} }
+    h.innerHTML = `<button type="button" data-gochal style="width:100%;text-align:left;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:12px 14px;margin:0 0 12px;display:flex;align-items:center;gap:12px;cursor:pointer"><span style="flex:1;min-width:0"><b style="display:block;font:700 16px var(--display)">🎱 Manga Bingo · 🎯 ${esc(c.label)} challenges</b><small style="display:block;color:var(--muted);font-size:13.5px">${c.bingoLines ? `Bingo! ${c.bingoLines} line${c.bingoLines > 1 ? 's' : ''}` : `${c.marked} of 24 squares`} · ${c.doneN} of ${c.list.length} challenges · ${c.left ? `${c.left} day${c.left === 1 ? '' : 's'} left` : 'last day'}</small></span><span class="btn sm" style="flex:none">Open</span></button>`; } catch(e){} }
   const L = shelf.log || {}, R = shelf.rl || {}; const st = streaks(); const now = new Date();
   if (!calM) calM = new Date(now.getFullYear(), now.getMonth(), 1);
   const keys = Object.keys(shelf.series); let books = 0, readN = 0; keys.forEach(k => { books += shelf.series[k].v.length; readN += (shelf.series[k].r||[]).length; });
@@ -1953,7 +1954,7 @@ function renderList1(){
   if (vmode === 'spine') return renderSpines(keys);
   if (vmode === 'shelf'){ const hue = n => { let h = 0; for (const c of n) h = (h*31 + c.charCodeAt(0)) % 360; return h; };
     $('#list').innerHTML = keys.map(k => { const i = I[k]; const u = coverOf(k); const n = i.s.n;
-      return `<button class="sh" data-k="${esc(k)}" title="${esc(n)}" aria-label="${esc(n)}${langOf(k) ? ', ' + langOf(k) + ' edition' : ''}, ${edCount(i.s) ? bookSay(i.s) : i.own.length + ' volumes'}${i.complete ? ', complete' : ''}"><span class="ph" style="background:hsl(${hue(n)} 50% 30%)">${esc(n)}</span>${u ? `<img src="${esc(u)}" alt="" loading="lazy" onload="if(this.naturalWidth<40||this.naturalHeight<40)this.remove()" onerror="this.remove()">` : ''}<b>${bookN(i.s)}${i.complete ? ' ✓' : ''}</b>${langOf(k) ? `<i class="lg" title="${esc(langOf(k))} edition">${lflag(langOf(k))[0]} ${lflag(langOf(k))[1]}</i>` : ''}</button>`; }).join(''); return; }
+      return `<button class="sh" data-k="${esc(k)}" title="${esc(n)}" aria-label="${esc(n)}${langOf(k) ? ', ' + langOf(k) + ' edition' : ''}, ${edCount(i.s) ? bookSay(i.s) : i.own.length + (i.own.length === 1 ? ' volume' : ' volumes')}${i.complete ? ', complete' : ''}"><span class="ph" style="background:hsl(${hue(n)} 50% 30%)">${esc(n)}</span>${u ? `<img src="${esc(u)}" alt="" loading="lazy" onload="if(this.naturalWidth<40||this.naturalHeight<40)this.remove()" onerror="this.remove()">` : ''}<b>${bookN(i.s)}${i.complete ? ' ✓' : ''}</b>${langOf(k) ? `<i class="lg" title="${esc(langOf(k))} edition">${lflag(langOf(k))[0]} ${lflag(langOf(k))[1]}</i>` : ''}</button>`; }).join(''); return; }
   if (compact){ $('#list').innerHTML = keys.map(k => { const i = I[k]; const nTxt = edCount(i.s) ? bookSay(i.s) + (i.own.length ? ` · ${i.total ? `${i.own.length}/${i.total}` : i.own.length} vol` : '') : i.total ? `${i.own.length}/${i.total}` : `${i.own.length}`;
     return `<button class="crow" data-k="${esc(k)}"><span class="nm">${FX.has(k) ? '⚠️ ' : ''}${langOf(k) ? lflag(langOf(k))[0] + ' ' : ''}${esc(i.s.n)}</span><span class="m">${nTxt}${i.gaps.length ? ` · ${i.gaps.length} gap${i.gaps.length>1?'s':''}` : ''}${i.complete ? ' · ✓' : ''}</span></button>`; }).join(''); return; }
   $('#list').innerHTML = keys.map(k => {
@@ -2229,7 +2230,12 @@ function openMsgs(){ current = null; FIXC = null; const L = [...fixMap().values(
 document.addEventListener('click', e => { if (e.target.closest('#calBtn')){ const t = document.querySelector('[data-tab="reading"]'); if (t) t.click(); setTimeout(() => { const c = document.querySelector('#readBody .cal'); if (c) c.closest('.st-sec').scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 150); return; } if (e.target.closest('#msgBtn,[data-openmsg]')) return openMsgs();
   { const fa = e.target.closest('[data-fbabout]'); if (fa){ const k = fa.dataset.fbabout; const nm = (shelf.series[k] || (shelf.other || {})[k] || {}).n || k; openMsgs(); setTimeout(() => { const t = $('#fbTxt'); if (t){ t.value = `About ${nm}: `; t.focus(); t.scrollIntoView({ block: 'center' }); } }, 50); return; } }
   if (e.target.closest('[data-fbsend]')){ const t = ($('#fbTxt') || {}).value; if (!t || !t.trim()) return toast('Type a message first'); const parts = []; let rest = t.trim(); while (rest.length > 1000){ let cut = rest.lastIndexOf(' ', 990); if (cut < 600) cut = 990; parts.push(rest.slice(0, cut).trim() + ' …'); rest = '… ' + rest.slice(cut).trim(); } parts.push(rest); const now = Date.now(); shelf.fb = (shelf.fb || []).concat(parts.map((x, i) => ({ t: x, at: now + i }))); save(); notifyShop(t.trim()); toast(acct && acct.at ? 'Sent. We’ll reply here.' : 'Saved. Log in so the shop can see it and reply.'); openMsgs(); } });
-function renderAll(){ FIXC = null; setTimeout(() => { try { msgUI(); } catch(e){} }, 0); try { renderStart(); } catch(e){} renderStats(); renderList(); try { const db = $('#dupBox'); if (db) db.innerHTML = findDups().length ? dupHTML() : ''; } catch(e){} try { renderLists(); } catch(e){} if (!$('#tab-stats').classList.contains('hidden')) renderStatsTab(); if (!$('#tab-reading').classList.contains('hidden')) renderReadTab(); }
+/* A series that joins the shelf after the app opened (a first book, an import, an account that has just loaded) gets the shop's volumes, stock and genres right away.
+   Until Dec 30 2026 only applySnap() at the start did that, so a new reader's Finds stayed blank until they closed the app and opened it again. */
+const joinTried = new Set();
+function snapJoin(){ if (mcp || !SNAP || window.claude) return; const nw = Object.keys(shelf.series).filter(k => { const s = shelf.series[k]; if (!s || !s.n || s.tmp || s.fo) return false; const L = live.get(k); if (L && !L.look && s.mk) return false; if (!L && joinTried.has(k)) return false; joinTried.add(k); return true; });
+  if (nw.length) applySnap(nw); }
+function renderAll(){ try { snapJoin(); } catch(e){} FIXC = null; setTimeout(() => { try { msgUI(); } catch(e){} }, 0); try { renderStart(); } catch(e){} renderStats(); renderList(); try { const db = $('#dupBox'); if (db) db.innerHTML = findDups().length ? dupHTML() : ''; } catch(e){} try { renderLists(); } catch(e){} if (!$('#tab-stats').classList.contains('hidden')) renderStatsTab(); if (!$('#tab-reading').classList.contains('hidden')) renderReadTab(); }
 $('#badges').onclick = e => { const t = e.target.closest('[data-b]'); if (!t) return; if (t.dataset.b === 'secret'){ openSheet(`<h2>🔒 Secret achievements</h2><p>${BADGES.filter(b => b[4] && b[2] < b[3]).length} achievements are hidden until you earn them. Keep collecting, reading, reviewing and lending to discover them.</p><div class="row2"><button class="btn ghost" data-close>Close</button></div>`); return; } const [name, how, have, need] = BADGES[+t.dataset.b];
   current = null;
   openSheet(`<h2>${name}</h2><p class="sub">${have >= need ? 'Earned!' : 'Not earned yet'}</p><p>${how}</p><div class="bprog"><i style="width:${Math.min(100, Math.round(have/need*100))}%"></i></div><p class="sub">${Math.min(have,need)} of ${need}${have>=need ? ' ✓' : ` · ${need-have} to go`}</p><div class="row2"><button class="btn ghost" data-close>Close</button></div>`); };
@@ -2261,7 +2267,7 @@ function openStat(kind){
     const all = keys.slice().sort((a,b) => shelf.series[b].v.length - shelf.series[a].v.length || nm(a).localeCompare(nm(b)));
     const tot = k => shelf.series[k].v.length; const sum = f => all.filter(f).reduce((s,k)=>s+tot(k),0);
     const lnB = sum(k => isLN(k, shelf.series[k])), flB = sum(k => langOf(k)), allB = sum(()=>true);
-    html = `<h2>Your books</h2><p class="sub">${allB} books · ${allB-lnB-flB} manga · ${lnB} light novels · ${flB} in other languages · ${all.reduce((s,k)=>s+(shelf.series[k].r||[]).length,0)} read. Biggest series first.</p>` +
+    html = `<h2>Your books</h2><p class="sub">${allB} book${allB === 1 ? '' : 's'} · ${allB-lnB-flB} manga · ${lnB} light novel${lnB === 1 ? '' : 's'} · ${flB} in other languages · ${all.reduce((s,k)=>s+(shelf.series[k].r||[]).length,0)} read. Biggest series first.</p>` +
       rowList(all.slice(0,40), k => (isLN(k, shelf.series[k]) ? 'Light novel' : langOf(k) ? langOf(k)[0].toUpperCase()+langOf(k).slice(1) : 'Manga'), k => tot(k)) +
       (all.length > 40 ? `<p class="sub">…and ${all.length-40} more series (see “series”).</p>` : '');
   }
@@ -2521,7 +2527,7 @@ const stubEmpty = s => !(s.v || []).length && !(s.want || []).length && !(s.r ||
 function dropStubs(keep){ Object.keys(shelf.series).forEach(k => { const s = shelf.series[k]; if (!s || !(s.tmp || s.fo)) return; if (s.fo){ foBack(k, k === keep); return; } if (k === keep) return; if (stubEmpty(s)) delete shelf.series[k]; else delete s.tmp; }); }
 function openVolPage(key, name, vol){ try { stopCam(); } catch(e){} if (!shelf.series[key]) shelf.series[key] = { n: name, v: [], t: Date.now(), tmp: 1 }; openSeries(key); detV = vol; renderSeries(key); }
 function save(){ xpPing(); dropStubs(current); try { goneFix(); rmTrack(); } catch(e){}
-  try { renderAll(); if (current) renderSeries(current); } catch(e){ console.error(e); }
+  try { renderAll(); renderFinds(); /* a book just added is no longer missing */ if (current) renderSeries(current); } catch(e){ console.error(e); }
   if (mode === 'local'){ ls.set('mme-shelf', shelf); acctQueue(); return; }
   if (!docRef) return;
   clearTimeout(saveT); dirty++;
@@ -2700,7 +2706,7 @@ function linkOtherReads(){ const O = shelf.other || {}; let ch = 0;
     else { const T = O[to] || (O[to] = { n: SNAP.s[sk].n }); if (O[k].vr) T.vr = Object.assign({}, O[k].vr, T.vr || {}); if (O[k].st && !T.st) T.st = O[k].st; if (O[k].rv && !T.rv) T.rv = O[k].rv; }
     delete O[k]; ch = 1; });
   if (ch) save(); }
-function applySnap(){ if (!SNAP) return; try { linkOtherReads(); } catch(e){} let miss = []; Object.keys(shelf.series).forEach(k => { const s0 = shelf.series[k]; if (langOf(k)){ if (!s0.c){ const en = snapNorm.get(normName(s0.n.replace(/\([^)]*\)/g, ' '))); const e0 = en && SNAP.s[en]; const im = e0 && (e0.i || []).find(x => x[4]); if (im) s0.c = snapImg(im[4]); else if ((s0.ct||0) < 2) miss.push(k); } return; } const hit = snapEntry(k); if (!hit){ const cv = SNAP.cv && SNAP.cv[normName(s0.n)]; if (!s0.c && cv) s0.c = snapImg(cv); else if (!s0.c && (s0.ct||0) < 2) miss.push(k); return; } const e = hit[1];
+function applySnap(only){ if (!SNAP) return; if (!only) try { linkOtherReads(); } catch(e){} let miss = []; (only || Object.keys(shelf.series)).forEach(k => { const s0 = shelf.series[k]; joinTried.add(k); if (langOf(k)){ if (!s0.c){ const en = snapNorm.get(normName(s0.n.replace(/\([^)]*\)/g, ' '))); const e0 = en && SNAP.s[en]; const im = e0 && (e0.i || []).find(x => x[4]); if (im) s0.c = snapImg(im[4]); else if ((s0.ct||0) < 2) miss.push(k); } return; } const hit = snapEntry(k); if (!hit){ const cv = SNAP.cv && SNAP.cv[normName(s0.n)]; if (!s0.c && cv) s0.c = snapImg(cv); else if (!s0.c && (s0.ct||0) < 2) miss.push(k); return; } const e = hit[1];
     { // a cover or genres copied from a different (wrongly matched) shop series get dropped and re-derived from the right one
       const fn = u => String(u).split('?')[0].split('/').pop().replace(/_\d+x(\.\w+)$/, '$1').replace(/-\d{5,}(\.\w+)$/, '$1'); const imgs = (e.i || []).map(x => x[4]).filter(Boolean).map(snapImg);
       const wasE = s0.mk && s0.mk !== hit[0] && SNAP.s[s0.mk], oldC = !!(s0.c && wasE && !imgs.some(u => fn(u) === fn(s0.c)) && (wasE.i || []).some(x => x[4] && fn(snapImg(x[4])) === fn(s0.c))); /* the cover came from the series it was wrongly matched to */
@@ -2708,10 +2714,10 @@ function applySnap(){ if (!SNAP) return; try { linkOtherReads(); } catch(e){} le
       if ((s0.mk && s0.mk !== hit[0]) || wrongC){ if (wrongC) delete s0.c; delete s0.m; } s0.mk = hit[0];
       const w = WB.n.get(wbKey(k, s0)); if (w && w.k === hit[0]){ if (s0.c && !s0.cvm && w.oc.has(fn(s0.c))) delete s0.c; if (s0.m && w.au && s0.m.au === w.au) delete s0.m; } if (e.cv && !s0.cvm && (!s0.c || autoCov(s0.c)) && !imgs.length) s0.c = e.cv; if (e.vx && !e.cv && !s0.cvm && autoCov(s0.c)) delete s0.c; /* moved off a wrong book: its cover and author go too */ }
     const items = snapItems(e);
-    live.set(k, { at: Date.now(), v2: 1, items, total: hit[2] && Math.max(0, ...ints(s0), ...(s0.want || [])) > (e.t || 0) ? 0 /* the shop lists only a part of it, so its count isn't the whole series */ : e.t || 0, snap: SNAP.at });
+    const had = only && live.get(k); if (had && had.fresh) delete had.look; /* its page was open a moment ago: keep the stock just read from the shop */ else live.set(k, { at: Date.now(), v2: 1, items, total: hit[2] && Math.max(0, ...ints(s0), ...(s0.want || [])) > (e.t || 0) ? 0 /* the shop lists only a part of it, so its count isn't the whole series */ : e.t || 0, snap: SNAP.at });
     const s = shelf.series[k]; if (e.m && !s.m) s.m = { a: e.m.aud || '', g: e.m.gen ? String(e.m.gen).split(/,\s*/).filter(Boolean) : [], au: e.m.au || '', p: e.m.pub || '' };
     if (!s.c || autoCov(s.c)){ const own = new Set(ints(s)); const it = items.find(p => p.img && own.has(p.vol)) || items.find(p => p.img); if (it) s.c = it.img; } });
-  renderAll(); renderFinds(); try { fixBadge(); } catch(e){} if (current) renderSeries(current); if (typeof miss !== 'undefined' && miss.length) olCovers(miss); }
+  if (!only){ renderAll(); renderFinds(); try { fixBadge(); } catch(e){} if (current) renderSeries(current); } if (typeof miss !== 'undefined' && miss.length) olCovers(miss); }
 // books the shop doesn't carry: borrow an English cover from Open Library (a few at a time, remembered on the shelf)
 let olBusy = false;
 async function olCovers(keys){ if (olBusy || window.claude) return; olBusy = true; let n = 0;
@@ -2773,7 +2779,7 @@ function mapProd(p){
 }
 const SF = 'https://themagesemporium.com/api/2025-07/graphql.json';
 const volOf = t => { const m = String(t).match(/\b(?:Vol\.?|Volume)\s*(\d+(?:\.\d+)?)/i); return m ? +m[1] : null; };
-function collHandle(sk, e){ return 'series-' + sk.replace(/-ln$/, '') + (e && e.ln ? '-light-novel' : ''); }
+function shopColl(sk, e){ return 'series-' + sk.replace(/-ln$/, '') + (e && e.ln ? '-light-novel' : ''); }
 const LQ = `products(first:250){nodes{handle title availableForSale priceRange{minVariantPrice{amount}} featuredImage{url(transform:{maxWidth:240})} variants(first:1){nodes{id}}}}`;
 function liveItems(nodes, e, old){ const by = new Map(); const isb = new Map((old || []).map(p => [p.handle, p.isbn]));
   nodes.forEach(n => { if (/pre-?order/i.test(n.title) || /pre-?order/.test(n.handle) || (e.xh && e.xh.includes(n.handle))) return; const v = volOf(n.title) ?? (e.i.length === 1 ? e.i[0][0] : null); if (v == null) return;
@@ -2783,7 +2789,7 @@ function liveItems(nodes, e, old){ const by = new Map(); const isb = new Map((ol
 let cartTrackT = null; function cartTrack(){ clearTimeout(cartTrackT); cartTrackT = setTimeout(() => { try { if (!FRIENDS_API || !acct || !acct.at) return; fapi('/cart/track', cart && cart.id ? { id: cart.id, n: cart.n || 0 } : { n: 0 }).catch(() => {}); } catch(e){} }, 1500); }
 async function sfq(query, variables){ const r = await fetch(SF, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query, variables }) }); return r.json(); }
 async function liveStock(key, out){ if (window.claude || !navigator.onLine) return; const hit = snapEntry(key); if (!hit || hit[1].vx) return; const [sk, e] = hit;
-  try { const j = await sfq(`{c:collection(handle:${JSON.stringify(collHandle(sk, e))}){${LQ}}}`); const c = j.data && j.data.c;
+  try { const j = await sfq(`{c:collection(handle:${JSON.stringify(shopColl(sk, e))}){${LQ}}}`); const c = j.data && j.data.c;
     if (c && c.products.nodes.length){ const items = liveItems(c.products.nodes, e, out.items); if (items.length){ out.items = items; out.fresh = 1; out.at = Date.now(); if (current === key) renderSeries(key); renderFinds(); return; } }
     const its = out.items.filter(p => p.handle).slice(0, 120); if (!its.length) return;
     const q = '{' + its.map((p, i) => `p${i}:product(handle:${JSON.stringify(p.handle)}){availableForSale variants(first:1){nodes{id}}}`).join(' ') + '}'; const j2 = await sfq(q); if (!j2.data) return;
@@ -2794,10 +2800,10 @@ let liveAllAt = 0, liveAllBusy = false;
 async function liveAll(force){ if (window.claude || !navigator.onLine || liveAllBusy || (!force && Date.now() - liveAllAt < 30*60e3)) return; if (!SNAP) await loadSnap(); if (!SNAP) return; liveAllBusy = true; liveAllAt = Date.now();
   const list = []; Object.keys(shelf.series).forEach(k => { if (langOf(k)) return; const h = snapEntry(k); if (h && !h[1].vx) list.push([k, h[0], h[1]]); });
   for (let i = 0; i < list.length; i += 10){ const ch = list.slice(i, i + 10);
-    try { const j = await sfq('{' + ch.map((x, n) => `c${n}:collection(handle:${JSON.stringify(collHandle(x[1], x[2]))}){${LQ}}`).join(' ') + '}');
-      ch.forEach((x, n) => { const c = j.data && j.data['c' + n]; if (!c || !c.products.nodes.length) return; const old = live.get(x[0]); const items = liveItems(c.products.nodes, x[2], old && old.items); if (items.length) live.set(x[0], Object.assign({}, old || {}, { at: Date.now(), v2: 1, items, total: x[2].t || (old && old.total) || 0, fresh: 1 })); }); } catch(e){}
+    try { const j = await sfq('{' + ch.map((x, n) => `c${n}:collection(handle:${JSON.stringify(shopColl(x[1], x[2]))}){${LQ}}`).join(' ') + '}');
+      ch.forEach((x, n) => { const c = j.data && j.data['c' + n]; if (!c || !c.products.nodes.length) return; const old = live.get(x[0]); const items = liveItems(c.products.nodes, x[2], old && old.items); if (items.length) live.set(x[0], Object.assign({}, old || {}, { at: Date.now(), v2: 1, items, total: (old ? old.total : x[2].t) || 0, fresh: 1 })); }); } catch(e){}
     if (i % 50 === 40) renderFinds(); }
-  liveAllBusy = false; renderFinds(); renderAll(); wishAlert(); }
+  liveAllBusy = false; if (!list.length) liveAllAt = 0; /* an empty shelf isn't a check */ renderFinds(); renderAll(); wishAlert(); }
 /* ---------- cart: add in-stock volumes, check out on the store ---------- */
 let cart = ls.get('mme-cart') || null;
 function cartChip(){ const b = $('#cartHdr'); if (!b) return; const n = cart && cart.n || 0; b.classList.toggle('hidden', !n || !!window.claude); b.textContent = '🛒 ' + n; b.onclick = openCart; }
@@ -3228,7 +3234,7 @@ function renderAdd(pre){
     <label class="field" style="margin-top:14px"><span>Or type the ISBN</span><input id="isbn" inputmode="numeric" placeholder="978…"></label>
     <button class="btn" id="isbnGo">Look it up</button><div id="scanOut" style="margin-top:14px"></div>`;
     $('#shot').onchange = e => { const f = e.target.files[0]; if (f) scanFile(f); };
-    $('#isbnGo').onclick = () => lookupIsbn($('#isbn').value.replace(/\D/g,''));
+    $('#isbnGo').onclick = () => lookupIsbn($('#isbn').value.replace(/[^\dXx]/g,''));
   } else if (addTab === 'search'){
     b.innerHTML = `<div class="tools"><input id="sq" type="search" placeholder="Series name, e.g. Frieren"><button class="btn" id="sgo">Search</button></div><div id="sout"></div>`;
     $('#sgo').onclick = searchStore; $('#sq').onkeydown = e => { if (e.key==='Enter') searchStore(); };
@@ -3288,20 +3294,15 @@ $('#sheetBody').addEventListener('click', e => { const t = e.target.closest('[da
 function prodRow(p, i){
   if (p.ed){ const S = shelf.series[edShelfKey(p.sk)]; const E = (S && S.ed && S.ed[p.ed]) || {};   /* an omnibus / deluxe / box set row from the store search */
     return `<div class="prod"><button class="prodopen" data-openp="${i}" aria-label="Open ${esc(p.title)}: mark read, wishlist and more"><img src="${esc(p.img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><div class="t">${esc(p.title)}<small>${p.inv>0 ? `In stock · $${(p.price||0).toFixed(2)}` : 'Out of stock'} · <u>Read, wishlist, more ›</u></small></div></button>${(E.v || []).includes(p.vol) ? '<span class="chip good">On shelf</span>' : `<button class="btn sm" data-addp="${i}">Add</button>`}</div>`; }
-  const key = (p.ser ? handleize(p.ser) : handleize(p.title)) + (p.type === 'Light Novel' ? '-ln' : '');
-  const owned = shelf.series[key] && shelf.series[key].v.includes(p.vol);
+  const pk = prodKey(p), S0 = shelf.series[pk[0]]; const owned = !!S0 && (S0.v || []).includes(pk[2]); /* also when your shelf has the series under another name */
   return `<div class="prod"><button class="prodopen" data-openp="${i}" aria-label="Open ${esc(p.title)}: mark read, review, wishlist and more"><img src="${esc(p.img)}" alt="" onerror="this.style.visibility='hidden'"><div class="t">${esc(p.title)}<small>${p.inv>0 ? `In stock · $${(p.price||0).toFixed(2)}` : 'Out of stock'} · <u>Read, review, more ›</u></small></div></button>${owned ? '<span class="chip good">On shelf</span>' : `<button class="btn sm" data-addp="${i}">Add</button>`}</div>`;
 }
 let found = [];
-function prodKey(p){ const ln = p.type === 'Light Novel'; const sname = p.ser || p.title.replace(/\s+Vol(ume)?\.?\s*\d+.*$/i,''); const k = handleize(sname) + (ln ? '-ln' : ''); return [shelfKeyFor ? (shelfKeyFor(k) || k) : k, sname + (ln && !/light novel/i.test(sname) ? ' (Light Novel)' : ''), p.vol != null ? Math.round(p.vol) : 1]; }
+function prodKey(p){ const ln = p.type === 'Light Novel'; const sname = p.ser || p.title.replace(/\s+Vol(ume)?\.?\s*\d+.*$/i,''); let k = handleize(sname) + (ln ? '-ln' : ''); if (SNAP && !shelf.series[k] && !SNAP.s[k]) k = snapNorm.get(normName(sname) + (ln ? '|ln' : '')) || k; return [shelfKeyFor ? (shelfKeyFor(k) || k) : k, sname + (ln && !/light novel/i.test(sname) ? ' (Light Novel)' : ''), p.vol != null ? Math.round(p.vol) : 1]; }
 function wireAdds(el){ el.onclick = e => { const o = e.target.closest('[data-openp]'); if (o){ const P = found[+o.dataset.openp]; if (P.ed){ openEdPage(P); return; } const [k, nm, v] = prodKey(P); openVolPage(k, nm, v); return; } const t = e.target.closest('[data-addp]'); if (!t) return; addProduct(found[+t.dataset.addp]); t.outerHTML = '<span class="chip good">Added</span>'; }; }
 function addProduct(p){
   if (p.ed){ const k = edShelfKey(p.sk), nm = edNameFor(k, p.ser, p.type === 'Light Novel'); toast(`Added ${nm} ${p.ed} ${p.vol}`, edAdd(k, nm, p.ed, [p.vol])); return; }
-  const ln = p.type === 'Light Novel';
-  const sname = p.ser || p.title.replace(/\s+Vol(ume)?\.?\s*\d+.*$/i,'');
-  const key = handleize(sname) + (ln ? '-ln' : '');
-  const name = sname + (ln && !/light novel/i.test(sname) ? ' (Light Novel)' : '');
-  const vol = p.vol != null ? Math.round(p.vol) : 1;
+  const [key, nm0, vol] = prodKey(p); const name = shelf.series[key] ? shelf.series[key].n : nm0;
   const prev = shelf.series[key] ? shelf.series[key].v : [];
   const undo = setVols(key, prev.concat(vol), name);
   toast(`Added ${name} Vol ${vol}`, undo);
@@ -3350,7 +3351,7 @@ function notFoundIsbn(code){ const c13 = isbn13(code); return `<p class="note">I
 document.addEventListener('click', e => { const t = e.target.closest('[data-typeisbn]'); if (!t) return; e.preventDefault(); try { stopCam(); } catch(err){} openAdd('type', { isbn: t.dataset.typeisbn, name: t.dataset.tname || '', vols: t.dataset.tvols || '' }); });
 async function lookupIsbn(code){
   const out = $('#scanOut'); if (!out) return;
-  if (!/^\d{10,13}$/.test(code)) { out.innerHTML = `<p class="note">That doesn’t look like an ISBN. It’s the 13 digits starting with 978 or 979 under the barcode.</p>`; return; }
+  if (!/^(\d{10,13}|\d{9}[Xx])$/.test(code)) { out.innerHTML = `<p class="note">That doesn’t look like an ISBN. It’s the 13 digits starting with 978 or 979 under the barcode.</p>`; return; }
   if (!mcp){ await loadSnap(); const b = snapBar.get(code.length === 10 ? '978' + code.slice(0,9) + (() => { const x = '978' + code.slice(0,9); let t = 0; for (let i = 0; i < 12; i++) t += (+x[i]) * (i % 2 ? 3 : 1); return (10 - t % 10) % 10; })() : code);
     if (!b){ const cm = await isbnCommunity(isbn13(code)); if (cm){ commRow(out, isbn13(code), cm); return; } await webBookRow(out, code); return; }
     if (b[2]){ edScanRow(out, code, b); return; }
@@ -3479,7 +3480,7 @@ function renderFinds(){
   findsList = findsList.filter(f => !missHidden(f.k, f.p.vol));
   if (findSort === 'az') findsList.sort((a, b) => a.n.localeCompare(b.n) || a.p.vol - b.p.vol); else if (findSort === 'price') findsList.sort((a, b) => (a.p.price||0) - (b.p.price||0));
   if (!findsList.length) gapBox(() => '');
-  if (!findsList.length){ el.innerHTML = live.size ? `<div class="empty">Nothing you're missing is in stock among the series checked so far. Switch to “All missing volumes” to see everything you still need.</div>` : ''; return; }
+  if (!findsList.length){ el.innerHTML = live.size ? `<div class="empty">Nothing you're missing is in stock among the series checked so far. Switch to “All missing volumes” to see everything you still need.</div>` : `<div class="empty">${Object.keys(shelf.series).length ? (SNAP ? 'The shop doesn’t list any of your series yet. Add more books and the volumes you’re missing show up here.' : 'Checking the shop…') : 'Add a series to your shelf and the volumes you’re missing show up here.'}</div>`; return; }
   const total = findsList.reduce((s,f) => s + (f.p.price||0), 0);
   const WI = new Set(wantedInStock().map(x => x.p.handle)); if (findSort === 'shop') findsList.sort((a, b) => (WI.has(b.p.handle) - WI.has(a.p.handle)));
   const fRow = f => `<div class="find"><img src="${esc(f.p.img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><div class="t"><b><a href="${STORE}/products/${encodeURIComponent(f.p.handle)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">${esc(f.n)} Vol ${f.p.vol}</a></b><small>${WI.has(f.p.handle) ? '♥ On your wishlist' : f.gap ? 'Fills a gap' : 'Next in the series'}</small></div><span class="price">$${(f.p.price||0).toFixed(2)}</span><button class="btn gold sm" data-cart="${esc(f.p.handle)}">🛒 Add</button>${missBtns(f.k, f.p.vol)}</div>`;
@@ -4232,7 +4233,7 @@ async function acctLogin(){ track('login-start');
   const q = new URLSearchParams({ client_id: ACCT.client, response_type: 'code', redirect_uri: redirectUri(), scope: 'openid email customer-account-api:full', state: st, nonce, code_challenge: ch, code_challenge_method: 'S256' });
   location.href = ACCT.auth + '?' + q; }
 async function acctToken(body){ const r = await fetch(ACCT.token, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body) });
-  if (!r.ok) throw new Error('login ' + r.status); const j = await r.json();
+  if (!r.ok) throw Object.assign(new Error('login ' + r.status), { st: r.status }); const j = await r.json();
   acct = Object.assign({}, acct || {}, { at: j.access_token, rt: j.refresh_token || (acct && acct.rt), exp: Date.now() + (j.expires_in || 3600) * 1000 - 60e3, idt: j.id_token || (acct && acct.idt) }); ls.set('mme-acct', acct); return acct; }
 async function acctCallback(){
   const u = new URL(location.href); const code = u.searchParams.get('code'), st = u.searchParams.get('state'); if (!code) return false;
@@ -4240,9 +4241,16 @@ async function acctCallback(){
   if (!pk || pk.st !== st){ acctMsg = 'Login didn’t finish. Please try again.'; return false; }
   try { await acctToken({ grant_type: 'authorization_code', client_id: ACCT.client, redirect_uri: redirectUri(), code, code_verifier: pk.v }); acct.fresh = 1; return true; }
   catch(e){ acctMsg = 'Login didn’t finish (' + e.message + '). Please try again.'; return false; } }
+/* The login is renewed every hour. Only the shop saying "that login is over" (400 or 401) logs a reader out; no signal or a busy server just means "try again later" (until Dec 30 2026 that logged them out too).
+   One renewal at a time: each one uses up the old key, so two at once would make the second look expired. */
+let acctRen = null;
 async function acctAccess(){ if (!acct || !acct.at) return null; if (Date.now() < acct.exp) return acct.at;
   if (!acct.rt){ acctOut(true); return null; }
-  try { await acctToken({ grant_type: 'refresh_token', client_id: ACCT.client, refresh_token: acct.rt }); return acct.at; } catch(e){ acctOut(true); return null; } }
+  if (!acctRen) acctRen = acctRenew().finally(() => { acctRen = null; }); return acctRen; }
+async function acctRenew(){ const rt = acct.rt;
+  try { await acctToken({ grant_type: 'refresh_token', client_id: ACCT.client, refresh_token: rt }); return acct.at; }
+  catch(e){ const o = ls.get('mme-acct'); if (acct && o && o.rt && o.rt !== rt && Date.now() < o.exp){ Object.assign(acct, { at: o.at, rt: o.rt, exp: o.exp, idt: o.idt }); return acct.at; } /* another open tab renewed it a moment ago */
+    if (e.st === 400 || e.st === 401){ if (acct) acctOut(true); return null; } if (e.st) throw new Error('the shop’s login isn’t answering right now (' + e.st + ')'); throw e; } }
 async function acctGql(query, variables){ const t = await acctAccess(); if (!t) throw new Error('signed out');
   const r = await fetch(ACCT.api, { method: 'POST', headers: { 'content-type': 'application/json', authorization: t }, body: JSON.stringify({ query, variables }) });
   const j = await r.json(); if (j.errors) throw new Error(j.errors[0].message); return j.data; }
@@ -4332,7 +4340,7 @@ async function acctPush(tries, plain){ if (!acct || !acct.cid || (PROF && PROF.g
 let acctChg = 0; /* bumped on every change; a push only clears mme-dirty if nothing changed while it was uploading (Nov 20 2026) */
 function acctQueue(){ if (!acct || !acct.at) return; acctChg++; ls.set('mme-dirty', 1); clearTimeout(acctT); acctT = setTimeout(acctSave, 2500); }
 async function acctSave(){ if (acctBusy || mergeOpen()){ acctQueue(); return; } acctBusy = true;
-  try { if (await acctPush() === 'hold') mergeWait(); else { $('#sync').textContent = 'Saved to your account'; setTimeout(siteTastePush, 1500); } } catch(e){ $('#sync').textContent = 'Saved on this device · account sync paused'; acctMsg = 'Couldn’t save to your account: ' + e.message; errNote('Account save failed: ' + (e && e.message || e), e && e.stack); }
+  try { if (await acctPush() === 'hold') mergeWait(); else { $('#sync').textContent = 'Saved to your account'; setTimeout(siteTastePush, 1500); } } catch(e){ $('#sync').textContent = 'Saved on this device · account sync paused'; if (acct) acctMsg = 'Couldn’t save to your account: ' + e.message; errNote('Account save failed: ' + (e && e.message || e), e && e.stack); }
   acctBusy = false; renderAcct(); }
 function shelfCount(o){ return o && o.series ? Object.keys(o.series).length : 0; }
 function applyBody(o){ o = keyFix(o); const had = acct && acct.fresh ? null : sideOf(shelf); shelf = { series: o.series || {} }; sideIn(o, had); if (o.rs) shelf.rs = o.rs; if (o.cm) shelf.cm = 1; if (o.xpm) shelf.xpm = o.xpm; if (o.rec) shelf.rec = o.rec; if (o.visit) shelf.visit = o.visit; if (o.recBuy) shelf.recBuy = o.recBuy; if (o.orders) shelf.orders = o.orders; if (o.card) shelf.card = o.card; if (o.friends) shelf.friends = o.friends; if (o.wst) shelf.wst = o.wst; if (o.feed) shelf.feed = o.feed; if (o.gone) shelf.gone = o.gone; if (o.fb) shelf.fb = o.fb; if (o.msgSeen) shelf.msgSeen = o.msgSeen; if (o.boxIn) shelf.boxIn = o.boxIn; if (o.eo) shelf.eo = o.eo; if (o.dnf && o.dnf.length) shelf.dnf = o.dnf; if (o.rmv && Object.keys(o.rmv).length){ shelf.rmv = o.rmv; if (acct && acct.cid) shelf.rmo = acct.cid; } ['log','rl','other','goal','ach'].forEach(f => { if (o[f] && Object.keys(o[f]).length) shelf[f] = o[f]; }); if (o.share) shelf.share = true; try { rmBase = rmSnap(); } catch(e){} ls.set('mme-shelf', shelf); setTimeout(() => { try { langMigrate(); } catch(e){} }, 0); if (SNAP) setTimeout(() => { try { edMigrate(); } catch(e){} }, 0); }
@@ -4537,7 +4545,7 @@ async function acctSync(){ if (!acct || !acct.at || acctBusy) return; acctBusy =
     delete acct.fresh; ls.set('mme-acct', acct); $('#sync').textContent = `${Object.keys(shelf.series).length} series · saved to your account`; acctMsg = '';
     applyStoreWish();
     acctOrders().catch(() => {}); acctShip().then(() => { if (!$('#tab-reading').classList.contains('hidden')) renderReadTab(); }).catch(() => {}); liveLoad().then(() => livePush(true)); liveFromHash(); profLoad(); giftLoad();
-  } catch(e){ acctBusy = false; $('#sync').textContent = 'Saved on this device · account sync paused'; acctMsg = 'Couldn’t reach your account: ' + e.message; }
+  } catch(e){ acctBusy = false; $('#sync').textContent = 'Saved on this device · account sync paused'; if (acct) acctMsg = 'Couldn’t reach your account: ' + e.message; }
   renderAll(); renderFinds(); if (current) renderSeries(current); renderAcct(); }
 let mergeAsk = null, acctUp = false; /* the two-shelves question, until it's answered; acctUp: login checked and the account sync started (Dec 27 2026, for the website's Add to shelf button) */
 /* Closing "You have two shelves" without choosing used to be unsafe (fixed Dec 27 2026): the next change saved this device's shelf over the account's. Until they choose, acct.fresh stays on:
@@ -4978,7 +4986,7 @@ async function scanVerdict(raw){ const out = $('#scanRes'); if (!out) return; co
     let cls, icon, big, sub; const held = holds && holds.items.some(h => normName(h.s) === normName(e.n) && h.v === vol);
     if (own.includes(vol)){ cls = 'own'; icon = '✅'; big = 'You own this one'; sub = `You have ${own.length} of ${nm}.`; }
     else if (S && vol === max + 1){ cls = 'next'; icon = '⭐'; big = 'Next one you need!'; sub = `You have up to Vol ${max}.`; }
-    else if (S && vol < max){ cls = 'gap'; icon = '🧩'; big = 'Fills a gap!'; sub = `You’re missing this one. You have ${own.length} volumes, up to Vol ${max}.`; }
+    else if (S && vol < max){ cls = 'gap'; icon = '🧩'; big = 'Fills a gap!'; sub = `You’re missing this one. You have ${own.length} volume${own.length === 1 ? '' : 's'}, up to Vol ${max}.`; }
     else if (S){ cls = 'ser'; icon = '📚'; big = 'You collect this series'; sub = `But you only have up to Vol ${max}, so this skips ahead.`; }
     else { cls = 'new'; icon = '✨'; big = 'New series for you'; sub = `Nothing from ${nm} on your shelf yet.`; }
     html = `<div class="verdict ${cls}">${img ? `<img src="${img}" alt="">` : ''}<div style="font-size:30px">${icon}</div><div class="big">${big}</div><div><b>${esc(nm)} · Vol ${vol}</b></div><div style="font-size:14px;margin-top:4px">${esc(sub)}${want ? ' ♥ It’s on your wishlist.' : ''}${held ? ' 📦 The Mage’s Emporium is holding this one for you.' : ''}</div></div>
@@ -5278,7 +5286,7 @@ function friendsHTML0(){ const F = Object.assign({}, shelf.friends || {}); const
   h += sec('📖 You could borrow', `Volumes you’re missing that ${esc(f.name)} owns.`, borrow, x => row(x[0], 'Vol ' + compactVols(x[1])), 'Nothing to borrow yet.');
   h += sec('🎁 Gift ideas', `From ${esc(f.name)}’s wishlist.`, gifts, x => row(x[0], 'Vol ' + compactVols(x[1])), 'Their wishlist is empty.');
   h += sec('🤝 You could lend', `On ${esc(f.name)}’s wishlist, and you own them.`, lend, x => row(x[0], 'Vol ' + compactVols(x[1])), 'Nothing on their wishlist that you own.');
-  h += sec('💞 You both collect', '', both.sort((a, b) => b[1] - a[1]), x => row(x[0], x[1] + ' volumes in common'), 'No series in common yet.');
+  h += sec('💞 You both collect', '', both.sort((a, b) => b[1] - a[1]), x => row(x[0], x[1] + (x[1] === 1 ? ' volume' : ' volumes') + ' in common'), 'No series in common yet.');
   h += sec('✨ Only they have', 'Series to try.', theirsOnly.sort((a, b) => b[1] - a[1]), x => row(x[0], x[1] + ' volumes'), 'You have everything they have!');
   h += `<details class="st-sec"><summary style="cursor:pointer;font-weight:700">📚 ${esc(f.name)}’s whole shelf (${whole.length} series)</summary>${whole.map(x => row(x[0], 'Vol ' + compactVols(x[1]))).join('')}</details>`;
   return h + addBox(false); }
