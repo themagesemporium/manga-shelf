@@ -2884,28 +2884,56 @@ let cart = ls.get('mme-cart') || null;
 function cartChip(){ const b = $('#cartHdr'); if (!b) return; const n = cart && cart.n || 0; b.classList.toggle('hidden', !n || !!window.claude); b.textContent = '🛒 ' + n; b.onclick = openCart; }
 async function vidFor(handle){ if (/^gid:/.test(handle)) return handle; /* one choice of a listing, like a blind date */ for (const L of live.values()){ const it = (L.items || []).find(p => p.handle === handle && p.vid); if (it) return it.vid; }
   const j = await sfq(`{p:product(handle:${JSON.stringify(handle)}){variants(first:1){nodes{id availableForSale}}}}`); const v = j.data && j.data.p && j.data.p.variants.nodes[0]; return v ? v.id : null; }
-const CF = 'id checkoutUrl totalQuantity cost{totalAmount{amount}} lines(first:100){nodes{id quantity merchandise{... on ProductVariant{id title product{title handle featuredImage{url(transform:{maxWidth:120})}}}}}}';
+const CF = 'id checkoutUrl totalQuantity cost{totalAmount{amount}} lines(first:250){nodes{id quantity cost{amountPerQuantity{amount}} merchandise{... on ProductVariant{id title product{id title handle productType tags featuredImage{url(transform:{maxWidth:120})}}}}}}';
+/* Free Lucky Pack in the app cart (Megan, Dec 31 2026). The website adds it with a script on its own pages (theme snippet tme-lucky-gift), so "Check out now" skipped it.
+   Same rule as snippets/tme-lucky-gift-calc: manga and light novels that aren't partner items (tag Shopify Collective), plus anything in the Vol 1 bundle or complete set
+   collections, at the price before discounts. $60 or more = one pack, under $60 = none. If the store can't be asked, the cart is left as it is.
+   If the pack's listing is switched off or ever gets a price, the app stops offering it. */
+const LUCKY = 'gid://shopify/ProductVariant/54972664217918', LUCKY_MIN = 6000, luckySets = new Map();
+/* one change to the cart at a time: the store drops books when two adds land together */
+let cartQ = Promise.resolve(); const cartTurn = f => { const before = cartQ; return cartQ = Promise.race([before.catch(() => {}), new Promise(r => setTimeout(r, 15000))]).then(f); };
+const isLucky = l => l.merchandise.id === LUCKY;
+const luckyIn = c => c.lines.nodes.filter(isLucky).reduce((n, l) => n + l.quantity, 0);
+const setCart = c => { cart = { id: c.id, url: c.checkoutUrl, n: c.totalQuantity - luckyIn(c) }; ls.set('mme-cart', cart); cartChip(); };
+async function luckyCents(c){ const own = p => (p.productType === 'Manga' || p.productType === 'Light Novel') && !(p.tags || []).includes('Shopify Collective');
+  const rows = c.lines.nodes.filter(l => !isLucky(l) && l.merchandise.product); const ask = [...new Set(rows.map(l => l.merchandise.product).filter(p => !own(p) && !luckySets.has(p.id)).map(p => p.id))];
+  for (let i = 0; i < ask.length; i += 20){ const j = await sfq(`query($i:[ID!]!){nodes(ids:$i){... on Product{id collections(first:250){nodes{handle}}}}}`, { i: ask.slice(i, i + 20) }); if (!j.data || !j.data.nodes) throw new Error('no answer');
+    j.data.nodes.forEach((p, n) => luckySets.set(ask[i + n], !!p && p.collections.nodes.some(x => x.handle === 'vol-1-bundle-deals' || x.handle === 'complete-series-sets'))); }
+  return rows.reduce((s, l) => s + (own(l.merchandise.product) || luckySets.get(l.merchandise.product.id) ? Math.round(+l.cost.amountPerQuantity.amount * 100) * l.quantity : 0), 0); }
+/* each turn reads the cart again first, so quick taps can't add two packs */
+function luckySync(id){ return cartTurn(async () => { const j = await sfq(`query($c:ID!){gift:node(id:"${LUCKY}"){... on ProductVariant{availableForSale price{amount}}} cart(id:$c){${CF}}}`, { c: id }); let c = j.data && j.data.cart; if (!c) return { gone: !!j.data && !j.errors, c: null };
+    const g = j.data.gift, on = !!(g && g.availableForSale && +g.price.amount === 0); let cents = 0; try { cents = await luckyCents(c); } catch(e){ return { c, on: false }; }
+    const mine = c.lines.nodes.filter(isLucky), have = luckyIn(c), want = cents >= LUCKY_MIN && on ? 1 : 0;
+    if (have !== want && c.lines.nodes.length < 250){ let m;
+      try { if (!have) m = await sfq(`mutation($c:ID!,$l:[CartLineInput!]!){x:cartLinesAdd(cartId:$c,lines:$l){cart{${CF}} userErrors{message}}}`, { c: id, l: [{ merchandiseId: LUCKY, quantity: 1 }] });
+        else if (!want) m = await sfq(`mutation($c:ID!,$l:[ID!]!){x:cartLinesRemove(cartId:$c,lineIds:$l){cart{${CF}} userErrors{message}}}`, { c: id, l: mine.map(l => l.id) });
+        else m = await sfq(`mutation($c:ID!,$l:[CartLineUpdateInput!]!){x:cartLinesUpdate(cartId:$c,lines:$l){cart{${CF}} userErrors{message}}}`, { c: id, l: mine.map((l, i) => ({ id: l.id, quantity: i ? 0 : 1 })) });
+        if (m.data && m.data.x && m.data.x.cart) c = m.data.x.cart; } catch(e){} }
+    return { c, on, cents }; }); }
+function luckyHTML(r){ if (!r.on || !r.c.lines.nodes.some(l => !isLucky(l))) return ''; const box = x => `<div data-lucky style="margin:12px 0 4px">${x}</div>`;
+  if (luckyIn(r.c)) return box('✅ <b>Free Lucky Pack</b> 🍀 <span class="sub">It’s in your cart, free with $60 or more of our manga and light novels.</span>'); if (r.cents >= LUCKY_MIN) return '';
+  return box(`🍀 <b>$${((LUCKY_MIN - r.cents) / 100).toFixed(2)}</b> more of our manga and light novels for a <b>free Lucky Pack</b> <span class="sub">(a bookmark, stickers and a surprise)</span><div style="height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:6px"><div style="height:100%;width:${Math.floor(r.cents / LUCKY_MIN * 100)}%;background:var(--gold)"></div></div>`); }
 async function addToCart(handle, btn){ track('add-to-cart'); if (window.claude){ window.open(STORE + '/products/' + encodeURIComponent(handle), '_blank'); return; }
   if (btn){ btn.disabled = true; btn.textContent = 'Adding…'; }
-  try { const vid = await vidFor(handle); if (!vid) throw new Error('not found'); let j;
+  try { const vid = await vidFor(handle); if (!vid) throw new Error('not found'); await cartTurn(async () => { let j;
     if (cart && cart.id){ j = await sfq(`mutation($c:ID!,$l:[CartLineInput!]!){cartLinesAdd(cartId:$c,lines:$l){cart{${CF}} userErrors{message}}}`, { c: cart.id, l: [{ merchandiseId: vid, quantity: 1 }] }); j = j.data && j.data.cartLinesAdd; }
     if (!j || !j.cart){ j = await sfq(`mutation($l:[CartLineInput!]!){cartCreate(input:{lines:$l,attributes:[{key:"_source",value:"mme-app"}]}){cart{${CF}} userErrors{message}}}`, { l: [{ merchandiseId: vid, quantity: 1 }] }); j = j.data && j.data.cartCreate; }
     if (!j || !j.cart) throw new Error((j && j.userErrors && j.userErrors[0] && j.userErrors[0].message) || 'cart error');
-    cart = { id: j.cart.id, url: j.cart.checkoutUrl, n: j.cart.totalQuantity }; ls.set('mme-cart', cart); cartChip(); cartTrack(); toast('Added to your cart 🛒');
+    setCart(j.cart); }); cartTrack(); toast('Added to your cart 🛒'); { const id = cart.id; luckySync(id).then(r => { if (r.c && cart && cart.id === id) setCart(r.c); }).catch(() => {}); }
     if (btn){ btn.textContent = 'In cart ✓'; } }
   catch(e){ if (btn){ btn.disabled = false; btn.textContent = '🛒 Add'; } toast('Couldn’t add it (' + e.message + '). Try the shop page.'); } }
 /* Megan, Nov 27: the app cart is a separate Storefront cart, so going to checkout skipped the website (no login, rewards or coupons, and the
    books didn't follow the shopper back to the site). "Move to the shop cart" hands the lines to the website's own cart through the hidden store page /pages/app-cart, which adds them to
    whatever is already in that cart (a plain cart permalink would replace it), tags the cart _source=mme-app so app sales still count, and opens /cart. */
-const shopCartUrl = c => STORE + '/pages/app-cart?items=' + c.lines.nodes.map(l => String(l.merchandise.id).split('/').pop() + ':' + l.quantity).join(',');
+const shopCartUrl = c => STORE + '/pages/app-cart?items=' + c.lines.nodes.filter(l => !isLucky(l)).map(l => String(l.merchandise.id).split('/').pop() + ':' + l.quantity).join(',');
 async function openCart(){ if (!cart || !cart.id) return; openSheet(`<h2>🛒 Your cart</h2><div id="cartBody"><p class="sub"><span class="spin"></span>&nbsp; Loading…</p></div>`);
-  const draw = async () => { const j = await sfq(`query($c:ID!){cart(id:$c){${CF}}}`, { c: cart.id }); const c = j.data && j.data.cart; const el = $('#cartBody'); if (!el) return;
+  const draw = async () => { const r = await luckySync(cart.id), c = r.c; const el = $('#cartBody'); if (!el) return; if (!c && !r.gone) throw new Error('no answer');
     if (!c){ cart = null; ls.set('mme-cart', null); cartChip(); cartTrack(); el.innerHTML = '<p class="sub">Your cart is empty.</p><div class="row2"><button class="btn ghost" data-close>Close</button></div>'; return; }
-    cart = { id: c.id, url: c.checkoutUrl, n: c.totalQuantity }; ls.set('mme-cart', cart); cartChip(); cartTrack();
-    el.innerHTML = (c.lines.nodes.length ? c.lines.nodes.map(l => `<div class="find"><img src="${esc(l.merchandise.product.featuredImage ? l.merchandise.product.featuredImage.url : '')}" alt=""><div class="t"><b>${esc(l.merchandise.product.title)}</b><small>${l.merchandise.title && l.merchandise.title !== 'Default Title' ? esc(l.merchandise.title) + ' · ' : ''}Qty ${l.quantity}</small></div><button class="btn ghost sm" data-rmline="${esc(l.id)}">Remove</button></div>`).join('') : '<p class="sub">Your cart is empty.</p>')
-      + `<p style="margin:10px 0 6px"><b>Total: $${(+c.cost.totalAmount.amount).toFixed(2)}</b> <span class="sub">(shipping and tax at checkout)</span></p>${c.lines.nodes.length ? `<p class="sub" style="margin:0 0 8px">“Move to the shop cart” puts these books in your cart on the website, so you can log in, use your rewards and coupons, and keep shopping there.</p>` : ''}<div class="row2">${c.lines.nodes.length ? `<a class="btn" data-shopcart href="${esc(shopCartUrl(c))}" target="_top">Move to the shop cart</a><a class="btn ghost" href="${esc(c.checkoutUrl)}" target="_top">Check out now</a>` : ''}<button class="btn ghost" data-close>Keep browsing</button></div>`;
+    setCart(c); cartTrack();
+    el.innerHTML = (c.lines.nodes.length ? c.lines.nodes.map(l => `<div class="find"><img src="${esc(l.merchandise.product.featuredImage ? l.merchandise.product.featuredImage.url : '')}" alt=""><div class="t"><b>${esc(l.merchandise.product.title)}</b><small>${l.merchandise.title && l.merchandise.title !== 'Default Title' ? esc(l.merchandise.title) + ' · ' : ''}Qty ${l.quantity}</small></div>${isLucky(l) ? '<b>Free</b>' : `<button class="btn ghost sm" data-rmline="${esc(l.id)}">Remove</button>`}</div>`).join('') : '<p class="sub">Your cart is empty.</p>')
+      + luckyHTML(r) + `<p style="margin:10px 0 6px"><b>Total: $${(+c.cost.totalAmount.amount).toFixed(2)}</b> <span class="sub">(shipping and tax at checkout)</span></p>${c.lines.nodes.length ? `<p class="sub" style="margin:0 0 8px">“Move to the shop cart” puts these books in your cart on the website, so you can log in, use your rewards and coupons, and keep shopping there.</p>` : ''}<div class="row2">${c.lines.nodes.length ? `<a class="btn" data-shopcart href="${esc(shopCartUrl(c))}" target="_top">Move to the shop cart</a><a class="btn ghost" href="${esc(c.checkoutUrl)}" target="_top">Check out now</a>` : ''}<button class="btn ghost" data-close>Keep browsing</button></div>`;
     const sc = el.querySelector('[data-shopcart]'); if (sc) sc.onclick = () => { track('cart-to-shop'); cart = null; ls.set('mme-cart', null); cartChip(); cartTrack(); };
-    el.querySelectorAll('[data-rmline]').forEach(b => b.onclick = async () => { b.disabled = true; await sfq(`mutation($c:ID!,$l:[ID!]!){cartLinesRemove(cartId:$c,lineIds:$l){cart{id}}}`, { c: cart.id, l: [b.dataset.rmline] }); draw(); }); };
+    el.querySelectorAll('[data-rmline]').forEach(b => b.onclick = async () => { b.disabled = true; await cartTurn(() => sfq(`mutation($c:ID!,$l:[ID!]!){cartLinesRemove(cartId:$c,lineIds:$l){cart{id}}}`, { c: cart.id, l: [b.dataset.rmline] })); draw(); }); };
   draw().catch(() => { const el = $('#cartBody'); if (el) el.innerHTML = '<p class="note">Couldn’t load your cart. Check your connection.</p>'; }); }
 document.addEventListener('click', e => { const b = e.target.closest('[data-cart]'); if (b){ e.preventDefault(); try { recMark(b); } catch(e2){} addToCart(b.dataset.cart, b); } });
 /* XP for buying what the app recommended (Megan, Nov 8: 25 XP a book). An add-to-cart from Finds, the quiz or a recommendation is remembered
