@@ -1,4 +1,4 @@
-// v19 (Dec 31 2026): v18 plus the nightly "Find it for me" search. Paste ALL of it, down to the line that says END OF V19.
+// v20 (Dec 31 2026): v19, and the cart reminder no longer counts the free Lucky Pack as a book. Paste ALL of it, down to the line that says END OF V20.
 // My Manga Emporium: live friends (Cloudflare Worker + KV namespace bound as FRIENDS)
 // Who is calling is proven by their Shopify customer-account token (checked against Shopify).
 // KV keys:  tok:<hash> -> {cid,name} (1h)   own:<cid> -> {code,name,viewers:{cid:{name,st,at}}}   code:<code> -> cid
@@ -59,14 +59,15 @@ async function sendTo(env, cid, msg, kind){ const rec = await get(env, 'push:c:'
   let n = 0; const keep = []; for (const s of rec.subs){ let st = 0; try { st = await sendOne(env, s, msg); } catch(e){} if (st === 404 || st === 410) continue; keep.push(s); if (st >= 200 && st < 300) n++; }
   if (keep.length !== rec.subs.length){ rec.subs = keep; await put(env, 'push:c:' + cid, rec); } return n; }
 /* ---- App cart reminder (Megan, Nov 24 2026): one push per cart, 24h after the last change, only if the books are still in it and no order came in since. Respects the 'cart' push toggle. ---- */
+const LUCKY = 'gid://shopify/ProductVariant/54972664217918'; // the free Lucky Pack: never counted or named as a book
 async function cartTick(env){ if (new Date().getUTCMinutes() >= 10) return; const C = (await get(env, 'cart:idx')) || {}; const now = Date.now(); let changed = false, sent = 0;
   for (const cid of Object.keys(C).slice(0, 40)){ const c = C[cid]; const age = now - c.at; if (age > 7 * 864e5){ delete C[cid]; changed = true; continue; } if (c.sent || age < 24 * 36e5) continue;
-    try { const r = await fetch('https://themagesemporium.com/api/2025-07/graphql.json', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query: 'query($c:ID!){cart(id:$c){checkoutUrl totalQuantity lines(first:50){nodes{merchandise{... on ProductVariant{id product{title}}}}}}}', variables: { c: c.id } }) });
-      const cart = ((await r.json()).data || {}).cart; c.sent = 1; changed = true; if (!cart || !cart.totalQuantity) { delete C[cid]; continue; }
+    try { const r = await fetch('https://themagesemporium.com/api/2025-07/graphql.json', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query: 'query($c:ID!){cart(id:$c){checkoutUrl totalQuantity lines(first:250){nodes{quantity merchandise{... on ProductVariant{id product{title}}}}}}}', variables: { c: c.id } }) });
+      const cart = ((await r.json()).data || {}).cart; c.sent = 1; changed = true; const n = cart ? cart.totalQuantity - cart.lines.nodes.reduce((t, l) => t + (l.merchandise && l.merchandise.id === LUCKY ? l.quantity : 0), 0) : 0; if (n < 1) { delete C[cid]; continue; }
       const since = new Date(c.at - 6e5).toISOString(); const o = await adm(env, `query($q:String){orders(first:1,query:$q){nodes{id}}}`, { q: `customer_id:${cid} AND created_at:>${since}` }); if (o.orders.nodes.length) { delete C[cid]; continue; }
-      const vids = cart.lines.nodes.map(l => l.merchandise && l.merchandise.id).filter(Boolean).slice(0, 50); let last = null;
+      const vids = cart.lines.nodes.map(l => l.merchandise && l.merchandise.id).filter(id => id && id !== LUCKY).slice(0, 50); let last = null;
       if (vids.length){ const v = await adm(env, `query($ids:[ID!]!){nodes(ids:$ids){... on ProductVariant{inventoryQuantity product{title}}}}`, { ids: vids }); last = (v.nodes || []).find(x => x && x.inventoryQuantity === 1); }
-      const n = cart.totalQuantity; const msg = last ? { t: '\ud83d\udcda Only one ' + last.product.title.slice(0, 50) + ' left!', b: `It\u2019s still in your cart${n > 1 ? ` with ${n - 1} more` : ''}. Grab it before someone else does!`, u: cart.checkoutUrl, tag: 'cart' }
+      const msg = last ? { t: '\ud83d\udcda Only one ' + last.product.title.slice(0, 50) + ' left!', b: `It\u2019s still in your cart${n > 1 ? ` with ${n - 1} more` : ''}. Grab it before someone else does!`, u: cart.checkoutUrl, tag: 'cart' }
         : { t: '\ud83d\uded2 Your books are waiting!', b: `${n} ${n === 1 ? 'book is' : 'books are'} still in your cart at The Mage\u2019s Emporium.`, u: cart.checkoutUrl, tag: 'cart' };
       sent += await sendTo(env, cid, msg, 'cart'); } catch(e){ await env.FRIENDS.put('cart:err', String(e && e.message || e).slice(0, 300), { expirationTtl: 7 * 86400 }); } }
   if (changed) await put(env, 'cart:idx', C); if (sent) await env.FRIENDS.put('cart:last', JSON.stringify({ at: now, sent }), { expirationTtl: 30 * 86400 }); }
@@ -642,4 +643,4 @@ export default {
   },
   async scheduled(event, env, ctx){ ctx.waitUntil(runQueue(env)); ctx.waitUntil(wlTick(env)); ctx.waitUntil(aiTick(env)); ctx.waitUntil(cartTick(env).catch(() => {})); }
 };
-// END OF V19
+// END OF V20
