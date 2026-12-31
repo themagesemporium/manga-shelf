@@ -1975,7 +1975,7 @@ function renderList1(){
     return `<button class="card" data-k="${esc(k)}">${coverHTML(k)}<div class="body"><div class="row"><h3>${esc(i.s.n)}</h3><span class="n">${nTxt}</span></div><div class="spines" aria-hidden="true">${spineHTML(i)}</div><div class="chips">${chips.join('')}</div></div></button>`;
   }).join('');
 }
-function avgShopPrice(){ let t = 0, n = 0; live.forEach(L => (L.items||[]).forEach(p => { if (p.price){ t += p.price; n++; } })); return n ? t/n : 8.99; }
+function avgShopPrice(){ let t = 0, n = 0; live.forEach(L => (L.look ? [] /* only looked at, not on the shelf: 'Worth' stays the same */ : L.items||[]).forEach(p => { if (p.price){ t += p.price; n++; } })); return n ? t/n : 8.99; }
 function worthOf(k){ const s = shelf.series[k]; if (!s) return { v: 0, est: true }; const L = live.get(k); const fall = avgShopPrice();
   if (!L || !L.items || !L.items.length) return { v: s.v.length * fall, est: true };
   const byVol = new Map(L.items.map(p => [p.vol, p.price])); const pr = L.items.map(p => p.price).filter(Boolean); const avg = pr.length ? pr.reduce((a,b)=>a+b,0)/pr.length : fall;
@@ -2883,7 +2883,10 @@ function errText(e){
 
 /* ---------- series detail ---------- */
 let detV = null, detDay = null, current = null, tapMode = null, loanDir = 'out', loanWho = '', cnCond = '', cnNote = '';
-function openSeries(key){ if (tasteOn() && !TC) loadTC().then(() => { if (TC && current === key) renderSeries(key); }); tAsk = null; detV = null; detDay = null; tapMode = null; current = key; renderSeries(key); loadAbout(key); loadInfo(key); $('#scrim').classList.add('on'); $('#sheet').classList.add('on'); $('#sheet').scrollTop = 0;
+/* applySnap() only hands the shop's list to series on the shelf, so a series opened from a lookup or a search said "The shop doesn't list this series yet" (Dec 30 2026) */
+function liveFill(key){ const s = shelf.series[key]; if (mcp || !SNAP || !s || langOf(key)) return; const L = live.get(key); if (L && (L.fresh || L.snap === SNAP.at)) return; const h = snapEntry(key); if (!h || h[1].vx) return;
+  live.set(key, { at: Date.now(), v2: 1, items: snapItems(h[1]), total: h[2] && Math.max(0, ...ints(s), ...(s.want || [])) > (h[1].t || 0) ? 0 : h[1].t || 0, snap: SNAP.at, look: 1 }); }
+function openSeries(key){ liveFill(key); if (tasteOn() && !TC) loadTC().then(() => { if (TC && current === key) renderSeries(key); }); tAsk = null; detV = null; detDay = null; tapMode = null; current = key; renderSeries(key); loadAbout(key); loadInfo(key); $('#scrim').classList.add('on'); $('#sheet').classList.add('on'); $('#sheet').scrollTop = 0;
   if (!langOf(key) && mcp){ const c = live.get(key); if (!c || Date.now() - c.at > 6*3600e3) loadLive(key); } }
 let liveState = {};
 function collHandle(key){ const s = shelf.series[key]; const w = s && WB.n.get(wbKey(key, s)); if (w && w.k !== 'phoenix'){ const e = SNAP && SNAP.s[w.k]; return !e || e.vx ? '' : 'series-' + w.k.replace(/-ln$/, '-light-novel'); } /* not the wrong book's page */ if (s.h) return s.h; return 'series-' + key.replace(/-ln$/, '-light-novel'); }
