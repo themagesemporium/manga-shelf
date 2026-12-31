@@ -16,7 +16,7 @@ window._gaLogic = (html, snap) => { const L = html.split('\n');
   const grab = st => { const i = L.map((l, n) => l.startsWith(st) ? n : -1).filter(n => n >= 0); if (i.length !== 1) throw new Error('index.html changed: ' + st); let j = i[0] + 1; while (j < L.length && /^(  |\t)/.test(L[j])) j++; if (L[j] === '}' || L[j] === '};') j++; return L.slice(i[0], j).join('\n'); };
   const src = ['const handleize = ', 'function langOf(', 'function langFromName(', 'function isLN(', 'function ints(', 'function info(', 'function edCount(', 'const ED_KNOWN = ', 'function edKnown(', 'function edStop(', 'function edRange(', 'function edRaw(', 'function edCov(', 'const normName = ', 'const snapKey = ', 'function baseName(', 'const CDN = ', 'function snapImg(', 'function snapEntry(', 'const AL0 = ', 'const WB53 = ', 'let WB = ', 'const wbFile = ', 'const wbCover = ', 'function wbKey(', 'function wrongBooks(', 'function snapItems('].map(grab).join('\n');
   return new Function('SNAP', src + `
-let shelf = { series: {} }; const live = new Map(), snapNorm = new Map();
+let shelf = { series: {} }; const live = new Map(), snapNorm = new Map(), soonOf = () => 0; /* only for info().complete, which isn't used here */
 SNAP = Object.assign({}, SNAP, { s: Object.assign({}, SNAP.s), al: Object.assign({}, SNAP.al) }); wrongBooks(SNAP); /* on a copy: the same name fixes the app makes */
 Object.entries(SNAP.s).forEach(([k, e]) => { const n = normName(e.n) + (e.ln ? '|ln' : ''); if (!snapNorm.has(n)) snapNorm.set(n, k); });
 /* body = a saved shelf; fresh = Set of product ids; returns [{ p: id, n: series, v: volume, gap, mature }] */

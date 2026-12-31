@@ -20,6 +20,7 @@ const rmOn=()=>!!RMFLAG;   // the tests switch the removal notes on and off them
 const gzB64=async s=>zlib.gzipSync(Buffer.from(s)).toString('base64'), unGzB64=async b=>zlib.gunzipSync(Buffer.from(b,'base64')).toString();
 const inboxData=()=>({}),siteMirror=()=>[],livePush=()=>{},wishPush=async()=>{},track=()=>{},renderAll=()=>{},renderFinds=()=>{},renderSeries=()=>{},msgUI=()=>{},staffDevice=()=>{},langMigrate=()=>{},edMigrate=()=>{},acctSave=()=>{},feedNote=()=>{};
 const live=new Map(); function snapEntry(k){ return SNAP&&SNAP.s[k]?[k,SNAP.s[k]]:null; }   // the shop's data, for the edition tests
+let soonN={}; const soonOf=k=>soonN[k]||0;   // volumes still on pre-order
 const save=()=>{goneFix();rmTrack();};   // the parts of the real save() that change the shelf
 let acctGql; let PROF=null; const profCheck=()=>{};   // no family profile open: the account's own shelf
 eval(SRC.replace(/^let DG/m,'var DG').replace(/^const (mfq|dgErr|PARTS|SK)/gm,'var $1').replace(/^let finT/m,'var finT').replace(/^const (cvNames|cvCount|edSay|edLive|bookN|ED_SAY|bookSay|covSay|ED_TYPES|normName|ED_KNOWN|edSpan|handleize|badKey|shelfBooks|shelfLast|sideOf|sideNew|sideOwe)/gm,'var $1').replace(/^let pullBlank/m,'var pullBlank')+'\n'+fs.readFileSync(__dirname+'/combine-v1.js','utf8').replace('function combineV1(','function combineOld(')+`
@@ -182,6 +183,8 @@ const cloudShelf=async S=>{let b='';for(let i=0;i<8;i++){const v=S.parts['shelf'
   put('rm',[],{Collector:{v:[4]}}); assert.deepStrictEqual(rg('rm','Collector',4),[8,10]); pass++;
   put('ue',[],{'3-in-1':{v:[3]}}); assert.deepStrictEqual(rg('ue','3-in-1',3),[7,7]); pass++;
   put('ev',[],{'2-in-1':{v:seq(1,12)}}); ok(info('ev').own.length===24&&info('ev').complete,'even totals unchanged');
+  { const e=SNAP.s.ev, t0=e.t, n=e.pt, set=t=>{e.t=t;const L=live.get('ev');if(L)L.total=t;}; put('ev',seq(1,t0)); delete shelf.ach; ok(everDone()===1&&shelf.ach.fin.ev===t0,'a finished series is remembered'); set(t0+1); ok(everDone()===1&&!info('ev').complete,'a new volume: still paid, no longer complete'); shelf.series.ev.v=seq(1,t0+1); ok(everDone()===1&&info('ev').complete,'finished again: paid once');
+    put('ev',seq(1,t0)); delete shelf.ach; soonN.ev=1; ok(info('ev').complete&&everDone()===1,'the new volume is only on pre-order: complete'); delete soonN.ev; delete shelf.ach; ok(everDone()===0,'never finished: nothing'); e.pt=[[t0,2000]]; shelf.series.ev.t=1e6; ok(everDone()===1,'had them all before the new one came out'); delete shelf.ach; shelf.series.ev.t=3e6; ok(everDone()===0,'only after it: not finished'); set(t0); if(n)e.pt=n; else delete e.pt; delete shelf.ach; }
   put('sh',[],{'2-in-1':{v:[6]}}); assert.deepStrictEqual(rg('sh','2-in-1',6),[11,12]); put('sh',[11],{'2-in-1':{v:[6]}}); assert.deepStrictEqual(rg('sh','2-in-1',6),[11,11]); pass++;
   put('mine',[1,2],{'2-in-1':{v:[2]}},{fin:3}); assert.deepStrictEqual(rg('mine','2-in-1',2),[3,3]); ok(info('mine').complete,'finished by the reader');
   // finishing: the last single after an edition already covered it, an ordinary last volume, an edition that finishes it, and no repeat for a duplicate or a gap

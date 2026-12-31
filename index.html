@@ -828,21 +828,32 @@ function keyFix(o){ if (!o || !o.series || ![o.series, o.other || {}].some(x => 
   Object.entries(mv).forEach(([k, to]) => { if (o.eo && o.eo[k]){ o.eo[to] = uni(o.eo[to], o.eo[k]); delete o.eo[k]; } if (o.gone && o.gone[k]){ o.gone[to] = Math.max(o.gone[k], o.gone[to] || 0); delete o.gone[k]; }
     if (o.rmv && o.rmv[k]){ const m = rmMerge({ x: o.rmv[k] }, { x: o.rmv[to] || {} }).x; if (m) o.rmv[to] = m; delete o.rmv[k]; }
     Object.keys(o.rl || {}).forEach(d => { o.rl[d] = [...new Set(o.rl[d].map(t => t.startsWith(k + '|') ? to + t.slice(k.length) : t))]; });
+    const D = (o.ach || {}).fin; if (D && D[k]){ D[to] = Math.max(D[k], D[to] || 0); delete D[k]; }
     const M = (o.ach || {}).mvd; if (M) Object.keys(M).forEach(id => { const i = id.indexOf('#') + 1; if (id.startsWith(k + '|', i)){ M[id.slice(0, i) + to + id.slice(i + k.length)] = M[id]; delete M[id]; } }); });
   return o; }
 function isLN(key, s){ return /-ln$|-light-novel$/.test(key) || /light novel|\(novel\)/i.test(s.n); }   // '(Novel)' too: Villains Are Destined to Die (Novel) must not link to the manhwa (Marlena, Nov 13)
 function ints(s){ return s.v.filter(x => Number.isInteger(x) && x > 0); }
-/* Series completed: every volume 1..total owned at some point, counting the shelf now plus shelf.eo (books that left the shelf keep their credit; Megan, Nov 25 2026). */
-function everDone(){
+/* Series completed: every volume 1..total owned at some point, counting the shelf now plus shelf.eo (books that left the shelf keep their credit; Megan, Nov 25 2026).
+   Each series counts once, ever (Megan, Dec 31 2026): shelf.ach.fin remembers it as {series: volumes it had}, so a new volume, or a volume count we correct, neither takes the 50 points away nor pays a second 50.
+   pt on a shop series = what "every volume that's out" used to be, [[volumes, when the next one came out], ...], written by tools/snap-builder.js: someone who had them all, and hasn't touched the series since, did finish it and counts.
+   Totals the shop had wrong and corrected before Dec 31 2026 aren't in pt, so nothing is given back for those (Megan: "if they were wrongly listed, then don't give the points back").
+   s.fin = "Series is finished at Vol N", the reader's own word; "Not finished after all" forgets it again.
+   old: as it was before Dec 31 2026; only xpMonth asks for it. */
+function everDone(old){
   const OLD_T = { aegis: 1, zesty: 1, 'orange-planet': 2, 'the-100-girlfriends-who-really-really-really-really-really-love-you': 19 };   /* Dec 30 2026: the shop's total for these was too low; a reader who had every volume up to the old total keeps the credit */
-  const EO = shelf.eo || {}; let n = 0;
-  new Set([...Object.keys(shelf.series), ...Object.keys(EO)]).forEach(k => { try {
+  const EO = shelf.eo || {}, A = shelf.ach || (shelf.ach = {}), F = old ? {} : A.fin || {}, nF = Object.keys(F).length; let n = 0;
+  new Set([...Object.keys(shelf.series), ...Object.keys(EO), ...Object.keys(F)]).forEach(k => { try {
+    if (k in F){ if (F[k]) n++; return; } /* 0 = merged into another entry, which has the credit now */
     const s = shelf.series[k]; const L = live.get(k); const e = SNAP && SNAP.s ? SNAP.s[k] : null;
     const wq = wbKey(k, s), wt = wq && WB.t.has(wq) ? WB.t.get(wq) : L && L.total ? L.total : 0; /* names moved off a wrong book count as before, so nobody's points change (WB53) */
-    const total = Math.max(wt, WB.k.has(k) ? WB.k.get(k) : e && e.t ? +e.t : 0, s && s.fin ? s.fin : 0); if (!total) return;
-    const own = new Set([...(s ? info(k).own : []), ...(EO[k] || [])]), need = OLD_T[k] ? Math.min(total, OLD_T[k]) : total;
-    for (let v = 1; v <= need; v++) if (!own.has(v)) return; n++;
+    const shop = Math.max(wt, WB.k.has(k) ? WB.k.get(k) : e && e.t ? +e.t : 0), said = s && s.fin ? s.fin : 0, total = Math.max(shop, said); if (!total) return;
+    const own = new Set([...(s ? info(k).own : []), ...(EO[k] || [])]), all = t => { for (let v = 1; v <= t; v++) if (!own.has(v)) return false; return true; };
+    let need = OLD_T[k] ? Math.min(total, OLD_T[k]) : total; if (!old && shop && s) need = Math.min(need, total - soonOf(k, total)) || total; /* volumes still on pre-order aren't out yet */
+    if (!all(need)){ if (old || !shop || !s) return; const h = snapEntry(k), was = h && !h[2] && !WB.k.has(k) && s.t ? (h[1].pt || []).filter(p => p[0] < need && s.t < p[1] * 1000 && all(p[0])).map(p => p[0]) : [];
+      need = Math.max(0, ...was); if (!need) return; }
+    n++; if (!old && SNAP) F[k] = need;
   } catch(e){} });
+  if (Object.keys(F).length > nF) A.fin = F;
   return n;
 }
 function info(key){
@@ -855,24 +866,28 @@ function info(key){
   const gaps = []; for (let i=1;i<max;i++) if (!set.has(i)) gaps.push(i);
   const next = (!total || max < total) ? max + 1 : null;
   const inStock = L ? L.items.filter(it => it.inv > 0 && !set.has(it.vol)) : [];
-  const complete = total > 0 && own.length >= total && gaps.length === 0;
-  return { s, own, set, max, span, gaps, next, total, inStock, complete, cov };
+  const out = total ? total - soonOf(key, total) || total : 0; /* the volumes that are out: pre-orders wait for their release day */
+  const complete = out > 0 && own.length >= out && gaps.length === 0;
+  return { s, own, set, max, span, gaps, next, total, out, inStock, complete, cov };
 }
 /* Every volume missing from a series, the ending included (Megan, Dec 31 2026: "it should have gaps wherever you're missing anything"). For showing only: i.gaps, the holes below the highest
    volume owned, still decides badges, no-gap runs and the weekly alert, so nobody's points change. The ending needs a known total; without one, and for other-language editions, it's the holes only.
    The shop's total also counts volumes on pre-order: the first one still to come out after the newest volume that is out, and all after it, aren't missing yet. */
 function missOf(i, key){ if (i.miss) return i.miss; const out = i.gaps.slice(); if (i.total > i.max && i.own.length && !(key && langOf(key))){ const to = i.total - soonOf(key, i.total); for (let v = i.max + 1; v <= to; v++) out.push(v); } return i.miss = out; }
 let soonM = null, soonFor = null;
-function soonOf(key, total){ const L = key && live.get(key), P = preorders || (SNAP && SNAP.pre) || []; if (!L || !L.items || !P.length) return 0;
-  const d = dayKey(); if (soonFor !== P || soonM.d !== d){ soonFor = P; soonM = { d, h: new Set(P.filter(p => (p.rd || p[4]) > d).map(p => p.handle || p[0])) }; }
-  let out = 0, first = 0; L.items.forEach(p => { if (!soonM.h.has(p.handle) && p.vol > out) out = p.vol; }); L.items.forEach(p => { if (soonM.h.has(p.handle) && p.vol > out && (!first || p.vol < first)) first = p.vol; });
+function soonOf(key, total){ const P = preorders || (SNAP && SNAP.pre) || []; if (!SNAP || !P.length) return 0;
+  const d = dayKey(); if (soonFor !== P || soonM.d !== d || soonM.S !== SNAP){ soonFor = P; soonM = { d, S: SNAP, h: new Set(P.filter(p => (p.rd || p[4]) > d).map(p => p.handle || p[0])), k: new Map() };
+    if (soonM.h.size) Object.keys(SNAP.s).forEach(k => { const I = SNAP.s[k].i || [], Q = I.filter(x => soonM.h.has(x[3])).map(x => x[0]); if (Q.length) soonM.k.set(k, { out: Math.max(0, ...I.filter(x => !soonM.h.has(x[3])).map(x => x[0])), Q }); }); }
+  const s = shelf.series[key], e = soonM.k.get((s && s.mk) || key); if (!e) return 0; const L = live.get(key); let out = e.out, first = 0;
+  ((L && L.items) || []).forEach(p => { if (!soonM.h.has(p.handle) && !e.Q.includes(p.vol) && p.vol > out) out = p.vol; }); e.Q.forEach(v => { if (v > out && (!first || v < first)) first = v; });
   return first && first <= total ? total - first + 1 : 0; }
 const gapSay = m => m.length ? `${m.length} ${m.length === 1 ? 'gap' : 'gaps'}` : '';
 const gapList = (m, max) => { const t = compactVols(m); return t.length <= (max || 22) ? t : ''; };
 /* 0 = not finished, 1 = finished counting the volumes inside omnibus and special editions, 2 = every volume owned as a single.
    A step up while adding books shows "… is complete!" (Megan, Dec 25 2026: Collector 12 already counted as Vol 23, so adding the single Vol 23 looked like nothing had been finished). XP is still given once per series. */
 let finT = null;
-function finState(key){ try { const s = shelf.series[key]; if (!SNAP || !s) return 0; const i = info(key); if (i.total < 2 || !i.complete) return 0; const own = new Set(ints(s)); for (let v = 1; v <= i.total; v++) if (!own.has(v)) return 1; return 2; } catch(e){ return 0; } }
+function finState(key){ try { const s = shelf.series[key]; if (!SNAP || !s) return 0; const i = info(key); if (i.total < 2 || !i.complete) return 0; const own = new Set(ints(s)); for (let v = 1; v <= i.out; v++) if (!own.has(v)) return 1; return 2; } catch(e){ return 0; } }
+function finForget(key){ const F = (shelf.ach || {}).fin; if (F) delete F[key]; }
 function finNote(key, was){ const now = finState(key); if (now > was) finT = { k: key, to: now, again: was > 0 }; }
 /* ---------- editions: omnibus, 2-in-1, 3-in-1, deluxe... live inside their main series (s.ed = {type: {v, want, c}}) ---------- */
 const ED_TYPES = ['2-in-1','3-in-1','Omnibus','Deluxe','Collector','Box Set','Variant'];
@@ -1422,7 +1437,7 @@ const frameOf = lv => { let f = null; XP_FRAMES.forEach(x => { if (lv >= x[0]) f
 /* The frame you show: shelf.card.fr = a frame's level you picked (0 = no frame); otherwise your best unlocked one. */
 const myFrameLv = lv => { const c = shelf.card && shelf.card.fr; return c === 0 ? 0 : (c && c <= lv ? c : lv); };
 const wordsN = t => String(t || '').trim().split(/\s+/).filter(Boolean).length;
-function xpCalc(old){ /* old: as before Dec 30 2026, when an omnibus was worth one book; only xpMonth asks for it */ const P = []; const add = (k, label, n, each, cap) => { const v = Math.min(cap || Infinity, n * each); if (v > 0) P.push([k, label, n, v]); };
+function xpCalc(old){ /* old: 1 = as before Dec 30 2026, when an omnibus was worth one book; 2 = as before Dec 31 2026, when a new volume took a finished series back; only xpMonth asks for them */ const P = []; const add = (k, label, n, each, cap) => { const v = Math.min(cap || Infinity, n * each); if (v > 0) P.push([k, label, n, v]); };
   let own = 0, rd = 0, stars = 0, revs = 0, done = 0, want = 0;
   /* Megan, Nov 12: books keep their points after they leave the shelf (sold to the shop, cleared out), so own counts every volume ever owned (shelf.eo). */
   const EO = shelf.eo = shelf.eo || {}; let edN = 0;
@@ -1430,8 +1445,8 @@ function xpCalc(old){ /* old: as before Dec 30 2026, when an omnibus was worth o
     Object.values(s.ed || {}).forEach(E => { rd += (E.r || []).length; }); want += (s.want || []).length;
     if (s.st) stars++; if (wordsN(s.rv) >= 20) revs++; Object.values(s.vr || {}).forEach(r => { if (r && r.st) stars++; if (r && wordsN(r.t) >= 20) revs++; });
     });
-  if (!old){ edNote(); edN = edEver(); }
-  done = everDone(); /* Megan, Nov 25 2026: a series counts as completed once every volume was owned at some point (now or before) */
+  if (old !== 1){ edNote(); edN = edEver(); }
+  done = everDone(old); /* Megan, Nov 25 2026: a series counts as completed once every volume was owned at some point (now or before) */
   /* Books read but not owned (library, borrowed, Kindle) live in shelf.other: their reads, stars and reviews earn XP too (Megan, Nov 20 2026: her Strange Pictures reviews got no points). */
   Object.entries(shelf.other || {}).forEach(([k, o]) => { if (!o || shelf.series[k]) return; rd += (o.r || []).length; if (o.st) stars++; if (wordsN(o.rv) >= 20) revs++; Object.values(o.vr || {}).forEach(r => { if (r && r.st) stars++; if (r && wordsN(r.t) >= 20) revs++; }); });
   const KH = (shelf.ach || {}).keep || {}; /* taking several series off, or one with omnibuses, never costs XP (see xpHeld) */
@@ -1444,7 +1459,7 @@ function xpCalc(old){ /* old: as before Dec 30 2026, when an omnibus was worth o
   const fr = Object.keys(shelf.friends || {}).length;
   const KP = (shelf.ach || {}).keep || {}; /* fixing a read's date or title never costs XP (see readEdit) */
   add('own', 'Volumes you’ve owned', own, 2); add('rd', 'Volumes read', Math.max(rd, KP.rd || 0), 5); add('st', 'Star ratings', stars, 3); add('rv', 'Reviews (20+ words)', revs, 15);
-  add('done', 'Series completed', done, 50); add('want', 'Wishlist adds', want, 1, 200); add('day', 'Reading days', Math.max(days.length, KP.day || 0), 5); add('wk', '7-day reading streaks', Math.max(weeks, KP.wk || 0), 25);
+  add('done', 'Series you’ve finished, once each', done, 50); add('want', 'Wishlist adds', want, 1, 200); add('day', 'Reading days', Math.max(days.length, KP.day || 0), 5); add('wk', '7-day reading streaks', Math.max(weeks, KP.wk || 0), 25);
   /* Monthly challenges and Bingo pay XP every month, with the achievements as a bonus on top (Megan, Nov 22 2026).
      Months finished before per-challenge tracking existed (in ach.chm with no ach.chc entries) count as all 3. */
   { const A = shelf.ach || {}; const chc = A.chc || []; const withC = new Set(chc.map(x => String(x).slice(0, 7)));
@@ -1454,8 +1469,8 @@ function xpCalc(old){ /* old: as before Dec 30 2026, when an omnibus was worth o
   /* Level achievements (Megan, Nov 9: give their XP back): worked out in one go from the XP above, so the level is stable (same result every time) and nobody loses a level. */
   const base = P.reduce((a, x) => a + x[3], 0); let nL = 0; for (let i = 0; i < 6; i++){ const lv = lvOf(base + nL * 25), n = [5, 10, 20, 40, 50].filter(t => lv >= t).length; if (n === nL) break; nL = n; } add('achl', 'Level achievements', nL, 25);
   const xp = P.reduce((a, x) => a + x[3], 0); return { xp, lv: lvOf(xp), parts: P }; }
-function xpMonth(xp){ if (!SNAP) return 0; const mk = dayKey(new Date()).slice(0, 7); const m = shelf.xpm; if (!m || m.mk !== mk || !m.v){ shelf.xpm = { mk, base: xp, v: 3 }; try { save(); } catch(e){} return 0; }
-  if (m.v < 3){ m.base += Math.max(0, xp - xpCalc(true).xp); m.v = 3; } /* omnibuses began to count every volume: not XP earned this month */
+function xpMonth(xp){ if (!SNAP) return 0; const mk = dayKey(new Date()).slice(0, 7); const m = shelf.xpm; if (!m || m.mk !== mk || !m.v){ shelf.xpm = { mk, base: xp, v: 4 }; try { save(); } catch(e){} return 0; }
+  if (m.v < 4){ m.base += Math.max(0, xp - xpCalc(m.v < 3 ? 1 : 2).xp); m.v = 4; } /* omnibuses began to count every volume (3), finished series stay finished (4): not XP earned this month */
   return Math.max(0, xp - m.base); }
 /* ---------- Character sheet: 8 RPG stats scored 1-20, class from the top stat ---------- */
 const STATS = [
@@ -2043,11 +2058,12 @@ function dupHTML(){ const d = findDups(); if (!d.length) return `<div class="st-
 /* one edition of a series added to the same edition elsewhere */
 function edJoin(D, E){ const uni = (a, b) => [...new Set((a || []).concat(b || []))].sort((x, y) => x - y); D.v = uni(D.v, E.v); ['want','r'].forEach(f => { if (E[f]) D[f] = uni(D[f], E[f]); }); if (D.want){ D.want = D.want.filter(v => !D.v.includes(v)); if (!D.want.length) delete D.want; } if (E.c) D.c = Object.assign({}, E.c, D.c); if (E.per && !D.per) D.per = E.per; }
 function mergeSeries(keys){ const [t, ...rest] = keys; const T = shelf.series[t]; const prev = JSON.parse(JSON.stringify(shelf.series));
+  everDone(); const F = shelf.ach.fin || {}, prevF = Object.assign({}, F); rest.forEach(k => { if (F[k] && !F[t]){ F[t] = F[k]; F[k] = 0; } });
   const uni = (a, b) => [...new Set((a||[]).concat(b||[]))].sort((x,y)=>x-y);
   rest.forEach(k => { const S = shelf.series[k]; if (!S) return; T.v = uni(T.v, S.v); if (S.r) T.r = uni(T.r, S.r); if (S.want) T.want = uni(T.want, S.want).filter(v => !T.v.includes(v)); if (S.sell) T.sell = uni(T.sell, S.sell);
     ['ln','cn'].forEach(f => { if (S[f]) T[f] = Object.assign({}, S[f], T[f] || {}); }); ['loc','st','rv','c','m','cond','h'].forEach(f => { if (S[f] != null && T[f] == null) T[f] = S[f]; });
     if (S.ed){ edNote(); const M = shelf.ach.edo || {}; T.ed = T.ed || {}; Object.entries(S.ed).forEach(([t, E]) => { if (T.ed[t]){ edJoin(T.ed[t], E); return; } T.ed[t] = E; if (M[k] && M[k][t] && !(M[keys[0]] || {})[t]){ (M[keys[0]] = M[keys[0]] || {})[t] = M[k][t]; delete M[k][t]; } }); } delete shelf.series[k]; });
-  save(); toast(`Merged into ${T.n}`, () => { shelf.series = prev; save(); }); }
+  save(); toast(`Merged into ${T.n}`, () => { shelf.series = prev; if (shelf.ach && shelf.ach.fin) shelf.ach.fin = prevF; save(); }); }
 function allVolReviews(){ const out = []; Object.keys(shelf.series).forEach(k => { const s = shelf.series[k]; Object.entries(s.vr||{}).forEach(([v,o]) => out.push({ k, n: s.n, v: +v, st: o.st || 0, t: o.t || '', d: o.d || '' })); });
   Object.entries(shelf.other || {}).forEach(([k, s]) => { if (shelf.series[k]) return; Object.entries(s.vr || {}).forEach(([v, o]) => out.push({ k, n: s.n, v: +v, st: o.st || 0, t: o.t || '', d: o.d || '', gone: 1 })); }); return out; }
 /* Books leaving the shelf (removed, sold, unmarked) keep their reviews, ratings and read marks: they move to shelf.other
@@ -2140,7 +2156,7 @@ function importData(text){
     if (cur.want){ cur.want = cur.want.filter(v => had.has(v) || !a.v.has(v)); if (!cur.want.length) delete cur.want; } /* brought-in volumes come off the wishlist, like any other add */
     if (a.full){ ['r','st','rv','loc','want','sell','cond','c','m'].forEach(f => { if (a.x[f] != null && cur[f] == null) cur[f] = a.x[f]; });
       if (a.x.ed){ const b0 = edCount(cur); cur.ed = cur.ed || {}; Object.entries(a.x.ed).forEach(([t, E]) => { if (!E) return; if (cur.ed[t]) edJoin(cur.ed[t], E); else cur.ed[t] = JSON.parse(JSON.stringify(E)); }); nb += edCount(cur) - b0; } } });
-  if (j && j.app === 'my-manga-emporium'){ ['log','rl','other','goal','ach'].forEach(f => { if (j[f] && typeof j[f] === 'object'){ shelf[f] = Object.assign({}, j[f], shelf[f] || {}); } }); }
+  if (j && j.app === 'my-manga-emporium'){ const F = Object.assign({}, (j.ach || {}).fin, (shelf.ach || {}).fin); ['log','rl','other','goal','ach'].forEach(f => { if (j[f] && typeof j[f] === 'object'){ shelf[f] = Object.assign({}, j[f], shelf[f] || {}); } }); if (Object.keys(F).length) (shelf.ach || (shelf.ach = {})).fin = F; }
   shelf = keyFix(shelf); /* a backup file from before Dec 30 2026 */
   return { ns, nb };
 }
@@ -3130,7 +3146,7 @@ function renderSeries(key){
   $('#sheetBody').innerHTML = `
     ${(() => { const x = SNAP && (() => { try { return fixMap().get(key); } catch(e){ return null; } })(); return x ? `<div class="fixwrap" style="margin:0 0 12px"><h4>⚠️ Please check this one</h4>${fixRowHTML(x)}</div>` : ''; })()}
     <div class="shead">${coverHTML(key)}<div><h2>${esc(s.n)}</h2>
-    <p class="sub" style="margin-bottom:0">${edCount(s) ? `<b>${bookSay(s)}:</b> ${bookSplit(s)}<br>${covSay(i).replace(/^c/, 'C') || 'Not matched to volumes yet'}` : `${i.own.length} owned${i.total ? ` of ${i.total}` : ''}`}${missOf(i, key).length ? ` · missing ${gapList(i.miss, 40) ? 'Vol ' + gapList(i.miss, 40) : i.miss.length + ' volumes'}` : ''}${i.complete ? ' · complete!' : ''}</p>${lang ? '' : `<p class="sub" style="margin:2px 0 0">Worth <b class="worth">${money(worthOf(key))}</b> at shop prices${worthOf(key).est ? ' (estimate)' : ''}</p>`}</div></div>
+    <p class="sub" style="margin-bottom:0">${edCount(s) ? `<b>${bookSay(s)}:</b> ${bookSplit(s)}<br>${covSay(i).replace(/^c/, 'C') || 'Not matched to volumes yet'}` : `${i.own.length} owned${i.total ? ` of ${i.total}` : ''}`}${missOf(i, key).length ? ` · missing ${gapList(i.miss, 40) ? 'Vol ' + gapList(i.miss, 40) : i.miss.length + ' volumes'}` : ''}${i.complete ? (i.max < i.total ? ' · every volume that’s out!' : ' · complete!') : ''}</p>${lang ? '' : `<p class="sub" style="margin:2px 0 0">Worth <b class="worth">${money(worthOf(key))}</b> at shop prices${worthOf(key).est ? ' (estimate)' : ''}</p>`}</div></div>
     ${s.fo ? '<p class="note" style="margin:10px 0 0">Not on your shelf. To add it, tap a volume and check Owned, or tap Own below and pick your volumes.</p>' : ''}
     <div class="sbox"><h4 class="sbh">Your volumes</h4>
     <div class="seg" role="radiogroup" aria-label="What tapping a volume does"><button data-mode="own" aria-selected="${tapMode==='own'}">Own<i class="mi" style="color:var(--accent)">■</i></button><button data-mode="read" aria-selected="${tapMode==='read'}">Read<i class="mi" style="color:#2f9e5f">✓</i></button><button data-mode="loan" aria-selected="${tapMode==='loan'}">Loan<i class="mi" style="color:var(--accent)">↗ ↙</i></button><button data-mode="want" aria-selected="${tapMode==='want'}">Want<i class="mi" style="color:#d9417a">♥</i></button><button data-mode="sell" aria-selected="${tapMode==='sell'}">Sell<i class="mi" style="color:#2f9e5f">$</i></button><button data-mode="note" aria-selected="${tapMode==='note'}">Note<i class="mi" style="color:#8a6d3b">✎</i></button></div>
@@ -3278,8 +3294,8 @@ function sheetClick(e){
     toast(`Vol ${v} saved`, () => { shelf.series[key] = prevS; shelf.log = prevLog; shelf.rl = prevRl; save(); }); }
   else if (t.dataset.editnote){ const o = (s.cn||{})[t.dataset.editnote] || {}; cnCond = o.c || ''; cnNote = o.t || ''; renderSeries(key); const el = $('#cnNote'); if (el) el.focus(); }
   else if (t.dataset.unnote){ detV = null; const v = t.dataset.unnote; const cn = Object.assign({}, s.cn); delete cn[v]; const undo = patchSeries(key, { cn: Object.keys(cn).length ? cn : null }); toast(`Vol ${v} note removed`, undo); }
-  else if (t.hasAttribute('data-fin')){ const undo = patchSeries(key, { fin: info(key).max }); toast(`Marked complete at Vol ${info(key).max} 🎉`, undo); }
-  else if (t.hasAttribute('data-unfin')){ const undo = patchSeries(key, { fin: null }); toast('Marked as still going', undo); }
+  else if (t.hasAttribute('data-fin')){ const undo = patchSeries(key, { fin: info(key).max }); toast(`Marked complete at Vol ${info(key).max} 🎉`, () => { finForget(key); undo(); }); }
+  else if (t.hasAttribute('data-unfin')){ finForget(key); const undo = patchSeries(key, { fin: null }); toast('Marked as still going', undo); }
 };
 
 /* ---------- add books ---------- */
@@ -4634,6 +4650,7 @@ function keepAccount(base, old, { since = null, reads = false } = {}){ base = ke
   const S = {}, eo = {}; Object.entries(old.series || {}).forEach(([k, s]) => { if (isNew(s)){ S[k] = s; if ((old.eo || {})[k]) eo[k] = old.eo[k]; } });
   const L = Object.assign({}, old, { series: S, eo: Object.keys(eo).length ? eo : null, rmv: null, gone: null, rs: null, share: undefined });
   if (L.ach && L.ach.edo) L.ach = Object.assign({}, L.ach, { edo: Object.fromEntries(Object.entries(L.ach.edo).filter(([k]) => S[k])) });
+  if (L.ach && L.ach.fin) L.ach = Object.assign({}, L.ach, { fin: Object.fromEntries(Object.entries(L.ach.fin).filter(([k]) => S[k])) });
   if (!reads){ const day = dayKey(new Date(since || 0)), cut = o => Object.fromEntries(Object.entries(o || {}).filter(([d]) => d >= day)); Object.assign(L, { log: cut(old.log), rl: cut(old.rl), other: Object.fromEntries(Object.entries(old.other || {}).filter(([, o]) => o && (o.rm || 0) > (since || 0))), ach: {}, card: null, xpm: null, orders: null, feed: null, visit: null, rec: null, recBuy: null, boxIn: null, dnf: null, goal: {}, wst: null, taste: old.taste && (old.taste.at || 0) > (since || 0) ? old.taste : null }); }
   const out = combine(base, cp(L)); if (base.rs || old.rs) out.rs = Math.max(base.rs || 0, old.rs || 0);
   if (reads){ const O = out.other = out.other || {}; const put = (k, s) => { if (!s || !((s.r || []).length || s.st || s.rv || Object.keys(s.vr || {}).length)) return; const T = out.series[k], D = T || (O[k] = O[k] || { n: s.n, rm: Date.now(), ...(s.m ? { m: s.m } : {}) });
@@ -5604,7 +5621,7 @@ function sqHTML(){ const L = sqLists(), xp = xpOn(), nm = k => esc(shelf.series[
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:5px"><small data-sqwc="${esc(k)}" style="color:var(--muted)">${wordsN(s.rv)} / 20 words</small><button class="btn sm" data-sqsave="${esc(k)}" style="width:auto;margin:0">Save review</button></div></div>`; });
   h += sec('rate', '⭐ Rate what you’ve read', `One tap on the stars.${xp ? ' +3 XP each.' : ''}`, L.rate, 8, ([k, rd]) => `<div style="${box};display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="min-width:0"><b>${nm(k)}</b> <small style="color:var(--muted)">${rd} read</small></span><span style="white-space:nowrap">${stars(k, 0, 'rate')}</span></div>`);
   h += sec('read', '📖 Read what you own', `Finished the next one? Tap to mark it read.${xp ? ' +5 XP per volume.' : ''}`, L.read, 8, ([k, n, v]) => `<div style="${box};display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="min-width:0"><b>${nm(k)}</b> <small style="color:var(--muted)">${n} unread</small></span><button class="btn sm" data-sqread="${esc(k)}|${v}" style="width:auto;margin:0;white-space:nowrap">✓ Read Vol ${v}</button></div>`);
-  h += sec('gap', '🧩 Fill the last gaps', `So close to a complete run.${xp ? ' +50 XP when a series is complete.' : ''}`, L.gap, 6, ([k, n, g]) => `<div style="${box};display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="min-width:0"><b>${nm(k)}</b> <small style="color:var(--muted)">missing Vol ${g.join(', ')}</small></span><button class="btn ghost sm" data-sqopen="${esc(k)}" style="width:auto;margin:0;white-space:nowrap">Find it</button></div>`);
+  h += sec('gap', '🧩 Fill the last gaps', `So close to a complete run.${xp ? ' +50 XP the first time a series is complete.' : ''}`, L.gap, 6, ([k, n, g]) => `<div style="${box};display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="min-width:0"><b>${nm(k)}</b> <small style="color:var(--muted)">missing Vol ${g.join(', ')}${xp && ((shelf.ach || {}).fin || {})[k] ? ' · you already have its 50 XP' : ''}</small></span><button class="btn ghost sm" data-sqopen="${esc(k)}" style="width:auto;margin:0;white-space:nowrap">Find it</button></div>`);
   return h + `<div class="row2" style="margin-top:6px"><button class="btn ghost" data-godisplay>📺 Display mode</button><button class="btn ghost" data-close>Close</button></div>`; }
 function openQuests(){ track('side-quests'); openSheet(sqHTML()); }
 function sqRefresh(){ const sh = $('#sheet'), top = sh ? sh.scrollTop : 0; $('#sheetBody').innerHTML = sqHTML(); if (sh) sh.scrollTop = top; try { renderAll(); } catch(e){} }
