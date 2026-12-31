@@ -858,6 +858,17 @@ function info(key){
   const complete = total > 0 && own.length >= total && gaps.length === 0;
   return { s, own, set, max, span, gaps, next, total, inStock, complete, cov };
 }
+/* Every volume missing from a series, the ending included (Megan, Dec 31 2026: "it should have gaps wherever you're missing anything"). For showing only: i.gaps, the holes below the highest
+   volume owned, still decides badges, no-gap runs and the weekly alert, so nobody's points change. The ending needs a known total; without one, and for other-language editions, it's the holes only.
+   The shop's total also counts volumes on pre-order: the first one still to come out after the newest volume that is out, and all after it, aren't missing yet. */
+function missOf(i, key){ if (i.miss) return i.miss; const out = i.gaps.slice(); if (i.total > i.max && i.own.length && !(key && langOf(key))){ const to = i.total - soonOf(key, i.total); for (let v = i.max + 1; v <= to; v++) out.push(v); } return i.miss = out; }
+let soonM = null, soonFor = null;
+function soonOf(key, total){ const L = key && live.get(key), P = preorders || (SNAP && SNAP.pre) || []; if (!L || !L.items || !P.length) return 0;
+  const d = dayKey(); if (soonFor !== P || soonM.d !== d){ soonFor = P; soonM = { d, h: new Set(P.filter(p => (p.rd || p[4]) > d).map(p => p.handle || p[0])) }; }
+  let out = 0, first = 0; L.items.forEach(p => { if (!soonM.h.has(p.handle) && p.vol > out) out = p.vol; }); L.items.forEach(p => { if (soonM.h.has(p.handle) && p.vol > out && (!first || p.vol < first)) first = p.vol; });
+  return first && first <= total ? total - first + 1 : 0; }
+const gapSay = m => m.length ? `${m.length} ${m.length === 1 ? 'gap' : 'gaps'}` : '';
+const gapList = (m, max) => { const t = compactVols(m); return t.length <= (max || 22) ? t : ''; };
 /* 0 = not finished, 1 = finished counting the volumes inside omnibus and special editions, 2 = every volume owned as a single.
    A step up while adding books shows "… is complete!" (Megan, Dec 25 2026: Collector 12 already counted as Vol 23, so adding the single Vol 23 looked like nothing had been finished). XP is still given once per series. */
 let finT = null;
@@ -1072,13 +1083,13 @@ function ownedSer(k){ const s = shelf.series[k]; return !!s && ((s.v || []).leng
 function renderStats(){
   const keys = Object.keys(shelf.series);
   let readN = 0; keys.forEach(k => { readN += (shelf.series[k].r || []).length; });
-  let books = 0, runs = 0, gaps = 0, langs = new Set(), ln = 0, longest = 0, complete = 0;
-  keys.forEach(k => { const i = info(k); books += i.s.v.length + edCount(i.s); if (i.own.length >= 2 && !i.gaps.length) runs++; if (!langOf(k)) gaps += i.gaps.length; const l = langOf(k); if (l) langs.add(l); if (isLN(k,i.s)) ln++; longest = Math.max(longest, i.own.length); });
+  let books = 0, runs = 0, gaps = 0, miss = 0, langs = new Set(), ln = 0, longest = 0, complete = 0;
+  keys.forEach(k => { const i = info(k); books += i.s.v.length + edCount(i.s); if (i.own.length >= 2 && !i.gaps.length) runs++; if (!langOf(k)){ gaps += i.gaps.length; miss += missOf(i, k).length; } const l = langOf(k); if (l) langs.add(l); if (isLN(k,i.s)) ln++; longest = Math.max(longest, i.own.length); });
   complete = everDone();
   let bkE = books; try { bkE = Math.max(books, everBooks()); } catch(e){}
   /* the header (class, level, XP bar, rank) is written by renderLevel only, so an old or half-counted one never flashes first */
   const rl = n => setTimeout(() => { try { renderLevel(); } catch(e){ if (n < 40) rl(n + 1); } }, n ? 50 : 0); rl(0);
-  $('#sBooks').textContent = books; $('#sSeries').textContent = keys.filter(ownedSer).length; /* series you own a book of; wishlist-only ones don't count (Megan, Nov 29 2026) */ $('#sRuns').textContent = runs; $('#sGaps').textContent = gaps;
+  $('#sBooks').textContent = books; $('#sSeries').textContent = keys.filter(ownedSer).length; /* series you own a book of; wishlist-only ones don't count (Megan, Nov 29 2026) */ $('#sRuns').textContent = runs; $('#sGaps').textContent = miss.toLocaleString();
   const C = collectorNumbers(); const o = shelf.orders || {}; const yrs = o.first ? (Date.now() - new Date(o.first)) / (365.25*864e5) : 0;
   const vrN = Object.values(shelf.series).reduce((a, x) => a + Object.keys(x.vr || {}).length, 0), cnN = Object.values(shelf.series).reduce((a, x) => a + Object.keys(x.cn || {}).length, 0);
   const lentN = Object.values(shelf.series).reduce((a, x) => a + Object.values(x.ln || {}).filter(l => l.d === 'out').length, 0);
@@ -1967,7 +1978,7 @@ function renderList1(){
   keys.sort((a,b) => {
     if (sort==='az') return name(a).localeCompare(name(b));
     if (sort==='big') return I[b].own.length - I[a].own.length || name(a).localeCompare(name(b));
-    if (sort==='gaps') return I[b].gaps.length - I[a].gaps.length || name(a).localeCompare(name(b));
+    if (sort==='gaps') return missOf(I[b], b).length - missOf(I[a], a).length || name(a).localeCompare(name(b));
     if (sort==='new') return (shelf.series[b].t||0) - (shelf.series[a].t||0) || name(a).localeCompare(name(b));
     if (sort==='spice') return (serMeta(b).sp || 0) - (serMeta(a).sp || 0) || name(a).localeCompare(name(b));
     if (sort==='stars') return (shelf.series[b].st || 0) - (shelf.series[a].st || 0) || name(a).localeCompare(name(b));
@@ -1994,14 +2005,14 @@ function renderList1(){
     $('#list').innerHTML = keys.map(k => { const i = I[k]; const u = coverOf(k); const n = i.s.n;
       return `<button class="sh" data-k="${esc(k)}" title="${esc(n)}" aria-label="${esc(n)}${langOf(k) ? ', ' + langOf(k) + ' edition' : ''}, ${edCount(i.s) ? bookSay(i.s) : i.own.length + (i.own.length === 1 ? ' volume' : ' volumes')}${i.complete ? ', complete' : ''}"><span class="ph" style="background:hsl(${hue(n)} 50% 30%)">${esc(n)}</span>${u ? `<img src="${esc(u)}" alt="" loading="lazy" onload="if(this.naturalWidth<40||this.naturalHeight<40)this.remove()" onerror="this.remove()">` : ''}<b>${bookN(i.s)}${i.complete ? ' ✓' : ''}</b>${langOf(k) ? `<i class="lg" title="${esc(langOf(k))} edition">${lflag(langOf(k))[0]} ${lflag(langOf(k))[1]}</i>` : ''}</button>`; }).join(''); return; }
   if (compact){ $('#list').innerHTML = keys.map(k => { const i = I[k]; const nTxt = edCount(i.s) ? bookSay(i.s) + (i.own.length ? ` · ${i.total ? `${i.own.length}/${i.total}` : i.own.length} vol` : '') : i.total ? `${i.own.length}/${i.total}` : `${i.own.length}`;
-    return `<button class="crow" data-k="${esc(k)}"><span class="nm">${FX.has(k) ? '⚠️ ' : ''}${langOf(k) ? lflag(langOf(k))[0] + ' ' : ''}${esc(i.s.n)}</span><span class="m">${nTxt}${i.gaps.length ? ` · ${i.gaps.length} gap${i.gaps.length>1?'s':''}` : ''}${i.complete ? ' · ✓' : ''}</span></button>`; }).join(''); return; }
+    return `<button class="crow" data-k="${esc(k)}"><span class="nm">${FX.has(k) ? '⚠️ ' : ''}${langOf(k) ? lflag(langOf(k))[0] + ' ' : ''}${esc(i.s.n)}</span><span class="m">${nTxt}${missOf(i, k).length ? ` · ${gapSay(i.miss)}` : ''}${i.complete ? ' · ✓' : ''}</span></button>`; }).join(''); return; }
   $('#list').innerHTML = keys.map(k => {
     const i = I[k]; const lang = langOf(k);
     const chips = [];
     if (FX.has(k)) chips.push(`<span class="chip warn">⚠️ Check ${FX.get(k).kind === 'spell' ? 'name' : 'volume'}</span>`);
     if (i.complete) chips.push(`<span class="chip good">✓ Complete</span>`);
-    if (i.gaps.length) chips.push(`<span class="chip">${i.gaps.length} ${i.gaps.length===1?'gap':'gaps'}</span>`);
-    if (i.next && !i.complete && !lang) chips.push(`<span class="chip acc">Next: Vol ${i.next}</span>`);
+    const ms = missOf(i, k), mt = gapList(ms); if (ms.length) chips.push(`<span class="chip">${gapSay(ms)}${mt ? ': Vol ' + mt : ''}</span>`);
+    if (i.next && !i.complete && !lang && !(mt && ms.includes(i.next))) chips.push(`<span class="chip acc">Next: Vol ${i.next}</span>`);
     if (i.inStock.length) chips.push(`<span class="chip gold">${i.inStock.length} in stock</span>`);
     if (lang) chips.push(`<span class="chip warn">${lflag(lang)[0]} ${lang[0].toUpperCase()+lang.slice(1)} edition</span>`);
     if (isLN(k,i.s)) chips.push(`<span class="chip">Light novel</span>`);
@@ -2172,6 +2183,7 @@ function renderSpines(keys){
       const u = vc ? (vc.get(v) || sCov) : sCov; /* 'covers': every spine shows the series (Vol 1) cover; 'vols': each volume's own shop cover */
       out.push(`<button type="button" class="sp${u ? ' cov' : ''}" data-k="${esc(k)}" title="${esc(n)} Vol ${v}" aria-label="${esc(n)} Vol ${v}${read.has(v) ? ', read' : ', unread'}" style="height:${H}px;margin-top:${mt}px;background-color:${col}${u ? `;background-image:url('${esc(u).replace(/'/g, '%27')}')` : ''}">${read.has(v) ? '' : '<span class="ur" aria-hidden="true"></span>'}${u ? '' : `<i>${esc(n)}</i>`}<b>${v}</b></button>`);
       count++; }
+    if (gapsOn && vols.length){ const E = missOf(i, k).filter(v => v > i.max), few = E.length <= 10; (few ? E : E.slice(0, 1)).forEach(v => out.push(`<button type="button" class="gp" data-k="${esc(k)}" style="${few ? '' : 'flex-basis:26px;width:26px;'}height:${H - 6}px;margin-top:${mt + 6}px" aria-label="Missing ${esc(n)} ${few ? 'Vol ' + v : 'Vol ' + v + ' to ' + E[E.length - 1]}"><b>${few ? v : '+' + E.length}</b></button>`)); }
   }
   if (more) out.push(`<button type="button" class="more" data-spmore>Show more shelves</button>`);
   $('#list').innerHTML = out.join('');
@@ -2292,10 +2304,11 @@ function openStat(kind){
   const nm = k => shelf.series[k].n.replace(/^(the|a)\s+/i,'');
   let html = '';
   if (kind === 'gaps'){
-    const g = keys.filter(k => !langOf(k) && I[k].gaps.length).sort((a,b) => I[a].gaps.length - I[b].gaps.length || nm(a).localeCompare(nm(b)));
-    const n = g.reduce((s,k) => s + I[k].gaps.length, 0);
-    html = `<h2>Gaps to fill</h2><p class="sub">${n} missing volumes across ${g.length} series, fewest gaps first. Gold = in stock at the store.</p>` +
-      rowList(g, k => { const st = new Set(I[k].inStock.map(p=>p.vol)); return 'Missing Vol ' + I[k].gaps.map(v => st.has(v) ? `<b style="color:var(--gold)">${v}</b>` : v).join(', '); }, k => I[k].gaps.length);
+    const M = k => missOf(I[k], k), g = keys.filter(k => !langOf(k) && M(k).length).sort((a,b) => M(a).length - M(b).length || nm(a).localeCompare(nm(b)));
+    const n = g.reduce((s,k) => s + M(k).length, 0);
+    html = `<h2>Gaps to fill</h2><p class="sub">${n.toLocaleString()} missing ${n === 1 ? 'volume' : 'volumes'} across ${g.length} series, fewest gaps first, endings included. Volumes that aren’t out yet don’t count. Gold = in stock at the store.</p>` +
+      rowList(g, k => { const st = new Set(I[k].inStock.map(p=>p.vol)); const R = []; M(k).forEach(v => { const l = R[R.length - 1], g = st.has(v); if (l && !g && !l.g && l.b === v - 1) l.b = v; else R.push({ a: v, b: v, g }); });
+        return 'Missing Vol ' + R.map(r => r.g ? `<b style="color:var(--gold)">${r.a}</b>` : r.b > r.a + 1 ? r.a + '–' + r.b : r.b > r.a ? r.a + ', ' + r.b : r.a).join(', '); }, k => M(k).length);
   } else if (kind === 'runs'){
     const r = keys.filter(k => I[k].own.length >= 2 && !I[k].gaps.length).sort((a,b) => I[b].own.length - I[a].own.length || nm(a).localeCompare(nm(b)));
     html = `<h2>No-gap runs</h2><p class="sub">${r.length} series where you have Vol 1 up to your latest with nothing missing.</p>` +
@@ -3117,7 +3130,7 @@ function renderSeries(key){
   $('#sheetBody').innerHTML = `
     ${(() => { const x = SNAP && (() => { try { return fixMap().get(key); } catch(e){ return null; } })(); return x ? `<div class="fixwrap" style="margin:0 0 12px"><h4>⚠️ Please check this one</h4>${fixRowHTML(x)}</div>` : ''; })()}
     <div class="shead">${coverHTML(key)}<div><h2>${esc(s.n)}</h2>
-    <p class="sub" style="margin-bottom:0">${edCount(s) ? `<b>${bookSay(s)}:</b> ${bookSplit(s)}<br>${covSay(i).replace(/^c/, 'C') || 'Not matched to volumes yet'}` : `${i.own.length} owned${i.total ? ` of ${i.total}` : ''}`}${i.gaps.length ? ` · missing ${i.gaps.length > 12 ? i.gaps.length + ' volumes' : 'Vol ' + i.gaps.join(', ')}` : ''}${i.complete ? ' · complete!' : ''}</p>${lang ? '' : `<p class="sub" style="margin:2px 0 0">Worth <b class="worth">${money(worthOf(key))}</b> at shop prices${worthOf(key).est ? ' (estimate)' : ''}</p>`}</div></div>
+    <p class="sub" style="margin-bottom:0">${edCount(s) ? `<b>${bookSay(s)}:</b> ${bookSplit(s)}<br>${covSay(i).replace(/^c/, 'C') || 'Not matched to volumes yet'}` : `${i.own.length} owned${i.total ? ` of ${i.total}` : ''}`}${missOf(i, key).length ? ` · missing ${gapList(i.miss, 40) ? 'Vol ' + gapList(i.miss, 40) : i.miss.length + ' volumes'}` : ''}${i.complete ? ' · complete!' : ''}</p>${lang ? '' : `<p class="sub" style="margin:2px 0 0">Worth <b class="worth">${money(worthOf(key))}</b> at shop prices${worthOf(key).est ? ' (estimate)' : ''}</p>`}</div></div>
     ${s.fo ? '<p class="note" style="margin:10px 0 0">Not on your shelf. To add it, tap a volume and check Owned, or tap Own below and pick your volumes.</p>' : ''}
     <div class="sbox"><h4 class="sbh">Your volumes</h4>
     <div class="seg" role="radiogroup" aria-label="What tapping a volume does"><button data-mode="own" aria-selected="${tapMode==='own'}">Own<i class="mi" style="color:var(--accent)">■</i></button><button data-mode="read" aria-selected="${tapMode==='read'}">Read<i class="mi" style="color:#2f9e5f">✓</i></button><button data-mode="loan" aria-selected="${tapMode==='loan'}">Loan<i class="mi" style="color:var(--accent)">↗ ↙</i></button><button data-mode="want" aria-selected="${tapMode==='want'}">Want<i class="mi" style="color:#d9417a">♥</i></button><button data-mode="sell" aria-selected="${tapMode==='sell'}">Sell<i class="mi" style="color:#2f9e5f">$</i></button><button data-mode="note" aria-selected="${tapMode==='note'}">Note<i class="mi" style="color:#8a6d3b">✎</i></button></div>
@@ -4177,7 +4190,7 @@ function renderLists(){
   const sellTxt = `Hi! I'd like to sell these to The Mage's Emporium:\n` + grp(S).map(([k,a]) => `${a[0].n}: Vol ${compactVols(a.map(x=>x.v))}${a[0].c === 'low' ? ' (foreign / ex-library / damaged)' : a[0].c === 'hc' ? ' (hardcover / full color)' : ''}`).join('\n') + `\n\n${S.length} books, app estimate $${sTot.toFixed(2)} cash or $${sCr.toFixed(2)} store credit${jan ? ' (January rate)' : ''}.`;
   const wantHTML = `
   <div class="st-sec"><h3>♥ Wishlist <span class="sub" style="font-weight:400">(${W.length})</span></h3>
-    ${(() => { const n = Object.keys(shelf.series).reduce((a, k) => { if (langOf(k)) return a; const i = info(k); const w = new Set(i.s.want || []); return a + i.gaps.filter(v => !w.has(v)).length; }, 0); return n ? `<p style="margin:0 0 10px"><button class="btn sm" data-wantgaps>♥ Add all ${n} missing ${n === 1 ? 'volume' : 'volumes'} (gaps) to my wishlist</button></p>` : ''; })()}
+    ${(() => { const n = Object.keys(shelf.series).reduce((a, k) => { if (langOf(k)) return a; const i = info(k); const w = new Set(i.s.want || []); return a + i.gaps.filter(v => !w.has(v)).length; }, 0); return n ? `<p style="margin:0 0 10px"><button class="btn sm" data-wantgaps>♥ Add all ${n} missing ${n === 1 ? 'volume' : 'volumes'} between books you own to my wishlist</button></p>` : ''; })()}
     ${W.length ? `${inStock.length ? `<p class="sub" style="margin:0 0 6px">${inStock.length} in stock now · $${wTot.toFixed(2)}</p>` : ''}${grp(W).map(([k,a]) => `<div class="srow" style="cursor:default">${(() => { /* cover art on the wishlist (Megan, Nov 29 2026): the wished volume's own picture when the shop has one, else the series cover */ const u = ((a.find(x => x.p && x.p.img) || {}).p || {}).img || coverOf(k) || ''; return `<button class="wcov" data-k="${esc(k)}" aria-label="Open ${esc(a[0].n)}" tabindex="-1"${u ? ` style="background-image:url('${esc(u).replace(/'/g, '%27')}')"` : ''}></button>`; })()}<span><button class="vx" data-k="${esc(k)}" style="font-weight:700;background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer;text-align:left">${esc(a[0].n)}</button> <button class="vx" data-unwantall="${esc(k)}" aria-label="Remove ${esc(a[0].n)} from the wishlist"><b>× all</b></button><small>${a.map(x => `<button class="vx" data-unwant="${esc(k)}|${x.v}" aria-label="Remove Vol ${x.v} from the wishlist">Vol ${x.v}${x.p && x.p.inv > 0 ? ' ✨' : ''} <b>×</b></button>`).join('')}</small></span><span class="r">${a.filter(x => x.p && x.p.inv > 0).length ? `<span class="chip gold">${a.filter(x => x.p && x.p.inv > 0).length} in stock</span>` : a.length}</span></div>`).join('')}
       <div class="st-sec" style="background:var(--surface-2);box-shadow:none;margin:12px 0 0"><h3 style="font-size:15px">🔔 Back-in-stock emails</h3>
         <p class="sub" style="margin:0 0 6px">The shop's website emails you the moment a wishlisted book comes into stock. Tap a volume, then tap <b>Add to Wishlist</b> on its page (sign in to your shop account first).</p>
@@ -5575,7 +5588,7 @@ function sqLists(){ const L = { rev: [], rate: [], read: [], gap: [] };
     if (rd && wordsN(s.rv) < 20) L.rev.push([k, rd]);
     if (rd && !s.st) L.rate.push([k, rd]);
     const un = i.own.filter(v => !(s.r || []).includes(v)); if (un.length && rd) L.read.push([k, un.length, un[0]]);
-    if (!i.complete && i.gaps.length && i.gaps.length <= 2 && i.own.length >= 3) L.gap.push([k, i.gaps.length, i.gaps]); });
+    const mg = missOf(i, k); if (!i.complete && mg.length && mg.length <= 2 && i.own.length >= 3) L.gap.push([k, mg.length, mg]); });
   L.rev.sort((a, b) => b[1] - a[1]); L.rate.sort((a, b) => b[1] - a[1]); L.read.sort((a, b) => a[1] - b[1]); L.gap.sort((a, b) => a[1] - b[1]); return L; }
 function sqCount(){ try { const L = sqLists(); return L.rev.length + L.rate.length + L.read.length + L.gap.length; } catch(e){ return 0; } }
 function sqHTML(){ const L = sqLists(), xp = xpOn(), nm = k => esc(shelf.series[k].n || k), pts = t => xp ? ` <span style="font-size:12px;font-weight:800;color:var(--gold);white-space:nowrap">${t}</span>` : '';
