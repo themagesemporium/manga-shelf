@@ -828,7 +828,7 @@ function keyFix(o){ if (!o || !o.series || ![o.series, o.other || {}].some(x => 
   Object.entries(mv).forEach(([k, to]) => { if (o.eo && o.eo[k]){ o.eo[to] = uni(o.eo[to], o.eo[k]); delete o.eo[k]; } if (o.gone && o.gone[k]){ o.gone[to] = Math.max(o.gone[k], o.gone[to] || 0); delete o.gone[k]; }
     if (o.rmv && o.rmv[k]){ const m = rmMerge({ x: o.rmv[k] }, { x: o.rmv[to] || {} }).x; if (m) o.rmv[to] = m; delete o.rmv[k]; }
     Object.keys(o.rl || {}).forEach(d => { o.rl[d] = [...new Set(o.rl[d].map(t => t.startsWith(k + '|') ? to + t.slice(k.length) : t))]; });
-    const D = (o.ach || {}).fin; if (D && D[k]){ D[to] = Math.max(D[k], D[to] || 0); delete D[k]; }
+    ['fin', 'rfin'].forEach(f => { const D = (o.ach || {})[f]; if (D && D[k]){ D[to] = Math.max(D[k], D[to] || 0); delete D[k]; } });
     const M = (o.ach || {}).mvd; if (M) Object.keys(M).forEach(id => { const i = id.indexOf('#') + 1; if (id.startsWith(k + '|', i)){ M[id.slice(0, i) + to + id.slice(i + k.length)] = M[id]; delete M[id]; } }); });
   return o; }
 function isLN(key, s){ return /-ln$|-light-novel$/.test(key) || /light novel|\(novel\)/i.test(s.n); }   // '(Novel)' too: Villains Are Destined to Die (Novel) must not link to the manhwa (Marlena, Nov 13)
@@ -856,6 +856,48 @@ function everDone(old){
   if (Object.keys(F).length > nF) A.fin = F;
   return n;
 }
+/* ---------- Read a whole series (Megan, Jan 1 2027: "bonus points for having read an entire series. Not just the last volume but the whole thing.") ----------
+   50 points the first time every volume that's out has been read, on top of the 50 for owning them all. Once per series, for good: shelf.ach.rfin remembers it as {series: volumes read}, like ach.fin does for owning,
+   so a new volume, a corrected total, or a book sold or removed never takes it away or pays it again.
+   Read counts wherever the read is kept: ticks on the shelf (an omnibus counts for every volume inside), books read but not owned (shelf.other), and days on the reading calendar (shelf.rl).
+   The same series under two entries is counted together. One-shots don't count: one book isn't a whole series.
+   pt (see everDone): someone who read them all before the next volume came out did finish it. Only reads with a date from before that day prove it.
+   A slip: a series finished in the last 10 minutes and then un-ticked gives the 50 back, so finishing it for real still counts and celebrates.
+   rdAct = the reader just logged something; rdNew = what that finished. Anything else that finishes a series (new shop data, another device) earns the points quietly. */
+let rdAct = false, rdNew = [], rdSlip = new Map();
+function rdMap(){ const M = new Map(), add = (k, v) => { if (Number.isInteger(v) && v > 0){ let x = M.get(k); if (!x) M.set(k, x = new Map()); return x; } };
+  const put = (k, v, d) => { const x = add(k, v); if (!x) return; const o = x.get(v); if (!o) x.set(v, d || ''); else if (d && d < o || !o && d) x.set(v, d); };
+  Object.entries(shelf.rl || {}).forEach(([d, l]) => (l || []).forEach(t => { const i = String(t).lastIndexOf('|'); put(t.slice(0, i), +t.slice(i + 1), d); }));
+  Object.entries(shelf.other || {}).forEach(([k, o]) => ((o && o.r) || []).forEach(v => put(k, +v)));
+  Object.keys(shelf.series).forEach(k => { const s = shelf.series[k]; (s.r || []).forEach(v => put(k, +v)); Object.entries(s.ed || {}).forEach(([t, E]) => ((E && E.r) || []).forEach(n => { let r = null; try { r = edRange(k, t, n); } catch(e){} if (r) for (let v = r[0]; v <= r[1] && v - r[0] < 60; v++) put(k, v); })); });
+  return M; } /* series -> volume -> first day it was logged, '' = no date */
+function rdDone(){ const A = shelf.ach || (shelf.ach = {}), F = A.rfin || {}; if (SNAP){ const G = new Map();
+    rdMap().forEach((x, k) => { let g = k; try { const h = langOf(k) ? null : snapEntry(k); if (h && !h[2]) g = h[0]; } catch(e){} const o = G.get(g); if (o){ o.K.push(k); x.forEach((d, v) => { const q = o.R.get(v); if (q == null || d && (!q || d < q)) o.R.set(v, d); }); } else G.set(g, { K: [k], R: new Map(x) }); });
+    rdSlip.forEach((at, p) => { if (Date.now() - at > 6e5 || !F[p]){ rdSlip.delete(p); return; } const o = [...G.values()].find(x => x.K.includes(p)); for (let v = 1; v <= F[p]; v++) if (!o || !o.R.has(v)){ delete F[p]; rdSlip.delete(p); return; } });
+    G.forEach(({ K, R }, g) => { try { const all = t => { for (let v = 1; v <= t; v++) if (!R.has(v)) return false; return true; };
+        if (K.some(k => k in F) || g in F || R.size < 2) return; /* 0 = merged into another entry, which has the credit now */
+        const h = langOf(g) || !SNAP.s[g] ? null : SNAP.s[g]; let shop = h && h.t ? +h.t : 0, said = 0; K.forEach(k => { const L = live.get(k), s = shelf.series[k] || (shelf.other || {})[k] || {}; if (L && L.total) shop = Math.max(shop, L.total); if (s.fin) said = Math.max(said, s.fin); });
+        const total = Math.max(shop, said); if (total < 2) return; const k0 = K.find(k => shelf.series[k]) || K[0]; let need = shop ? Math.max(said, total - soonOf(shelf.series[k0] ? k0 : g, total)) || total : total; if (need < 2) return;
+        if (!all(need)){ need = Math.max(0, ...((h && h.pt) || []).filter(([v, at]) => { if (v < 2 || v >= need || !all(v)) return false; for (let i = 1; i <= v; i++){ const d = R.get(i); if (!d || Date.parse(d + 'T05:00:00Z') / 1000 >= at) return false; } return true; }).map(x => x[0])); if (!need) return; }
+        F[k0] = need; A.rfin = F; if (rdAct){ rdNew.push(k0); rdSlip.set(k0, Date.now()); } } catch(e){} }); }
+  return Object.values(F).filter(Boolean).length; }
+/* ---- the party: once per thing you just logged, however many series it finished ---- */
+const calmMotion = () => { try { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); } catch(e){ return false; } };
+function confetti(){ if (!funOn('f') || cmOn() || calmMotion() || document.hidden) return false; try { const old = document.getElementById('cft'); if (old) old.remove();
+    const c = document.createElement('canvas'), W = innerWidth, H = innerHeight, q = Math.min(2, window.devicePixelRatio || 1), x = c.getContext('2d'); if (!x) return false; c.id = 'cft'; c.setAttribute('aria-hidden', 'true'); c.width = W * q; c.height = H * q; c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9998'; document.body.appendChild(c);
+    const P = confettiBits(W, H), t0 = performance.now(); const step = t => { const s = (t - t0) / 1000; x.setTransform(q, 0, 0, q, 0, 0); x.clearRect(0, 0, W, H); if (s > 3.2 || !c.isConnected){ c.remove(); return; } confettiDraw(x, P, Math.max(0, s), H); requestAnimationFrame(step); }; requestAnimationFrame(step); setTimeout(() => c.remove(), 4500); return true; } catch(e){ return false; } }
+/* two poppers in the bottom corners: paper, dots, stars and little open books, in the app's own colors */
+function confettiBits(W, H){ const C = ['#ff9be4', '#ffc93c', '#5fe0b0', '#6db8ff', '#7b5cff', '#ff6b6b'], r = Math.random, n = Math.min(150, Math.round(70 + W / 8)); return Array.from({ length: n }, (_, i) => { const L = i % 2, up = H * (1.3 + r() * 1.15), side = W * (.12 + r() * 1.5); return { x: L ? W + 8 : -8, y: H * .86, vx: L ? -side : side, vy: -up, w: 6 + r() * 6, a: r() * 6.3, va: (r() - .5) * 11, f: 2 + r() * 5, c: C[i % C.length], k: i % 9 === 0 ? 3 : i % 5 === 0 ? 2 : i % 4 === 0 ? 1 : 0, d: r() * .18 }; }); }
+function confettiDraw(x, P, s, H){ P.forEach(p => { const t = s - p.d; if (t < 0) return; const dr = (1 - Math.exp(-1.9 * t)) / 1.9, X = p.x + p.vx * dr + Math.sin(t * p.f) * 6, Y = p.y + p.vy * dr + H * .34 * t * t; if (Y > H + 20) return;
+    x.save(); x.globalAlpha = Math.max(0, Math.min(1, (3.1 - s) / .7)); x.translate(X, Y); x.rotate(p.a + p.va * t); x.fillStyle = p.c; const w = p.w, z = Math.cos(t * p.f * 1.6);
+    if (p.k === 1){ x.beginPath(); x.arc(0, 0, w * .45, 0, 6.3); x.fill(); } else if (p.k === 2){ x.beginPath(); for (let i = 0; i < 10; i++){ const R = i % 2 ? w * .35 : w * .8, g = i * Math.PI / 5; x.lineTo(Math.sin(g) * R, -Math.cos(g) * R); } x.fill(); }
+    else if (p.k === 3){ const b = w * 1.25; x.fillRect(-b, -b * .62, b * 2, b * 1.3); x.fillStyle = '#fffdf6'; x.fillRect(-b * .88, -b * .72, b * .82, b * 1.2); x.fillRect(b * .06, -b * .72, b * .82, b * 1.2); } else { x.scale(1, .25 + Math.abs(z) * .75); x.fillRect(-w * .5, -w * .8, w, w * 1.6); } x.restore(); }); }
+function rdPop(text, ms){ const el = document.createElement('div'); el.className = 'xppop up fin'; el.setAttribute('role', 'status'); el.textContent = text; document.body.appendChild(el); setTimeout(() => el.classList.add('go'), 20); setTimeout(() => el.remove(), ms || 5200); confetti(); }
+/* The first time this reaches a reader who had already finished some: one note and one burst for all of them together. ach.rfs = they've seen it (any device). Waits for a quiet moment. */
+let rdHiT = null, rdHiN = 0;
+function rdHello(){ if (rdHiT || !SNAP || cmOn() || (shelf.ach || {}).rfs || rdHiN > 90) return; rdHiT = setTimeout(() => { rdHiT = null; try { rdHiN++; const A = shelf.ach || {}, n = Object.values(A.rfin || {}).filter(Boolean).length; if (!n || A.rfs || cmOn()) return;
+      if (document.hidden || acctBusy || mode === 'loading' || (acct && acct.fresh) || $('#sheet').classList.contains('on') || $('#toast').classList.contains('on') || document.querySelector('.vpop,.xppop,#dispView,.picking,dialog[open]')) return rdHello();
+      A.rfs = 1; save(); rdPop(`🎉 New: bonus points for reading a whole series! You’ve read ${n === 1 ? '1' : n.toLocaleString()}, so you get +${(n * 50).toLocaleString()} XP.`, 7000); } catch(e){} }, rdHiN ? 2000 : 5000); }
 function info(key){
   const s = shelf.series[key]; const cov = edCov(key); const own = cov.size ? [...new Set(ints(s).concat([...cov]))].sort((a,b)=>a-b) : ints(s); const set = new Set(own);
   const L = live.get(key); const total = Math.max(L && L.total ? L.total : 0, s.fin || 0);
@@ -887,7 +929,7 @@ const gapList = (m, max) => { const t = compactVols(m); return t.length <= (max 
    A step up while adding books shows "… is complete!" (Megan, Dec 25 2026: Collector 12 already counted as Vol 23, so adding the single Vol 23 looked like nothing had been finished). XP is still given once per series. */
 let finT = null;
 function finState(key){ try { const s = shelf.series[key]; if (!SNAP || !s) return 0; const i = info(key); if (i.total < 2 || !i.complete) return 0; const own = new Set(ints(s)); for (let v = 1; v <= i.out; v++) if (!own.has(v)) return 1; return 2; } catch(e){ return 0; } }
-function finForget(key){ const F = (shelf.ach || {}).fin; if (F) delete F[key]; }
+function finForget(key){ const F = (shelf.ach || {}).fin; if (F) delete F[key]; const R = (shelf.ach || {}).rfin, s = shelf.series[key], L = live.get(key); if (R && s && s.fin && R[key] === s.fin && !(L && L.total && L.total <= s.fin)) delete R[key]; /* finished only by the reader's own word */ }
 function finNote(key, was){ const now = finState(key); if (now > was) finT = { k: key, to: now, again: was > 0 }; }
 /* ---------- editions: omnibus, 2-in-1, 3-in-1, deluxe... live inside their main series (s.ed = {type: {v, want, c}}) ---------- */
 const ED_TYPES = ['2-in-1','3-in-1','Omnibus','Deluxe','Collector','Box Set','Variant'];
@@ -1217,7 +1259,7 @@ function loansHTML(s){
 /* ---------- reading log + stats tab ---------- */
 function dayKey(d){ const x = d || new Date(); return x.getFullYear() + '-' + String(x.getMonth()+1).padStart(2,'0') + '-' + String(x.getDate()).padStart(2,'0'); }
 let readDate = null;
-function logRead(n, key, vols, day){ if (!n) return; const L = shelf.log || (shelf.log = {}); const k = day || readDate || dayKey(); const v = (L[k]||0) + n; if (v > 0) L[k] = v; else delete L[k];
+function logRead(n, key, vols, day){ if (!n) return; if (n > 0) rdAct = true; const L = shelf.log || (shelf.log = {}); const k = day || readDate || dayKey(); const v = (L[k]||0) + n; if (v > 0) L[k] = v; else delete L[k];
   if (key && vols && vols.length){ const R = shelf.rl || (shelf.rl = {}); let a = R[k] || [];
     if (n > 0) vols.forEach(x => { const t = key + '|' + x; if (!a.includes(t)) a.push(t); }); else a = a.filter(t => !vols.some(x => t === key + '|' + x));
     if (a.length) R[k] = a; else delete R[k]; } }
@@ -1263,7 +1305,7 @@ function readEdit(day, tok, o){ const i = tok.lastIndexOf('|'), k = tok.slice(0,
   const S = shelf.series, O = shelf.other || (shelf.other = {}); const keys = [...new Set([k, T.k])]; const prev = { s: keys.map(x => cp(S[x])), o: keys.map(x => cp(O[x])), rl: cp(shelf.rl), log: cp(shelf.log || {}), keep: cp((shelf.ach || {}).keep) }; const was = xpCounts();
   const from = S[k] || O[k] || (O[k] = { n: readName(k) }), to = S[T.k] || O[T.k] || (O[T.k] = { n: T.n }); if (!S[T.k] && /^x_/.test(T.k)) to.n = T.n;
   readMove(day, tok, o.day, tok2); const again = moved && Object.values(shelf.rl).some(l => l.includes(tok)); /* the same volume is also logged on another day */
-  if (moved){ const had = (from.r || []).includes(v); if (had && !again){ from.r = from.r.filter(x => x !== v); if (!from.r.length) delete from.r; }
+  if (moved) rdAct = true; if (moved){ const had = (from.r || []).includes(v); if (had && !again){ from.r = from.r.filter(x => x !== v); if (!from.r.length) delete from.r; }
     if (typeof v2 === 'number' && (S[T.k] || had)) to.r = [...new Set((to.r || []).concat(v2))].sort((a, b) => a - b); }
   /* the review goes along with the read; one that's already on the other volume is never replaced */
   let note = ''; { const st = +o.st || 0, t = String(o.t || '').trim(), r0 = (from.vr || {})[v], r2 = moved ? (to.vr || {})[v2] : null, has = r => !!(r && (r.st || r.t));
@@ -1437,7 +1479,7 @@ const frameOf = lv => { let f = null; XP_FRAMES.forEach(x => { if (lv >= x[0]) f
 /* The frame you show: shelf.card.fr = a frame's level you picked (0 = no frame); otherwise your best unlocked one. */
 const myFrameLv = lv => { const c = shelf.card && shelf.card.fr; return c === 0 ? 0 : (c && c <= lv ? c : lv); };
 const wordsN = t => String(t || '').trim().split(/\s+/).filter(Boolean).length;
-function xpCalc(old){ /* old: 1 = as before Dec 30 2026, when an omnibus was worth one book; 2 = as before Dec 31 2026, when a new volume took a finished series back; only xpMonth asks for them */ const P = []; const add = (k, label, n, each, cap) => { const v = Math.min(cap || Infinity, n * each); if (v > 0) P.push([k, label, n, v]); };
+function xpCalc(old){ /* old: 1 = as before Dec 30 2026, when an omnibus was worth one book; 2 = as before Dec 31 2026, when a new volume took a finished series back; 3 = as before Jan 1 2027, without the points for reading a whole series; only xpMonth asks for them */ const P = []; const add = (k, label, n, each, cap) => { const v = Math.min(cap || Infinity, n * each); if (v > 0) P.push([k, label, n, v]); };
   let own = 0, rd = 0, stars = 0, revs = 0, done = 0, want = 0;
   /* Megan, Nov 12: books keep their points after they leave the shelf (sold to the shop, cleared out), so own counts every volume ever owned (shelf.eo). */
   const EO = shelf.eo = shelf.eo || {}; let edN = 0;
@@ -1446,7 +1488,7 @@ function xpCalc(old){ /* old: 1 = as before Dec 30 2026, when an omnibus was wor
     if (s.st) stars++; if (wordsN(s.rv) >= 20) revs++; Object.values(s.vr || {}).forEach(r => { if (r && r.st) stars++; if (r && wordsN(r.t) >= 20) revs++; });
     });
   if (old !== 1){ edNote(); edN = edEver(); }
-  done = everDone(old); /* Megan, Nov 25 2026: a series counts as completed once every volume was owned at some point (now or before) */
+  done = everDone(old === 3 ? 0 : old); /* Megan, Nov 25 2026: a series counts as completed once every volume was owned at some point (now or before) */
   /* Books read but not owned (library, borrowed, Kindle) live in shelf.other: their reads, stars and reviews earn XP too (Megan, Nov 20 2026: her Strange Pictures reviews got no points). */
   Object.entries(shelf.other || {}).forEach(([k, o]) => { if (!o || shelf.series[k]) return; rd += (o.r || []).length; if (o.st) stars++; if (wordsN(o.rv) >= 20) revs++; Object.values(o.vr || {}).forEach(r => { if (r && r.st) stars++; if (r && wordsN(r.t) >= 20) revs++; }); });
   const KH = (shelf.ach || {}).keep || {}; /* taking several series off, or one with omnibuses, never costs XP (see xpHeld) */
@@ -1459,7 +1501,7 @@ function xpCalc(old){ /* old: 1 = as before Dec 30 2026, when an omnibus was wor
   const fr = Object.keys(shelf.friends || {}).length;
   const KP = (shelf.ach || {}).keep || {}; /* fixing a read's date or title never costs XP (see readEdit) */
   add('own', 'Volumes you’ve owned', own, 2); add('rd', 'Volumes read', Math.max(rd, KP.rd || 0), 5); add('st', 'Star ratings', stars, 3); add('rv', 'Reviews (20+ words)', revs, 15);
-  add('done', 'Series you’ve finished, once each', done, 50); add('want', 'Wishlist adds', want, 1, 200); add('day', 'Reading days', Math.max(days.length, KP.day || 0), 5); add('wk', '7-day reading streaks', Math.max(weeks, KP.wk || 0), 25);
+  add('done', 'Series you’ve finished, once each', done, 50); if (!old){ const n = rdDone(); add('rdn', 'Series you’ve read from start to finish, once each', n, 50); if (n && !(shelf.ach || {}).rfs) rdHello(); } add('want', 'Wishlist adds', want, 1, 200); add('day', 'Reading days', Math.max(days.length, KP.day || 0), 5); add('wk', '7-day reading streaks', Math.max(weeks, KP.wk || 0), 25);
   /* Monthly challenges and Bingo pay XP every month, with the achievements as a bonus on top (Megan, Nov 22 2026).
      Months finished before per-challenge tracking existed (in ach.chm with no ach.chc entries) count as all 3. */
   { const A = shelf.ach || {}; const chc = A.chc || []; const withC = new Set(chc.map(x => String(x).slice(0, 7)));
@@ -1469,8 +1511,8 @@ function xpCalc(old){ /* old: 1 = as before Dec 30 2026, when an omnibus was wor
   /* Level achievements (Megan, Nov 9: give their XP back): worked out in one go from the XP above, so the level is stable (same result every time) and nobody loses a level. */
   const base = P.reduce((a, x) => a + x[3], 0); let nL = 0; for (let i = 0; i < 6; i++){ const lv = lvOf(base + nL * 25), n = [5, 10, 20, 40, 50].filter(t => lv >= t).length; if (n === nL) break; nL = n; } add('achl', 'Level achievements', nL, 25);
   const xp = P.reduce((a, x) => a + x[3], 0); return { xp, lv: lvOf(xp), parts: P }; }
-function xpMonth(xp){ if (!SNAP) return 0; const mk = dayKey(new Date()).slice(0, 7); const m = shelf.xpm; if (!m || m.mk !== mk || !m.v){ shelf.xpm = { mk, base: xp, v: 4 }; try { save(); } catch(e){} return 0; }
-  if (m.v < 4){ m.base += Math.max(0, xp - xpCalc(m.v < 3 ? 1 : 2).xp); m.v = 4; } /* omnibuses began to count every volume (3), finished series stay finished (4): not XP earned this month */
+function xpMonth(xp){ if (!SNAP) return 0; const mk = dayKey(new Date()).slice(0, 7); const m = shelf.xpm; if (!m || m.mk !== mk || !m.v){ shelf.xpm = { mk, base: xp, v: 5 }; try { save(); } catch(e){} return 0; }
+  if (m.v < 5){ m.base += Math.max(0, xp - xpCalc(m.v < 3 ? 1 : m.v < 4 ? 2 : 3).xp); m.v = 5; } /* omnibuses began to count every volume (3), finished series stay finished (4), whole series read count (5): not XP earned this month */
   return Math.max(0, xp - m.base); }
 /* ---------- Character sheet: 8 RPG stats scored 1-20, class from the top stat ---------- */
 const STATS = [
@@ -1536,7 +1578,7 @@ function renderLevel(){ const el = $('#lvlBox'); if (!el) return; applyCM(); if 
     <label style="display:flex;gap:8px;align-items:center;font-size:13.5px;margin:2px 0"><input type="checkbox" data-xpshow="lv"${shelf.card && shelf.card.hideLv ? '' : ' checked'}> Friends can see my level</label>
     <label style="display:flex;gap:8px;align-items:center;font-size:13.5px;margin:2px 0 10px"><input type="checkbox" data-xpshow="sheet"${shelf.card && shelf.card.hideSheet ? '' : ' checked'}> Friends can see my character stats</label>
     <details><summary style="cursor:pointer;font-weight:700">Where your XP comes from</summary><table style="width:100%;font-size:14px;border-collapse:collapse;margin-top:6px">${X.parts.map(p => `<tr><td>${esc(p[1])}</td><td style="text-align:right">${p[2].toLocaleString()}</td><td style="text-align:right;font-weight:700">+${p[3].toLocaleString()}</td></tr>`).join('')}</table>
-    <p style="margin:8px 0 0;opacity:.85;font-size:13px">Earn XP for books, reading, stars, reviews, finished series, streaks, achievements, friends, and helping fix the catalog.</p></details>${UI2 ? '<button class="btn ghost sm" data-ui2close style="width:100%;margin:12px 0 0">▴ Close character stats</button>' : ''}</div>`; lvCacheSave(); }
+    <p style="margin:8px 0 0;opacity:.85;font-size:13px">Earn XP for books, reading, stars, reviews, series you finish collecting or reading, streaks, achievements, friends, and helping fix the catalog.</p></details>${UI2 ? '<button class="btn ghost sm" data-ui2close style="width:100%;margin:12px 0 0">▴ Close character stats</button>' : ''}</div>`; lvCacheSave(); }
 /* Daily login bonus (Megan, Nov 8): +5 XP the first time you open the app each day, +25 for every 7 days in a row.
    shelf.visit = {last: day, n: days opened, cur: current run, best, wk: completed 7-day runs} */
 function dailyVisit(){ if (!SNAP) return; const d = dayKey(); const V = shelf.visit || { n: 0, cur: 0, best: 0, wk: 0 }; if (V.last === d) return;
@@ -1646,7 +1688,7 @@ async function histImport(file){ const msg = $('#histMsg'); msg.textContent = 'R
     if (b.st > 0 || b.rv){ s.vr = s.vr || {}; if (!s.vr[m.vol]){ s.vr[m.vol] = Object.assign({}, b.st > 0 ? { st: Math.min(5, b.st) } : {}, b.rv ? { t: b.rv.slice(0, 2000) } : {}, b.date ? { d: b.date } : {}); rated++; } }
     if (b.date){ const t = key + '|' + m.vol, a = R[b.date] || []; if (!a.includes(t)){ a.push(t); R[b.date] = a; L[b.date] = (L[b.date] || 0) + 1; } } });
   if (!read && !dnfN && !already){ msg.textContent = `We couldn’t match any manga in that file${skip ? ` (${skip} other books skipped)` : ''}. Email it to us and we’ll take a look.`; track('hist-empty'); return; }
-  save(); track('hist-ok'); renderReadTab(); setTimeout(() => { const el = $('#histMsg'); if (el) el.textContent = `Marked ${read} books read${already ? ` (${already} already were)` : ''}, ${rated} with your stars or reviews${dnfN ? `, ${dnfN} added to Didn't finish` : ''}${skip ? `. Skipped ${skip} books that aren't manga or light novels` : ''}.`; }, 0);
+  rdAct = true; save(); track('hist-ok'); renderReadTab(); setTimeout(() => { const el = $('#histMsg'); if (el) el.textContent = `Marked ${read} books read${already ? ` (${already} already were)` : ''}, ${rated} with your stars or reviews${dnfN ? `, ${dnfN} added to Didn't finish` : ''}${skip ? `. Skipped ${skip} books that aren't manga or light novels` : ''}.`; }, 0);
   toast(`Imported ${read} read books`, () => { shelf.series = prev.series; shelf.rl = prev.rl; shelf.log = prev.log; if (prev.dnf) shelf.dnf = prev.dnf; else delete shelf.dnf; save(); renderReadTab(); }); }
 document.addEventListener('change', e => { if (e.target && e.target.id === 'histFile' && e.target.files && e.target.files[0]) histImport(e.target.files[0]); });
 document.addEventListener('toggle', e => { const d = e.target; if (!d || !d.matches) return; if (d.matches('[data-dnfwrap]')) dnfOpen = d.open; else if (d.matches('[data-readall]')) readAllOpen = d.open; else if (d.matches('[data-histimp]')) histOpen = d.open; }, true);
@@ -1940,7 +1982,7 @@ function pickDo(what, K){ let back, msg;
   if (what === 'rm'){ const X = xpHeld(() => K.map(takeOff)); back = () => { X.r.slice().reverse().forEach(f => f()); X.undo(); }; msg = `Removed ${nSer(K.length)}`; }
   else if (what === 'want'){ const put = pickSnap(K), uni = (a, b) => [...new Set((a || []).concat(b || []))].sort((x, y) => x - y);
     const X = xpHeld(() => K.forEach(k => { const s = shelf.series[k]; if ((s.v || []).length) s.want = uni(s.want, s.v); s.v = []; delete s.sell; Object.entries(s.ed || {}).forEach(([t, E]) => { if (t.startsWith('Cover: ')){ s.want = uni(s.want, E.v); delete s.ed[t]; return; } if ((E.v || []).length) E.want = uni(E.want, E.v); E.v = []; }); if (s.ed && !Object.keys(s.ed).length) delete s.ed; })); back = () => { put(); X.undo(); }; msg = `♥ Moved ${nSer(K.length)} to your wishlist`; }
-  else { back = pickSnap(K); let n = 0; const uni = (a, b) => [...new Set((a || []).concat(b || []))].sort((x, y) => x - y);
+  else { rdAct = true; back = pickSnap(K); let n = 0; const uni = (a, b) => [...new Set((a || []).concat(b || []))].sort((x, y) => x - y);
     /* no date: these were read some time ago, so they don't count as read today in the log, the goal or the monthly challenges */
     K.forEach(k => { const s = shelf.series[k], own = info(k).own, had = new Set(s.r || []); n += own.filter(v => !had.has(v)).length; if (own.length) s.r = uni(s.r, own); Object.entries(s.ed || {}).forEach(([t, E]) => { if ((E.v || []).length && !t.startsWith('Cover: ')) E.r = uni(E.r, E.v); }); });
     msg = n ? `✓ Marked ${n.toLocaleString()} ${n === 1 ? 'volume' : 'volumes'} read` : 'Those were all read already'; }
@@ -2059,11 +2101,12 @@ function dupHTML(){ const d = findDups(); if (!d.length) return `<div class="st-
 function edJoin(D, E){ const uni = (a, b) => [...new Set((a || []).concat(b || []))].sort((x, y) => x - y); D.v = uni(D.v, E.v); ['want','r'].forEach(f => { if (E[f]) D[f] = uni(D[f], E[f]); }); if (D.want){ D.want = D.want.filter(v => !D.v.includes(v)); if (!D.want.length) delete D.want; } if (E.c) D.c = Object.assign({}, E.c, D.c); if (E.per && !D.per) D.per = E.per; }
 function mergeSeries(keys){ const [t, ...rest] = keys; const T = shelf.series[t]; const prev = JSON.parse(JSON.stringify(shelf.series));
   everDone(); const F = shelf.ach.fin || {}, prevF = Object.assign({}, F); rest.forEach(k => { if (F[k] && !F[t]){ F[t] = F[k]; F[k] = 0; } });
+  rdDone(); const RF = shelf.ach.rfin || {}, prevR = Object.assign({}, RF); rest.forEach(k => { if (RF[k] && !RF[t]){ RF[t] = RF[k]; RF[k] = 0; } });
   const uni = (a, b) => [...new Set((a||[]).concat(b||[]))].sort((x,y)=>x-y);
   rest.forEach(k => { const S = shelf.series[k]; if (!S) return; T.v = uni(T.v, S.v); if (S.r) T.r = uni(T.r, S.r); if (S.want) T.want = uni(T.want, S.want).filter(v => !T.v.includes(v)); if (S.sell) T.sell = uni(T.sell, S.sell);
     ['ln','cn'].forEach(f => { if (S[f]) T[f] = Object.assign({}, S[f], T[f] || {}); }); ['loc','st','rv','c','m','cond','h'].forEach(f => { if (S[f] != null && T[f] == null) T[f] = S[f]; });
     if (S.ed){ edNote(); const M = shelf.ach.edo || {}; T.ed = T.ed || {}; Object.entries(S.ed).forEach(([t, E]) => { if (T.ed[t]){ edJoin(T.ed[t], E); return; } T.ed[t] = E; if (M[k] && M[k][t] && !(M[keys[0]] || {})[t]){ (M[keys[0]] = M[keys[0]] || {})[t] = M[k][t]; delete M[k][t]; } }); } delete shelf.series[k]; });
-  save(); toast(`Merged into ${T.n}`, () => { shelf.series = prev; if (shelf.ach && shelf.ach.fin) shelf.ach.fin = prevF; save(); }); }
+  save(); toast(`Merged into ${T.n}`, () => { shelf.series = prev; if (shelf.ach && shelf.ach.fin) shelf.ach.fin = prevF; if (shelf.ach && shelf.ach.rfin) shelf.ach.rfin = prevR; save(); }); }
 function allVolReviews(){ const out = []; Object.keys(shelf.series).forEach(k => { const s = shelf.series[k]; Object.entries(s.vr||{}).forEach(([v,o]) => out.push({ k, n: s.n, v: +v, st: o.st || 0, t: o.t || '', d: o.d || '' })); });
   Object.entries(shelf.other || {}).forEach(([k, s]) => { if (shelf.series[k]) return; Object.entries(s.vr || {}).forEach(([v, o]) => out.push({ k, n: s.n, v: +v, st: o.st || 0, t: o.t || '', d: o.d || '', gone: 1 })); }); return out; }
 /* Books leaving the shelf (removed, sold, unmarked) keep their reviews, ratings and read marks: they move to shelf.other
@@ -2156,7 +2199,7 @@ function importData(text){
     if (cur.want){ cur.want = cur.want.filter(v => had.has(v) || !a.v.has(v)); if (!cur.want.length) delete cur.want; } /* brought-in volumes come off the wishlist, like any other add */
     if (a.full){ ['r','st','rv','loc','want','sell','cond','c','m'].forEach(f => { if (a.x[f] != null && cur[f] == null) cur[f] = a.x[f]; });
       if (a.x.ed){ const b0 = edCount(cur); cur.ed = cur.ed || {}; Object.entries(a.x.ed).forEach(([t, E]) => { if (!E) return; if (cur.ed[t]) edJoin(cur.ed[t], E); else cur.ed[t] = JSON.parse(JSON.stringify(E)); }); nb += edCount(cur) - b0; } } });
-  if (j && j.app === 'my-manga-emporium'){ const F = Object.assign({}, (j.ach || {}).fin, (shelf.ach || {}).fin); ['log','rl','other','goal','ach'].forEach(f => { if (j[f] && typeof j[f] === 'object'){ shelf[f] = Object.assign({}, j[f], shelf[f] || {}); } }); if (Object.keys(F).length) (shelf.ach || (shelf.ach = {})).fin = F; }
+  if (j && j.app === 'my-manga-emporium'){ const F = Object.assign({}, (j.ach || {}).fin, (shelf.ach || {}).fin), RF = Object.assign({}, (j.ach || {}).rfin, (shelf.ach || {}).rfin); ['log','rl','other','goal','ach'].forEach(f => { if (j[f] && typeof j[f] === 'object'){ shelf[f] = Object.assign({}, j[f], shelf[f] || {}); } }); if (Object.keys(F).length) (shelf.ach || (shelf.ach = {})).fin = F; if (Object.keys(RF).length) (shelf.ach || (shelf.ach = {})).rfin = RF; }
   shelf = keyFix(shelf); /* a backup file from before Dec 30 2026 */
   return { ns, nb };
 }
@@ -2587,7 +2630,10 @@ let saving = Promise.resolve(), saveT, dirty = 0;
 /* "+10 XP" pop-ups: after each save, compare XP with the last known total (debounced, so one action = one pop-up). Level-ups get a bigger one. */
 let xpLast = null, xpT = null;
 function xpPing(){ clearTimeout(xpT); xpT = setTimeout(() => { if (!SNAP) return; try { let F = finT; finT = null; if (F && finState(F.k) < F.to) F = null; /* undone meanwhile */
-      const X = xpCalc(), gain = xpLast != null && X.xp > xpLast.xp && (X.xp - xpLast.xp <= 300 || X.lv > xpLast.lv); if (gain || F){ const d = gain ? X.xp - xpLast.xp : 0, up = gain && X.lv > xpLast.lv;
+      const X = xpCalc(), D = [...new Set(rdNew)].filter(k => ((shelf.ach || {}).rfin || {})[k]); rdNew = []; rdAct = false;
+      if (D.length){ const A = shelf.ach, n = Object.values(A.rfin).filter(Boolean).length, d = xpLast ? X.xp - xpLast.xp : 0, up = xpLast && X.lv > xpLast.lv, nm = readName(D[0]); if (n === D.length) A.rfs = 1; /* nothing from before to tell them about */
+        rdPop((D.length > 1 ? `🎉 You’ve read ${D.length} whole series!` : F && F.k === D[0] ? `🎉 You own and have read every volume of ${nm}!` : `🎉 You’ve read every volume of ${nm}!`) + (xpOn() && d > 0 ? ` +${d.toLocaleString()} XP` : '') + (xpOn() && up ? ` ⭐ Level ${X.lv}!` : '')); track('read-series'); try { renderLevel(); } catch(e){} xpLast = { xp: X.xp, lv: X.lv }; if (mode === 'local'){ ls.set('mme-shelf', shelf); acctQueue(); } return; }
+      const gain = xpLast != null && X.xp > xpLast.xp && (X.xp - xpLast.xp <= 300 || X.lv > xpLast.lv); if (gain || F){ const d = gain ? X.xp - xpLast.xp : 0, up = gain && X.lv > xpLast.lv;
       const el = document.createElement('div'); el.className = 'xppop' + (up || F ? ' up' : '') + (F ? ' fin' : ''); el.setAttribute('role', 'status'); el.textContent = (F ? `🎉 ${shelf.series[F.k].n} is complete!` + (up ? ' ' : '') : '') + (F && !up ? (d && !F.again && xpOn() ? ` +${d} XP` : '') : F && !xpOn() ? '' : up ? `⭐ Level up! You're Level ${X.lv}` + (frameOf(X.lv) && frameOf(X.lv)[0] === X.lv ? ` · ${frameOf(X.lv)[1]} frame unlocked!` : '') : `+${d} XP`);
       document.body.appendChild(el); setTimeout(() => el.classList.add('go'), 20); setTimeout(() => el.remove(), up || F ? 4200 : 1900); try { renderLevel(); } catch(e){} }
       else if (xpLast && X.xp !== xpLast.xp) try { renderLevel(); } catch(e){}
@@ -3308,7 +3354,7 @@ function sheetClick(e){
     if (ld && !who){ toast('Type a name for the loan'); $('#pvWho').focus(); return; }
     const tog = (arr, on) => { const a = (arr||[]).filter(x => x !== v); if (on) a.push(v); a.sort((x,y)=>x-y); return a.length ? a : undefined; };
     s.v = own ? [...new Set(s.v.concat(v))].sort((x,y)=>x-y) : s.v.filter(x => x !== v);
-    const wasRead = (s.r||[]).includes(v); s.r = tog(s.r, rd); if (!s.r) delete s.r;
+    const wasRead = (s.r||[]).includes(v); s.r = tog(s.r, rd); if (!s.r) delete s.r; if (rd && !wasRead) rdAct = true;
     const R = shelf.rl || (shelf.rl = {}); const had = Object.keys(R).filter(d => (R[d]||[]).includes(key + '|' + v));
     if (rd && day && !had.includes(day)){ const from = $('#pvDate').dataset.was; if (had.includes(from)){ const xw = xpCounts(); readMove(from, key + '|' + v, day, key + '|' + v); xpKeep(xw); } else logRead(1, key, [v], day); } /* a volume read more than once keeps its other dates */
     else if (rd && !day){ had.forEach(d => logRead(-1, key, [v], d)); }
@@ -4094,9 +4140,9 @@ tNudT = setInterval(() => { try { tNudTick(); } catch(e){} }, 1500);
 /* ---------- blind date, shelf roulette, taste match (Megan, Dec 30 2026) ----------
    Each has its own switch in App settings, saved with the shelf as shelf.fun = { at, b, r, m } (1 = off; the later change wins, see sideOf), and its own word in config.json for everyone: "blind", "roulette" or "match": "off" turns that one off.
    None of them changes a book, a read mark, a point or a level. */
-const FUN_ALL = { b: 1, r: 1, m: 1, c: 1 }; const funOn = x => !!FUN_ALL[x] && !(shelf.fun && shelf.fun[x]);
+const FUN_ALL = { b: 1, r: 1, m: 1, c: 1, f: 1 }; const funOn = x => !!FUN_ALL[x] && !(shelf.fun && shelf.fun[x]);
 function funSet(x, on){ shelf.fun = Object.assign({}, shelf.fun, { [x]: on ? 0 : 1, at: Date.now() }); save(); track('fun-' + x + (on ? '-on' : '-off')); }
-function funSetHTML(){ const R = [['b', '💌', 'Blind date with a manga', 'A few mystery books in Finds, under For you. Hints first, cover later.'], ['r', '🎲', 'Shelf roulette', 'The button in Reading that picks your next book from ones you already have.'], ['m', '💞', 'Taste match', 'Compare tastes with anyone you send a link to. Nothing is shared until you send it.'], ['c', '🎨', 'Special covers', 'The “I have a special cover” button on volumes you own. Covers you already added stay on your shelf.']].filter(x => FUN_ALL[x[0]] && !(x[0] === 'm' && PROF));
+function funSetHTML(){ const R = [['b', '💌', 'Blind date with a manga', 'A few mystery books in Finds, under For you. Hints first, cover later.'], ['r', '🎲', 'Shelf roulette', 'The button in Reading that picks your next book from ones you already have.'], ['m', '💞', 'Taste match', 'Compare tastes with anyone you send a link to. Nothing is shared until you send it.'], ['c', '🎨', 'Special covers', 'The “I have a special cover” button on volumes you own. Covers you already added stay on your shelf.'], ['f', '🎉', 'Confetti', 'A little burst when you’ve read every volume of a series. With it off you still get the points.']].filter(x => FUN_ALL[x[0]] && !(x[0] === 'm' && PROF));
   return R.map(x => `<label style="display:flex;gap:10px;align-items:flex-start;margin:10px 0 6px;cursor:pointer"><input type="checkbox" data-funopt="${x[0]}" style="margin-top:4px"${funOn(x[0]) ? ' checked' : ''}><span>${x[1]} <b>${x[2]}</b><small class="sub" style="display:block">${x[3]}</small></span></label>`).join(''); }
 document.addEventListener('change', e => { const o = e.target.dataset && e.target.dataset.funopt; if (!o) return; const on = e.target.checked; funSet(o, on); toast(on ? 'Turned back on' : 'Turned off. You can turn it back on right here.'); funPaint(); });
 function funPaint(){ try { rlCard(); } catch(e){} if (findSeg === 'recs') renderRecsFinds(); if (listView === 'friends') renderLists(); }
@@ -4951,7 +4997,7 @@ function renderAcct(){ const el = $('#acctBox'); if (!el) return; const hb = $('
   const i = $('#acctInBtn'); if (i) i.onclick = acctLogin; const s2 = $('#acctSyncBtn'); if (s2) s2.onclick = acctSync;
   const o = $('#acctOutBtn'); if (o) o.onclick = async () => { if (ls.get('mme-dirty')) { try { await acctPush(); } catch(e){} } const idt = acct && acct.idt; acctOut(false); if (idt) location.href = ACCT.logout + '?' + new URLSearchParams({ id_token_hint: idt, post_logout_redirect_uri: redirectUri() }); }; }
 let acctBooted = false;
-async function acctBoot(){ if (window.claude || acctBooted) return; acctBooted = true; try { const c = await fetch('config.json', { cache: 'no-store' }); if (c.ok){ const j = await c.json(); if (j && j.acct) ACCT.client = j.acct; if (j && j.friends) FRIENDS_API = j.friends; if (j && j.wl1) WL1 = true; if (j && j.taste === 'off') TASTE_ALL = false; if (j){ if (j.blind === 'off') FUN_ALL.b = 0; if (j.roulette === 'off') FUN_ALL.r = 0; if (j.match === 'off') FUN_ALL.m = 0; if (j.covers === 'off') FUN_ALL.c = 0; } if (j && famSet(j.family)) return; } } catch(e){}
+async function acctBoot(){ if (window.claude || acctBooted) return; acctBooted = true; try { const c = await fetch('config.json', { cache: 'no-store' }); if (c.ok){ const j = await c.json(); if (j && j.acct) ACCT.client = j.acct; if (j && j.friends) FRIENDS_API = j.friends; if (j && j.wl1) WL1 = true; if (j && j.taste === 'off') TASTE_ALL = false; if (j){ if (j.blind === 'off') FUN_ALL.b = 0; if (j.roulette === 'off') FUN_ALL.r = 0; if (j.match === 'off') FUN_ALL.m = 0; if (j.covers === 'off') FUN_ALL.c = 0; if (j.confetti === 'off') FUN_ALL.f = 0; } if (j && famSet(j.family)) return; } } catch(e){}
   if (!ACCT.client){ renderAcct(); acctUp = true; return; } await acctCallback(); renderAcct(); try { renderStart(); setTimeout(startWelcome, 500); } catch(e){} if (acct && acct.at) Promise.resolve(acctSync()).then(() => setTimeout(siteTastePush, 6000)); else liveFromHash(); acctUp = true; setTimeout(tasteFromHash, 900);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && acct && acct.at && !ls.get('mme-dirty')) acctSync(); else if (document.visibilityState === 'hidden' && acct && ls.get('mme-dirty')){ clearTimeout(acctT); acctSave(); } }); }
 /* ---------- share card (Instagram story size): same look as the old My Collection card; colors follow the top genre ---------- */
