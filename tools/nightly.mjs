@@ -16,10 +16,10 @@ globalThis.window = globalThis;
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (u, o) => { const s = String(u); const m = s.match(/^https:\/\/raw\.githubusercontent\.com\/themagesemporium\/manga-shelf\/main\/([^?]+)/); if (m) return new Response(fs.readFileSync(ROOT + m[1])); return realFetch(u, o); };
 window._api = async (query, variables) => {
-  for (let i = 0; i < 6; i++){
+  for (let i = 0; i < 14; i++){ // patient: other shop jobs can use up Shopify's request allowance for a few minutes
     const r = await realFetch(`https://${SHOP}/admin/api/${VER}/graphql.json`, { method: 'POST', headers: { 'content-type': 'application/json', 'X-Shopify-Access-Token': TOKEN }, body: JSON.stringify({ query, variables }) });
-    if (r.status === 429 || r.status >= 500){ await new Promise(z => setTimeout(z, 2000 * (i + 1))); continue; }
-    const j = await r.json(); if (j.errors && JSON.stringify(j.errors).includes('THROTTLED')){ await new Promise(z => setTimeout(z, 3000 * (i + 1))); continue; }
+    if (r.status === 429 || r.status >= 500){ await new Promise(z => setTimeout(z, Math.min(30000, 2000 * (i + 1)))); continue; }
+    const j = await r.json(); if (j.errors && JSON.stringify(j.errors).includes('THROTTLED')){ await new Promise(z => setTimeout(z, Math.min(30000, 3000 * (i + 1)))); continue; }
     if (j.errors) console.log('GraphQL error:', JSON.stringify(j.errors).slice(0, 300));
     if (!j.data) throw new Error('Shopify refused: ' + JSON.stringify(j.errors || j).slice(0, 300)); // e.g. a missing scope; stop instead of looping
     return j;

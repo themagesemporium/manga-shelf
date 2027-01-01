@@ -38,4 +38,10 @@ jobs:
             git commit -m "Nightly: shopkeeper record"
           fi
           # a push from elsewhere during the run must not lose the new snapshot link
-          git pull --rebase origin main && git push || { sleep 10; git pull --rebase origin main && git push; }
+          # two runs started close together both change the snapshot link: this run read the shop last, so its link wins
+          # (in a rebase, "theirs" is this run's own commit; only conflicting lines are decided this way)
+          for i in 1 2 3; do
+            if git pull --rebase -X theirs origin main && git push; then exit 0; fi
+            git rebase --abort 2>/dev/null || true; sleep 10
+          done
+          exit 1
