@@ -3341,9 +3341,11 @@ function renderAdd(pre){
   const b = $('#addBody'); if (!b) return;
   if (addTab === 'scan'){
     b.innerHTML = `<label class="drop"><input id="shot" type="file" accept="image/*" capture="environment"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.8"><path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 8v8M10 8v8M13 8v8M16 8v8"/></svg><b>Snap the barcode</b><span class="sub">Fill the photo with the barcode, in good light.</span></label>
+    <label class="btn ghost" style="display:block;margin-top:10px;padding:13px;cursor:pointer"><input id="shotPick" type="file" accept="image/*" hidden>🖼️ Upload a saved photo</label>
     <label class="field" style="margin-top:14px"><span>Or type the ISBN</span><input id="isbn" inputmode="numeric" placeholder="978…"></label>
     <button class="btn" id="isbnGo">Look it up</button><div id="scanOut" style="margin-top:14px"></div>`;
-    $('#shot').onchange = e => { const f = e.target.files[0]; if (f) scanFile(f); };
+    /* same two ways in as the shelf scan: #shot opens the camera, #shotPick offers saved photos (Megan, Dec 31 2026) */
+    const snaps = [$('#shot'), $('#shotPick')]; snaps.forEach(x => x.onchange = async e => { const f = e.target.files[0]; if (!f) return; snaps.forEach(i => { i.disabled = true; }); try { await scanFile(f); } finally { snaps.forEach(i => { i.disabled = false; i.value = ''; }); } });
     $('#isbnGo').onclick = () => lookupIsbn($('#isbn').value.replace(/[^\dXx]/g,''));
   } else if (addTab === 'search'){
     b.innerHTML = `<div class="tools"><input id="sq" type="search" placeholder="Series name, e.g. Frieren"><button class="btn" id="sgo">Search</button></div><div id="sout"></div>`;
