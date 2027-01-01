@@ -1487,18 +1487,29 @@ const frameOf = lv => { let f = null; XP_FRAMES.forEach(x => { if (lv >= x[0]) f
 /* The frame you show: shelf.card.fr = a frame's level you picked (0 = no frame); otherwise your best unlocked one. */
 const myFrameLv = lv => { const c = shelf.card && shelf.card.fr; return c === 0 ? 0 : (c && c <= lv ? c : lv); };
 const wordsN = t => String(t || '').trim().split(/\s+/).filter(Boolean).length;
-function xpCalc(old){ /* old: 1 = as before Dec 30 2026, when an omnibus was worth one book; 2 = as before Dec 31 2026, when a new volume took a finished series back; 3 = as before Jan 1 2027, without the points for reading a whole series; only xpMonth asks for them */ const P = []; const add = (k, label, n, each, cap) => { const v = Math.min(cap || Infinity, n * each); if (v > 0) P.push([k, label, n, v]); };
+/* ---------- Every read earns its 5 points, owned or not (Megan, Jan 1 2027) ----------
+   A book logged on the reading calendar is a line in shelf.rl. When its series isn't on the shelf, or joined it later, the read has no tick in an r list, so it earned the reading day and not the 5 for the volume.
+   calReads() = how many volumes are on the calendar and counted nowhere else in xpCalc(). C = what xpCalc() has counted, Map(key -> Set of volumes). Nothing is written to the shelf, so it can't be paid twice:
+   one volume counts once, however many days it was read, also after it gets a tick or joins the shelf. One series under two keys is one series, as in rdDone().
+   An omnibus is logged as the first volume inside it, so volumes inside one that was read are covered (un = omnibuses whose volumes we don't know). */
+function calReads(C){ const memo = new Map(), g = k => { let x = memo.get(k); if (x == null){ x = k; try { const h = SNAP && !langOf(k) ? snapEntry(k) : null; if (h && !h[2]) x = h[0]; } catch(e){} memo.set(k, x); } return x; };
+  const M = new Map(), un = new Map(), at = k => { let x = M.get(g(k)); if (!x) M.set(g(k), x = new Set()); return x; }; C.forEach((l, k) => l.forEach(v => at(k).add(+v)));
+  Object.keys(shelf.series).forEach(k => Object.entries(shelf.series[k].ed || {}).forEach(([t, E]) => ((E && E.r) || []).forEach(n => { let r = null; try { r = edRange(k, t, n); } catch(e){} if (r) for (let v = r[0]; v <= r[1] && v - r[0] < 60; v++) at(k).add(v); else un.set(g(k), (un.get(g(k)) || 0) + 1); })));
+  const X = new Map(); Object.values(shelf.rl || {}).forEach(l => (l || []).forEach(t => { t = String(t); const i = t.lastIndexOf('|'), k = t.slice(0, i), v = +t.slice(i + 1); if (i < 1 || !(v > 0) || at(k).has(v)) return; at(k).add(v); X.set(g(k), (X.get(g(k)) || 0) + 1); }));
+  let n = 0; X.forEach((c, k) => { n += Math.max(0, c - (un.get(k) || 0)); }); return n; }
+function xpCalc(old){ /* old: 1 = as before Dec 30 2026, when an omnibus was worth one book; 2 = as before Dec 31 2026, when a new volume took a finished series back; 3 = as before Jan 1 2027, without the points for reading a whole series; 4 = as before calendar reads of books not on the shelf earned their 5 points; only xpMonth asks for them */ const P = [], CR = new Map(); const add = (k, label, n, each, cap) => { const v = Math.min(cap || Infinity, n * each); if (v > 0) P.push([k, label, n, v]); };
   let own = 0, rd = 0, stars = 0, revs = 0, done = 0, want = 0;
   /* Megan, Nov 12: books keep their points after they leave the shelf (sold to the shop, cleared out), so own counts every volume ever owned (shelf.eo). */
   const EO = shelf.eo = shelf.eo || {}; let edN = 0;
-  Object.keys(shelf.series).forEach(k => { const s = shelf.series[k]; const iv = ints(s); if (iv.length){ const had = EO[k] || []; if (iv.some(v => !had.includes(v))) EO[k] = [...new Set(had.concat(iv))].sort((a, b) => a - b); } edN += edCount(s); rd += (s.fo ? (s.r || []).filter(v => !s.fo.a.includes(v)) : s.r || []).length;
+  Object.keys(shelf.series).forEach(k => { const s = shelf.series[k]; const iv = ints(s); if (iv.length){ const had = EO[k] || []; if (iv.some(v => !had.includes(v))) EO[k] = [...new Set(had.concat(iv))].sort((a, b) => a - b); } edN += edCount(s); { const q = s.fo ? (s.r || []).filter(v => !s.fo.a.includes(v)) : s.r || []; rd += q.length; if (q.length) CR.set(k, q); }
     Object.values(s.ed || {}).forEach(E => { rd += (E.r || []).length; }); want += (s.want || []).length;
     if (s.st) stars++; if (wordsN(s.rv) >= 20) revs++; Object.values(s.vr || {}).forEach(r => { if (r && r.st) stars++; if (r && wordsN(r.t) >= 20) revs++; });
     });
   if (old !== 1){ edNote(); edN = edEver(); }
-  done = everDone(old === 3 ? 0 : old); /* Megan, Nov 25 2026: a series counts as completed once every volume was owned at some point (now or before) */
+  done = everDone(old > 2 ? 0 : old); /* Megan, Nov 25 2026: a series counts as completed once every volume was owned at some point (now or before) */
   /* Books read but not owned (library, borrowed, Kindle) live in shelf.other: their reads, stars and reviews earn XP too (Megan, Nov 20 2026: her Strange Pictures reviews got no points). */
-  Object.entries(shelf.other || {}).forEach(([k, o]) => { if (!o || shelf.series[k]) return; rd += (o.r || []).length; if (o.st) stars++; if (wordsN(o.rv) >= 20) revs++; Object.values(o.vr || {}).forEach(r => { if (r && r.st) stars++; if (r && wordsN(r.t) >= 20) revs++; }); });
+  Object.entries(shelf.other || {}).forEach(([k, o]) => { if (!o || shelf.series[k]) return; rd += (o.r || []).length; if ((o.r || []).length) CR.set(k, o.r); if (o.st) stars++; if (wordsN(o.rv) >= 20) revs++; Object.values(o.vr || {}).forEach(r => { if (r && r.st) stars++; if (r && wordsN(r.t) >= 20) revs++; }); });
+  if (!old) rd += calReads(CR);
   const KH = (shelf.ach || {}).keep || {}; /* taking several series off, or one with omnibuses, never costs XP (see xpHeld) */
   own = Object.values(EO).reduce((a, v) => a + v.length, 0) + Math.max(edN, KH.ed || 0); want = Math.max(want, KH.want || 0); done = Math.max(done, KH.done || 0);
   const L = shelf.log || {}; const days = Object.keys(L).filter(d => L[d] > 0).sort(); let weeks = 0, run = 0, prev = null;
@@ -1509,7 +1520,7 @@ function xpCalc(old){ /* old: 1 = as before Dec 30 2026, when an omnibus was wor
   const fr = Object.keys(shelf.friends || {}).length;
   const KP = (shelf.ach || {}).keep || {}; /* fixing a read's date or title never costs XP (see readEdit) */
   add('own', 'Volumes you’ve owned', own, 2); add('rd', 'Volumes read', Math.max(rd, KP.rd || 0), 5); add('st', 'Star ratings', stars, 3); add('rv', 'Reviews (20+ words)', revs, 15);
-  add('done', 'Series you’ve finished, once each', done, 50); if (!old){ const n = rdDone(); add('rdn', 'Series you’ve read from start to finish, once each', n, 50); if (n && !(shelf.ach || {}).rfs) rdHello(); } add('want', 'Wishlist adds', want, 1, 200); add('day', 'Reading days', Math.max(days.length, KP.day || 0), 5); add('wk', '7-day reading streaks', Math.max(weeks, KP.wk || 0), 25);
+  add('done', 'Series you’ve finished, once each', done, 50); if (!old || old === 4){ const n = rdDone(); add('rdn', 'Series you’ve read from start to finish, once each', n, 50); if (n && !(shelf.ach || {}).rfs) rdHello(); } add('want', 'Wishlist adds', want, 1, 200); add('day', 'Reading days', Math.max(days.length, KP.day || 0), 5); add('wk', '7-day reading streaks', Math.max(weeks, KP.wk || 0), 25);
   /* Monthly challenges and Bingo pay XP every month, with the achievements as a bonus on top (Megan, Nov 22 2026).
      Months finished before per-challenge tracking existed (in ach.chm with no ach.chc entries) count as all 3. */
   { const A = shelf.ach || {}; const chc = A.chc || []; const withC = new Set(chc.map(x => String(x).slice(0, 7)));
@@ -1519,8 +1530,8 @@ function xpCalc(old){ /* old: 1 = as before Dec 30 2026, when an omnibus was wor
   /* Level achievements (Megan, Nov 9: give their XP back): worked out in one go from the XP above, so the level is stable (same result every time) and nobody loses a level. */
   const base = P.reduce((a, x) => a + x[3], 0); let nL = 0; for (let i = 0; i < 6; i++){ const lv = lvOf(base + nL * 25), n = [5, 10, 20, 40, 50].filter(t => lv >= t).length; if (n === nL) break; nL = n; } add('achl', 'Level achievements', nL, 25);
   const xp = P.reduce((a, x) => a + x[3], 0); return { xp, lv: lvOf(xp), parts: P }; }
-function xpMonth(xp){ if (!SNAP) return 0; const mk = dayKey(new Date()).slice(0, 7); const m = shelf.xpm; if (!m || m.mk !== mk || !m.v){ shelf.xpm = { mk, base: xp, v: 5 }; try { save(); } catch(e){} return 0; }
-  if (m.v < 5){ m.base += Math.max(0, xp - xpCalc(m.v < 3 ? 1 : m.v < 4 ? 2 : 3).xp); m.v = 5; } /* omnibuses began to count every volume (3), finished series stay finished (4), whole series read count (5): not XP earned this month */
+function xpMonth(xp){ if (!SNAP) return 0; const mk = dayKey(new Date()).slice(0, 7); const m = shelf.xpm; if (!m || m.mk !== mk || !m.v){ shelf.xpm = { mk, base: xp, v: 6 }; try { save(); } catch(e){} return 0; }
+  if (m.v < 6){ m.base += Math.max(0, xp - xpCalc(m.v < 3 ? 1 : m.v < 4 ? 2 : m.v < 5 ? 3 : 4).xp); m.v = 6; } /* omnibuses began to count every volume (3), finished series stay finished (4), whole series read count (5), calendar reads count (6): not XP earned this month */
   return Math.max(0, xp - m.base); }
 /* ---------- Character sheet: 8 RPG stats scored 1-20, class from the top stat ---------- */
 const STATS = [
